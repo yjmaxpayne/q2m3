@@ -715,6 +715,26 @@ toml = [
 ]
 
 [[package]]
+name = "cppe"
+version = "0.3.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/01/6a/9c7a6f6f29a8520c0aeceed80ba261e855abac701accf57d23877b821e9a/cppe-0.3.4.tar.gz", hash = "sha256:51ea145cb77050d05c162badb733eff3d23dc2dd3de423a8e19e91d6195790ad", size = 5875205, upload-time = "2026-03-17T21:02:25.35Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7d/62/0bf9b8e81a3cf0ece0c2ace1b8eeab9822a27e3a3e97389755ac1f264d2f/cppe-0.3.4-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:5fb30ba537c05c85e6a4db1d69fbddc5526b029dc819914e07c5ed50885a2844", size = 2611557, upload-time = "2026-03-17T21:02:01.335Z" },
+    { url = "https://files.pythonhosted.org/packages/62/ed/0715d2b037a319a763298aabb3b6de003a01568c34abbfcce7e3a377aeb6/cppe-0.3.4-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:968aad6132ff174919e863f24cb562cfba0fd7b17e5a8ead5fdc4faed9c84edf", size = 2510565, upload-time = "2026-03-17T21:02:02.804Z" },
+    { url = "https://files.pythonhosted.org/packages/d6/b5/378143c785c9d21d10f010d47c7e458b4734e608df3394ad96eb337c3d80/cppe-0.3.4-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:55689b68c2cbfc65f820517c9b438320e0f1b0a2dc231374cd10327a5afbb96b", size = 2713229, upload-time = "2026-03-17T21:02:04.787Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/9d/9f3dafff65b65a3c2dde5e6cf293401f9c46656f75bd82e6adce535a5223/cppe-0.3.4-cp311-cp311-win_amd64.whl", hash = "sha256:7ef2c9cdd42700ee5a1bc80df31ffcd76999fe518c7c44b715b38c9d29f33e56", size = 2582398, upload-time = "2026-03-17T21:02:06.422Z" },
+    { url = "https://files.pythonhosted.org/packages/cf/90/f679cfad9ad63dae1fd70d451785d74cd0ea6de213c74b348e4901efe376/cppe-0.3.4-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:831eadf52c298326f6aa07d5c5052ccfb0712ab9589111b495200719e2601e71", size = 2617401, upload-time = "2026-03-17T21:02:08.115Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/4b/efbea40d4dea1388fbcdf38c87869f881b352b2fdaafb20927dc9f250f79/cppe-0.3.4-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:7c0f2ed878bad6ce087bd94f5868725bef342b8662023d9fc09c73aef6a623c6", size = 2512345, upload-time = "2026-03-17T21:02:10.01Z" },
+    { url = "https://files.pythonhosted.org/packages/47/27/3902d676b04df54d0d68c09ff54f79f9739fedea7310e6139993a48e4f8c/cppe-0.3.4-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:37ef3a0012d85438a79360ea0a61df37fc6c07a4b33bf76665b189777cd93f1c", size = 2711595, upload-time = "2026-03-17T21:02:12.581Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/86/10edd8661ac1b9f5ac1b464427ba02c67c4ca7707ef9ad66ee306bad7577/cppe-0.3.4-cp312-cp312-win_amd64.whl", hash = "sha256:b4d7ad593eaa2c73db78f91e1f570eae58f45306ee1f0c3efd5b6d1b0fd254f3", size = 2583749, upload-time = "2026-03-17T21:02:15.783Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/d9/9169e369229b81339c9e48b639569c0b7a221f0a193975b27d61f00a564f/cppe-0.3.4-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:3ae953a531a94268bda584b840e3522923062da52dba4103f85c119e5337b41d", size = 2617453, upload-time = "2026-03-17T21:02:17.4Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/8f/7783bb36b69bfebcbd5ef9a94229ae27bd7d0b210f4161fa63380aba05a9/cppe-0.3.4-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:0fc57313b13ccd66d22f86465a8331f04275309da89ce30de4308ca93bac708c", size = 2512354, upload-time = "2026-03-17T21:02:19.06Z" },
+    { url = "https://files.pythonhosted.org/packages/a7/f7/f7bc4ebf6a9385aeff6422185137d36a083b4c7311e80e438696ea373957/cppe-0.3.4-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:cd134a3db7d758483f7109897616cbb02a7966e0a8224ffac90f7313f0f57308", size = 2711675, upload-time = "2026-03-17T21:02:21.562Z" },
+    { url = "https://files.pythonhosted.org/packages/55/3c/4fc1e6c632f9ee3b13ec3a69bdebd4ea1b4be4e25a40c275593f3257db89/cppe-0.3.4-cp313-cp313-win_amd64.whl", hash = "sha256:c265d4669de5e0dcfe1ffeac8682f8b49b26fe74c8577f53660cb08b387a73d2", size = 2585134, upload-time = "2026-03-17T21:02:23.604Z" },
+]
+
+[[package]]
 name = "cupy-cuda12x"
 version = "13.6.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3161,6 +3181,10 @@ gpu = [
     { name = "jax", extra = ["cuda12"] },
     { name = "pennylane-lightning", extra = ["gpu"] },
 ]
+pe = [
+    { name = "cppe" },
+    { name = "packaging" },
+]
 solvation = [
     { name = "jax" },
     { name = "jaxlib" },
@@ -3184,6 +3208,7 @@ requires-dist = [
     { name = "black", marker = "extra == 'dev'", specifier = ">=23.0.0" },
     { name = "block2", marker = "extra == 'dmrg'", specifier = ">=0.5.4" },
     { name = "commitizen", marker = "extra == 'dev'", specifier = ">=4.10.0" },
+    { name = "cppe", marker = "extra == 'pe'", specifier = ">=0.3.4" },
     { name = "cupy-cuda12x", marker = "extra == 'gpu'", specifier = ">=12.0.0" },
     { name = "ffsim", marker = "extra == 'sqd'", specifier = ">=0.0.83" },
     { name = "furo", marker = "extra == 'docs'", specifier = ">=2024.8.6" },
@@ -3200,6 +3225,7 @@ requires-dist = [
     { name = "nglview", marker = "extra == 'viz'", specifier = ">=3.0.0" },
     { name = "notebook", marker = "extra == 'dev'", specifier = ">=6.5.0" },
     { name = "numpy", specifier = ">=2.0.0" },
+    { name = "packaging", marker = "extra == 'pe'" },
     { name = "pennylane", specifier = ">=0.44.0" },
     { name = "pennylane-catalyst", marker = "extra == 'catalyst'", specifier = ">=0.14.0" },
     { name = "pennylane-lightning", marker = "extra == 'catalyst'", specifier = ">=0.44.0" },
@@ -3224,7 +3250,7 @@ requires-dist = [
     { name = "sphinxcontrib-mermaid", marker = "extra == 'docs'", specifier = ">=1.0.0" },
     { name = "tqdm", specifier = ">=4.65.0" },
 ]
-provides-extras = ["sqd", "geometry", "dmrg", "dev", "docs", "gpu", "catalyst", "solvation", "viz"]
+provides-extras = ["sqd", "geometry", "pe", "dmrg", "dev", "docs", "gpu", "catalyst", "solvation", "viz"]
 
 [[package]]
 name = "qiskit"

@@ -14,11 +14,12 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-# TIP3P water model parameters
-TIP3P_OH_BOND_LENGTH = 0.9572  # Angstrom
-TIP3P_HOH_ANGLE = 104.52  # degrees
-TIP3P_OXYGEN_CHARGE = -0.834  # e
-TIP3P_HYDROGEN_CHARGE = 0.417  # e
+from q2m3.constants import (
+    TIP3P_HOH_ANGLE,
+    TIP3P_HYDROGEN_CHARGE,
+    TIP3P_OH_BOND_LENGTH,
+    TIP3P_OXYGEN_CHARGE,
+)
 
 
 def _rotation_matrix_from_euler(euler_angles: np.ndarray) -> np.ndarray:

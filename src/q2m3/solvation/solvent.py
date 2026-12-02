@@ -38,7 +38,9 @@ from q2m3.constants import (
     KCAL_TO_HARTREE,
     TIP3P_EPSILON_OO,
     TIP3P_HOH_ANGLE,
+    TIP3P_HYDROGEN_CHARGE,
     TIP3P_OH_BOND_LENGTH,
+    TIP3P_OXYGEN_CHARGE,
     TIP3P_SIGMA_OO,
 )
 from q2m3.environment import SolventAtom, SolventModel
@@ -51,13 +53,19 @@ _MIN_MM_DISTANCE_ANGSTROM = 1e-12
 
 # TIP3P Water Model
 # Reference: Jorgensen et al., J. Chem. Phys. 79, 926 (1983)
-_TIP3P_HALF_ANGLE = np.radians(104.52 / 2)
-_TIP3P_OH_LENGTH = 0.9572
+_TIP3P_HALF_ANGLE = np.radians(TIP3P_HOH_ANGLE / 2)
+_TIP3P_OH_LENGTH = TIP3P_OH_BOND_LENGTH
 
 TIP3P_WATER = SolventModel(
     name="TIP3P",
     atoms=(
-        SolventAtom("O", (0.0, 0.0, 0.0), -0.834, lj_sigma=3.15061, lj_epsilon=0.152),
+        SolventAtom(
+            "O",
+            (0.0, 0.0, 0.0),
+            TIP3P_OXYGEN_CHARGE,
+            lj_sigma=TIP3P_SIGMA_OO,
+            lj_epsilon=TIP3P_EPSILON_OO,
+        ),
         SolventAtom(
             "H",
             (
@@ -65,7 +73,7 @@ TIP3P_WATER = SolventModel(
                 _TIP3P_OH_LENGTH * np.sin(_TIP3P_HALF_ANGLE),
                 0.0,
             ),
-            0.417,
+            TIP3P_HYDROGEN_CHARGE,
         ),
         SolventAtom(
             "H",
@@ -74,7 +82,7 @@ TIP3P_WATER = SolventModel(
                 -_TIP3P_OH_LENGTH * np.sin(_TIP3P_HALF_ANGLE),
                 0.0,
             ),
-            0.417,
+            TIP3P_HYDROGEN_CHARGE,
         ),
     ),
     reference="Jorgensen et al., J. Chem. Phys. 79, 926 (1983)",

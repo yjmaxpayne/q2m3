@@ -14,17 +14,14 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from q2m3.constants import TIP3P_EPSILON_OO, TIP3P_SIGMA_OO
+
 if TYPE_CHECKING:
     from .water_molecule import WaterMolecule
 
 # Physical constants
 COULOMB_CONSTANT = 332.0637  # kcal/mol * Angstrom / e^2
 KCAL_TO_HARTREE = 1.0 / 627.5094  # 1 kcal/mol = 0.00159 Hartree
-
-# TIP3P Lennard-Jones parameters (O-O interaction only)
-# sigma = 3.15061 Angstrom, epsilon = 0.6364 kJ/mol = 0.152 kcal/mol
-TIP3P_SIGMA_OO = 3.15061  # Angstrom
-TIP3P_EPSILON_OO = 0.152  # kcal/mol
 
 
 class TIP3PForceField:

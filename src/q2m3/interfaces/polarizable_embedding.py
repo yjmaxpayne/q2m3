@@ -1,7 +1,189 @@
 # Copyright (c) 2026 Ye Jun <yjmaxpayne@hotmail.com>
 # SPDX-License-Identifier: MIT
 
-"""Optional polarizable-embedding backend based on PySCF and cppe."""
+"""Optional polarizable-embedding backend based on PySCF and cppe.
+
+cppe and ``pyscf.solvent.pol_embed`` are imported only inside the functions of
+this module, so that the core package works without the ``pe`` extra.
+"""
+
+from __future__ import annotations
+
+import tempfile
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+
+if TYPE_CHECKING:
+    from q2m3.environment import PEPotential
+
+SCF_CONV_TOL = 1e-10
+GHOST_OFFSET_ANGSTROM = 10.0
+INDUCED_DIPOLE_FAILURE = "Failed to converge induced dipole moments"
+
+
+class FrameConvergenceError(RuntimeError):
+    """The SCF that defines an orbital frame did not converge."""
+
+
+class InducedDipoleConvergenceError(RuntimeError):
+    """cppe did not converge the induced dipole moments of the environment."""
+
+
+@contextmanager
+def _induced_dipole_errors() -> Iterator[None]:
+    """Raise InducedDipoleConvergenceError for the cppe induced-dipole failure.
+
+    Other ``RuntimeError`` objects are raised unchanged.
+    """
+    try:
+        yield
+    except RuntimeError as error:
+        if INDUCED_DIPOLE_FAILURE in str(error):
+            raise InducedDipoleConvergenceError(str(error)) from error
+        raise
+
+
+def _rows(values: np.ndarray) -> list[str]:
+    return [f"{i + 1} " + " ".join(f"{x:.12f}" for x in row) for i, row in enumerate(values)]
+
+
+def _write_potfile(potential: PEPotential, path: Path) -> None:
+    """Write a cppe potfile with the ``AA`` unit header and orders 0, 1 and 2.
+
+    Coordinates are in Angstrom. Multipoles and polarizabilities are written in
+    atomic units without conversion. Exclusion lists use 1-based site numbers
+    and are padded with 0. When all polarizabilities are zero, the
+    polarizability and exclusion sections are not written, because cppe does not
+    converge for sites with zero polarizability.
+    """
+    n = len(potential.symbols)
+    lines = ["! q2m3 polarizable-embedding potential", "@COORDINATES", str(n), "AA"]
+    lines += [
+        f"{s} " + " ".join(f"{x:.12f}" for x in xyz) + f" {i + 1}"
+        for i, (s, xyz) in enumerate(zip(potential.symbols, potential.coords, strict=True))
+    ]
+    lines += ["@MULTIPOLES", "ORDER 0", str(n), *_rows(potential.m0[:, None])]
+    lines += ["ORDER 1", str(n), *_rows(potential.m1)]
+    lines += ["ORDER 2", str(n), *_rows(potential.m2)]
+    if not np.any(potential.polarizability):
+        path.write_text("\n".join(lines) + "\n")
+        return
+    lines += ["@POLARIZABILITIES", "ORDER 1 1", str(n), *_rows(potential.polarizability)]
+    width = 1 + max(len(e) for e in potential.exclusions)
+    lines += ["EXCLISTS", f"{n} {width}"]
+    for i, excluded in enumerate(potential.exclusions):
+        ids = [i + 1, *(j + 1 for j in excluded)]
+        lines.append(" ".join(str(k) for k in ids + [0] * (width - len(ids))))
+    path.write_text("\n".join(lines) + "\n")
+
+
+def _pol_embed(mol: Any, potential: PEPotential, options: Mapping[str, Any] | None) -> Any:
+    """Create a PySCF ``PolEmbed`` object; cppe reads the potfile only here."""
+    from pyscf.solvent import pol_embed
+
+    with tempfile.TemporaryDirectory(prefix="q2m3_pe_") as tmp:
+        path = Path(tmp) / "potential.pot"
+        _write_potfile(potential, path)
+        return pol_embed.PolEmbed(mol, {**(options or {}), "potfile": str(path)})
+
+
+def pe_energy_operator(
+    mol: Any, potential: PEPotential, dm: np.ndarray, options: Mapping[str, Any] | None
+) -> tuple[float, np.ndarray, dict[str, float]]:
+    """Evaluate the PE energy and AO operator at a fixed density.
+
+    Args:
+        mol: PySCF ``Mole`` of the QM region.
+        potential: PE potential of the environment.
+        dm: Spin-summed AO 1-RDM.
+        options: cppe options, passed through unchanged. ``None`` uses the cppe
+            defaults, which do not enable damping.
+
+    Returns:
+        ``(E_PE, V_PE_ao, components)``. ``components`` has ``electrostatic`` and
+        ``induction`` (the sums of the cppe ``Electrostatic`` and ``Polarization``
+        terms, which add up to ``E_PE``) and ``nuclear`` (the sum of the two cppe
+        ``Nuclear`` terms; it is part of the other two and is for reporting only).
+
+    Raises:
+        InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
+    """
+    embed = _pol_embed(mol, potential, options)
+    with _induced_dipole_errors():
+        energy, v_ao = embed.kernel(np.asarray(dm))
+    energies = embed.cppe_state.energies
+    components = {
+        "electrostatic": float(sum(energies["Electrostatic"].values())),
+        "induction": float(sum(energies["Polarization"].values())),
+        "nuclear": float(
+            energies["Electrostatic"]["Nuclear"] + energies["Polarization"]["Nuclear"]
+        ),
+    }
+    return float(energy), np.asarray(v_ao), components
+
+
+def pe_rhf(mol: Any, potential: PEPotential, options: Mapping[str, Any] | None) -> Any:
+    """Run a converged PE-RHF calculation with PySCF and cppe.
+
+    Args:
+        mol: PySCF ``Mole`` of the QM region.
+        potential: PE potential of the environment.
+        options: cppe options, passed through unchanged. ``None`` uses the cppe
+            defaults, which do not enable damping.
+
+    Returns:
+        The converged PySCF PE-RHF object. Its SCF energy tolerance is 1e-10 Ha.
+
+    Raises:
+        FrameConvergenceError: The SCF did not converge.
+        InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
+    """
+    from pyscf import scf
+    from pyscf.solvent import pol_embed
+
+    mf = pol_embed.pe_for_scf(scf.RHF(mol), _pol_embed(mol, potential, options))
+    mf.conv_tol = SCF_CONV_TOL
+    with _induced_dipole_errors():
+        mf.kernel()
+    if not mf.converged:
+        raise FrameConvergenceError(f"PE-RHF did not converge in {mf.max_cycle} cycles")
+    return mf
+
+
+def environment_polarization(potential: PEPotential, options: Mapping[str, Any] | None) -> float:
+    """Return the environment-only polarization energy (Hartree).
+
+    The energy is the cppe polarization energy with a zero-charge ghost atom and a
+    zero density, so only the environment multipoles polarize the environment.
+
+    Args:
+        potential: PE potential of the environment.
+        options: cppe options, passed through unchanged.
+
+    Returns:
+        The energy. A single-molecule environment returns 0.0 after the check of its
+        exclusion sets; cppe does not converge for it.
+
+    Raises:
+        ValueError: An exclusion set differs from the other sites of the same molecule.
+        InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
+    """
+    potential = replace(potential)  # re-runs the exclusion check of the constructor
+    if np.unique(potential.molecule_index).size == 1:
+        return 0.0
+    from pyscf import gto
+
+    ghost = potential.coords.max(axis=0) + GHOST_OFFSET_ANGSTROM
+    mol = gto.M(atom=[["ghost-H", ghost]], basis="sto-3g", verbose=0)
+    embed = _pol_embed(mol, potential, options)
+    with _induced_dipole_errors():
+        embed.kernel(np.zeros((mol.nao, mol.nao)))
+    return float(sum(embed.cppe_state.energies["Polarization"].values()))
 
 
 def check_pe_environment() -> None:

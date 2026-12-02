@@ -95,6 +95,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "*" = ["*.yaml", "*.json", "*.xyz"]
+"q2m3" = ["data/*.json", "data/README.md", "data/COPYING", "data/COPYING.LESSER"]
 
 [tool.setuptools_scm]
 fallback_version = "0.1.0.dev0"

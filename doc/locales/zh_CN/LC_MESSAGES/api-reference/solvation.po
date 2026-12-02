@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.3.1.dev4+g562f6c352\n"
+"Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-11-24 05:30+0800\n"
-"PO-Revision-Date: 2026-11-23 21:30+0000\n"
+"POT-Creation-Date: 2026-12-02 14:28+0800\n"
+"PO-Revision-Date: 2026-12-02 06:34+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -45,7 +45,6 @@ msgstr "溶剂化模拟的分子体系配置。"
 #: q2m3.solvation.ir_cache.cache_path_for_config q2m3.solvation.ir_cache.compute_cache_key
 #: q2m3.solvation.ir_cache.is_cache_available q2m3.solvation.mc_loop.MCResult
 #: q2m3.solvation.orchestrator.replay_quantum_trajectory
-#: q2m3.solvation.solvent.SolventModel.get_lj_params
 #: q2m3.solvation.solvent.SolventMolecule.from_state_vector
 #: q2m3.solvation.solvent.molecules_to_state_array q2m3.solvation.solvent.state_array_to_molecules
 #: q2m3.solvation.statistics.TimingData q2m3.solvation.statistics.create_timing_data_from_result
@@ -73,8 +72,7 @@ msgstr "便于阅读的标识符"
 
 #: of q2m3.solvation.circuit_builder.QPECircuitBundle q2m3.solvation.config.MoleculeConfig
 #: q2m3.solvation.config.QPEConfig q2m3.solvation.config.SolvationConfig
-#: q2m3.solvation.solvent.MMGeometryReport q2m3.solvation.solvent.SolventAtom
-#: q2m3.solvation.solvent.SolventModel q2m3.solvation.solvent.SolventMolecule
+#: q2m3.solvation.solvent.MMGeometryReport q2m3.solvation.solvent.SolventMolecule
 #: q2m3.solvation.sqd_mc.SQDMCResult q2m3.solvation.sqd_mc.SQDSolvationConfig
 #: q2m3.solvation.sqd_mc.SQDSolvationConfig.acceptance_uses_hf_reference
 msgid "type"
@@ -82,8 +80,7 @@ msgstr "类型"
 
 #: of q2m3.solvation.circuit_builder.QPECircuitBundle:67
 #: q2m3.solvation.circuit_builder.QPECircuitBundle:79 q2m3.solvation.config.MoleculeConfig:7
-#: q2m3.solvation.config.MoleculeConfig:43 q2m3.solvation.solvent.SolventAtom:7
-#: q2m3.solvation.solvent.SolventModel:10 q2m3.solvation.solvent.SolventModel:22
+#: q2m3.solvation.config.MoleculeConfig:43
 msgid "str"
 msgstr "str"
 
@@ -145,7 +142,6 @@ msgstr "验证配置的一致性。"
 #: q2m3.solvation.config.SolvationConfig.validate q2m3.solvation.ir_cache.cache_path_for_config
 #: q2m3.solvation.ir_cache.compute_cache_key q2m3.solvation.ir_cache.default_cache_dir
 #: q2m3.solvation.ir_cache.is_cache_available q2m3.solvation.orchestrator.replay_quantum_trajectory
-#: q2m3.solvation.solvent.SolventModel.get_lj_params
 #: q2m3.solvation.solvent.SolventMolecule.from_state_vector
 #: q2m3.solvation.solvent.SolventMolecule.get_charges
 #: q2m3.solvation.solvent.SolventMolecule.to_state_vector
@@ -203,10 +199,8 @@ msgstr "目标能量分辨率，单位为 Hartree"
 #: q2m3.solvation.config.SolvationConfig:59 q2m3.solvation.config.SolvationConfig:65
 #: q2m3.solvation.config.SolvationConfig:71 q2m3.solvation.solvent.MMGeometryReport:8
 #: q2m3.solvation.solvent.MMGeometryReport:15 q2m3.solvation.solvent.MMGeometryReport:22
-#: q2m3.solvation.solvent.SolventAtom:19 q2m3.solvation.solvent.SolventAtom:25
-#: q2m3.solvation.solvent.SolventAtom:31 q2m3.solvation.sqd_mc.SQDSolvationConfig:28
-#: q2m3.solvation.sqd_mc.SQDSolvationConfig:34 q2m3.solvation.sqd_mc.SQDSolvationConfig:40
-#: q2m3.solvation.sqd_mc.SQDSolvationConfig:46
+#: q2m3.solvation.sqd_mc.SQDSolvationConfig:28 q2m3.solvation.sqd_mc.SQDSolvationConfig:34
+#: q2m3.solvation.sqd_mc.SQDSolvationConfig:40 q2m3.solvation.sqd_mc.SQDSolvationConfig:46
 msgid "float"
 msgstr "float"
 
@@ -1304,68 +1298,6 @@ msgstr ""
 "# Convert to Bohr for PySCF mm_coords_bohr = mm_coords * ANGSTROM_TO_BOHR mf = qmmm.mm_charge(mf,"
 " mm_coords_bohr, mm_charges)"
 
-#: of q2m3.solvation.solvent.SolventAtom:1
-msgid "Single atom in a solvent model."
-msgstr "溶剂模型中的单个原子。"
-
-#: of q2m3.solvation.solvent.SolventAtom:5
-msgid "Atomic symbol (e.g., \"O\", \"H\")"
-msgstr "原子符号（例如 \"O\"、\"H\"）"
-
-#: of q2m3.solvation.solvent.SolventAtom:11
-msgid "Position in molecule-fixed frame (Angstrom)"
-msgstr "分子固定坐标系中的位置（埃）"
-
-#: of q2m3.solvation.solvent.SolventAtom:13
-msgid "tuple[float, float, float]"
-msgstr "tuple[float, float, float]"
-
-#: of q2m3.solvation.solvent.SolventAtom:17
-msgid "Partial charge (elementary charge units)"
-msgstr "部分电荷（以元电荷为单位）"
-
-#: of q2m3.solvation.solvent.SolventAtom:23
-msgid "Lennard-Jones sigma parameter (Angstrom), 0 if no LJ"
-msgstr "Lennard-Jones sigma 参数（埃）；无 LJ 时为 0"
-
-#: of q2m3.solvation.solvent.SolventAtom:29
-msgid "Lennard-Jones epsilon parameter (kcal/mol), 0 if no LJ"
-msgstr "Lennard-Jones epsilon 参数（kcal/mol）；无 LJ 时为 0"
-
-#: of q2m3.solvation.solvent.SolventModel:1
-msgid "Solvent model definition containing geometry, charges, and LJ parameters."
-msgstr "包含几何结构、电荷和 LJ 参数的溶剂模型定义。"
-
-#: of q2m3.solvation.solvent.SolventModel:3
-msgid ""
-"This is an immutable data structure that defines a solvent type. Actual solvent molecule "
-"instances are represented by SolventMolecule."
-msgstr "这是定义溶剂类型的不可变数据结构。实际的溶剂分子实例由 SolventMolecule 表示。"
-
-#: of q2m3.solvation.solvent.SolventModel:8
-msgid "Model identifier (e.g., \"TIP3P\", \"SPC/E\")"
-msgstr "模型标识符（例如 \"TIP3P\"、\"SPC/E\"）"
-
-#: of q2m3.solvation.solvent.SolventModel:14
-msgid "Tuple of SolventAtom defining the molecule structure"
-msgstr "定义分子结构的 SolventAtom 元组"
-
-#: of q2m3.solvation.solvent.SolventModel:16
-msgid "tuple[q2m3.solvation.solvent.SolventAtom, ...]"
-msgstr "tuple[q2m3.solvation.solvent.SolventAtom, ...]"
-
-#: of q2m3.solvation.solvent.SolventModel:20
-msgid "Literature reference for the model parameters"
-msgstr "模型参数的文献引用"
-
-#: of q2m3.solvation.solvent.SolventModel.local_coords:1
-msgid "Local coordinates as (n_atoms, 3) array."
-msgstr "以 (n_atoms, 3) 数组表示的局部坐标。"
-
-#: of q2m3.solvation.solvent.SolventModel.get_lj_params:1
-msgid "Get (sigma, epsilon) for atom at given index."
-msgstr "获取指定索引原子的 (sigma, epsilon)。"
-
 #: of q2m3.solvation.solvent.SolventMolecule:1
 msgid "A solvent molecule instance with position and orientation."
 msgstr "具有位置和取向的溶剂分子实例。"
@@ -1375,8 +1307,8 @@ msgid "The solvent model (defines geometry and parameters)"
 msgstr "溶剂模型（定义几何结构和参数）"
 
 #: of q2m3.solvation.solvent.SolventMolecule:7
-msgid "q2m3.solvation.solvent.SolventModel"
-msgstr "q2m3.solvation.solvent.SolventModel"
+msgid "q2m3.environment.SolventModel"
+msgstr "q2m3.environment.SolventModel"
 
 #: of q2m3.solvation.solvent.SolventMolecule:11
 msgid "Center of mass position in Angstrom"
@@ -2095,3 +2027,54 @@ msgstr "是否显示"
 #~ msgstr ""
 #~ "回调 ``(solvent_states, qm_coords) -> StepResult``。``qm_coords`` "
 #~ "可以是一维数组，也可以是形状为 (n_qm, 3) 的数组，单位为埃。求解器抛出的异常原样向上传播。"
+
+#~ msgid "Single atom in a solvent model."
+#~ msgstr "溶剂模型中的单个原子。"
+
+#~ msgid "Atomic symbol (e.g., \"O\", \"H\")"
+#~ msgstr "原子符号（例如 \"O\"、\"H\"）"
+
+#~ msgid "Position in molecule-fixed frame (Angstrom)"
+#~ msgstr "分子固定坐标系中的位置（埃）"
+
+#~ msgid "tuple[float, float, float]"
+#~ msgstr "tuple[float, float, float]"
+
+#~ msgid "Partial charge (elementary charge units)"
+#~ msgstr "部分电荷（以元电荷为单位）"
+
+#~ msgid "Lennard-Jones sigma parameter (Angstrom), 0 if no LJ"
+#~ msgstr "Lennard-Jones sigma 参数（埃）；无 LJ 时为 0"
+
+#~ msgid "Lennard-Jones epsilon parameter (kcal/mol), 0 if no LJ"
+#~ msgstr "Lennard-Jones epsilon 参数（kcal/mol）；无 LJ 时为 0"
+
+#~ msgid "Solvent model definition containing geometry, charges, and LJ parameters."
+#~ msgstr "包含几何结构、电荷和 LJ 参数的溶剂模型定义。"
+
+#~ msgid ""
+#~ "This is an immutable data structure that defines "
+#~ "a solvent type. Actual solvent molecule instances "
+#~ "are represented by SolventMolecule."
+#~ msgstr "这是定义溶剂类型的不可变数据结构。实际的溶剂分子实例由 SolventMolecule 表示。"
+
+#~ msgid "Model identifier (e.g., \"TIP3P\", \"SPC/E\")"
+#~ msgstr "模型标识符（例如 \"TIP3P\"、\"SPC/E\"）"
+
+#~ msgid "Tuple of SolventAtom defining the molecule structure"
+#~ msgstr "定义分子结构的 SolventAtom 元组"
+
+#~ msgid "tuple[q2m3.solvation.solvent.SolventAtom, ...]"
+#~ msgstr "tuple[q2m3.solvation.solvent.SolventAtom, ...]"
+
+#~ msgid "Literature reference for the model parameters"
+#~ msgstr "模型参数的文献引用"
+
+#~ msgid "Local coordinates as (n_atoms, 3) array."
+#~ msgstr "以 (n_atoms, 3) 数组表示的局部坐标。"
+
+#~ msgid "Get (sigma, epsilon) for atom at given index."
+#~ msgstr "获取指定索引原子的 (sigma, epsilon)。"
+
+#~ msgid "q2m3.solvation.solvent.SolventModel"
+#~ msgstr "q2m3.solvation.solvent.SolventModel"

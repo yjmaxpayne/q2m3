@@ -41,78 +41,9 @@ from q2m3.constants import (
     TIP3P_OH_BOND_LENGTH,
     TIP3P_SIGMA_OO,
 )
+from q2m3.environment import SolventAtom, SolventModel
 
 _MIN_MM_DISTANCE_ANGSTROM = 1e-12
-
-# =============================================================================
-# Solvent Model Definition (Data-Driven)
-# =============================================================================
-
-
-@dataclass(frozen=True)
-class SolventAtom:
-    """
-    Single atom in a solvent model.
-
-    Attributes:
-        symbol: Atomic symbol (e.g., "O", "H")
-        local_coord: Position in molecule-fixed frame (Angstrom)
-        charge: Partial charge (elementary charge units)
-        lj_sigma: Lennard-Jones sigma parameter (Angstrom), 0 if no LJ
-        lj_epsilon: Lennard-Jones epsilon parameter (kcal/mol), 0 if no LJ
-    """
-
-    symbol: str
-    local_coord: tuple[float, float, float]
-    charge: float
-    lj_sigma: float = 0.0
-    lj_epsilon: float = 0.0
-
-    @property
-    def local_coord_array(self) -> np.ndarray:
-        return np.array(self.local_coord)
-
-
-@dataclass(frozen=True)
-class SolventModel:
-    """
-    Solvent model definition containing geometry, charges, and LJ parameters.
-
-    This is an immutable data structure that defines a solvent type.
-    Actual solvent molecule instances are represented by SolventMolecule.
-
-    Attributes:
-        name: Model identifier (e.g., "TIP3P", "SPC/E")
-        atoms: Tuple of SolventAtom defining the molecule structure
-        reference: Literature reference for the model parameters
-    """
-
-    name: str
-    atoms: tuple[SolventAtom, ...]
-    reference: str = ""
-
-    @property
-    def n_atoms(self) -> int:
-        return len(self.atoms)
-
-    @property
-    def symbols(self) -> list[str]:
-        return [atom.symbol for atom in self.atoms]
-
-    @property
-    def charges(self) -> np.ndarray:
-        return np.array([atom.charge for atom in self.atoms])
-
-    @property
-    def local_coords(self) -> np.ndarray:
-        """Local coordinates as (n_atoms, 3) array."""
-        return np.array([atom.local_coord for atom in self.atoms])
-
-    def get_lj_params(self, atom_idx: int) -> tuple[float, float]:
-        """Get (sigma, epsilon) for atom at given index."""
-        atom = self.atoms[atom_idx]
-        return (atom.lj_sigma, atom.lj_epsilon)
-
 
 # =============================================================================
 # Predefined Solvent Models

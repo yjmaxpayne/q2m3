@@ -35,6 +35,10 @@ import numpy as np
 from q2m3.constants import (
     ANGSTROM_TO_BOHR,
     COULOMB_CONSTANT,
+    GAFF_CA_EPSILON,
+    GAFF_CA_RMIN_HALF,
+    GAFF_NB_EPSILON,
+    GAFF_NB_RMIN_HALF,
     KCAL_TO_HARTREE,
     TIP3P_EPSILON_OO,
     TIP3P_HOH_ANGLE,
@@ -450,10 +454,18 @@ def check_mm_geometry(
     )
 
 
+def _sigma_from_rmin_half(r_min_half: float) -> float:
+    """Convert R_min/2 (AMBER R*) to the LJ sigma: sigma = 2 R* / 2^(1/6)."""
+    return 2.0 * r_min_half / 2.0 ** (1.0 / 6.0)
+
+
 # Element -> (sigma in Angstrom, epsilon in kcal/mol) for QM atoms in QM-MM LJ.
+# O uses TIP3P, H has no LJ term, C and N use GAFF "ca" and "nb".
 QM_MM_LJ_PARAMETERS: dict[str, tuple[float, float]] = {
     "O": (TIP3P_SIGMA_OO, TIP3P_EPSILON_OO),
     "H": (0.0, 0.0),
+    "C": (_sigma_from_rmin_half(GAFF_CA_RMIN_HALF), GAFF_CA_EPSILON),
+    "N": (_sigma_from_rmin_half(GAFF_NB_RMIN_HALF), GAFF_NB_EPSILON),
 }
 
 

@@ -157,8 +157,8 @@ def _min_distance(qm_coords: np.ndarray, mm_coords: np.ndarray) -> float:
 
 
 def test_config_validate_rejects_unknown_element(sqd_mc):
-    molecule = _h3o(symbols=["C", "O"], coords=[[0.0, 0.0, 0.0], [1.2, 0.0, 0.0]])
-    with pytest.raises(ValueError, match="'C'"):
+    molecule = _h3o(symbols=["S", "O"], coords=[[0.0, 0.0, 0.0], [1.2, 0.0, 0.0]])
+    with pytest.raises(ValueError, match="'S'"):
         _config(sqd_mc, molecule=molecule).validate()
 
 

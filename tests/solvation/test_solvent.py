@@ -663,10 +663,71 @@ def test_qm_mm_lj_rejects_unknown_element():
     from q2m3.solvation.solvent import validate_qm_mm_lj_elements
 
     water = SolventMolecule(TIP3P_WATER, _FAR_EAST)
-    with pytest.raises(ValueError, match="'C'"):
-        _lj_energy(["O", "H", "C"], H3O_PLUS_COORDS[:3], [water])
-    with pytest.raises(ValueError, match="'C'"):
-        validate_qm_mm_lj_elements(["O", "H", "C"])
+    with pytest.raises(ValueError, match="'S'"):
+        _lj_energy(["O", "H", "S"], H3O_PLUS_COORDS[:3], [water])
+    with pytest.raises(ValueError, match="'S'"):
+        validate_qm_mm_lj_elements(["O", "H", "S"])
+
+
+# GAFF 1.81 (gaff-1.81.dat, openmmforcefields commit 0edd3bb8, MOD4 RE section):
+# line 7143 "ca 1.9080 0.0860", line 7169 "nb 1.8240 0.1700".
+# Column 1 is R* = R_min/2 (Angstrom), column 2 is epsilon (kcal/mol).
+_GAFF_SOURCE = {"C": (1.9080, 0.0860), "N": (1.8240, 0.1700)}
+
+
+def _sigma_from_rmin_half(r_star):
+    """sigma = R_min / 2^(1/6) with R_min = 2 R*."""
+    return 2.0 * r_star / 2.0 ** (1.0 / 6.0)
+
+
+def test_qm_mm_lj_gaff_parameters_match_source():
+    """C and N equal the GAFF ca and nb values bit for bit after the written conversion."""
+    from q2m3.solvation.solvent import QM_MM_LJ_PARAMETERS
+
+    for element, (r_star, epsilon) in _GAFF_SOURCE.items():
+        sigma_table, epsilon_table = QM_MM_LJ_PARAMETERS[element]
+        assert type(sigma_table) is float and type(epsilon_table) is float
+        assert sigma_table == _sigma_from_rmin_half(r_star), element
+        assert epsilon_table == epsilon, element
+
+
+def _read_pyridine():
+    path = os.path.join(
+        os.path.dirname(__file__), "..", "data", "third_party", "s66_18_water_pyridine.xyz"
+    )
+    with open(path, encoding="utf-8") as handle:
+        rows = [line.split() for line in handle.read().splitlines()[2:] if line.strip()]
+    pyridine = rows[3:14]  # atoms 4-14 of the S66 dimer
+    symbols = [row[0] for row in pyridine]
+    coords = np.array([[float(x) for x in row[1:4]] for row in pyridine])
+    return symbols, coords
+
+
+def test_qm_mm_lj_pyridine_energy_matches_reference():
+    """Pyridine is accepted, and its N and C atoms take the GAFF parameters.
+
+    The water oxygen is 3 A from N, so a wrong N entry changes the energy. The
+    reference sums 4 eps [(s/r)^12 - (s/r)^6] per pair with the source values,
+    without the production kernel or parameter table.
+    """
+    symbols, coords = _read_pyridine()
+    assert sorted(set(symbols)) == ["C", "H", "N"] and symbols.count("N") == 1
+    n_coord = coords[symbols.index("N")]
+    water = SolventMolecule(TIP3P_WATER, n_coord + np.array([-3.0, 0.0, 0.0]))
+    o_coord = water.get_atom_coords()[0]
+
+    reference_kcal = 0.0
+    for symbol, coord in zip(symbols, coords, strict=True):
+        if symbol == "H":
+            continue
+        r_star, eps_qm = _GAFF_SOURCE[symbol]
+        sigma = (_sigma_from_rmin_half(r_star) + TIP3P_SIGMA_OO) / 2
+        epsilon = (eps_qm * TIP3P_EPSILON_OO) ** 0.5
+        r = float(np.sqrt(np.sum((coord - o_coord) ** 2)))
+        reference_kcal += 4.0 * epsilon * ((sigma / r) ** 12 - (sigma / r) ** 6)
+
+    energy = _lj_energy(symbols, coords, [water])
+    assert energy == pytest.approx(reference_kcal * KCAL_TO_HARTREE, rel=1e-12, abs=0.0)
 
 
 def test_qm_mm_lj_rejects_solute_without_lj_sites():

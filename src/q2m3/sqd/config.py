@@ -282,7 +282,7 @@ class IntegralContext:
     n_core_orbitals: int
     vacuum_core_constant: float
     delta_core_constant: float
-    embedding_mode: Literal["vacuum", "diagonal", "full_oneelectron"]
+    embedding_mode: Literal["vacuum", "diagonal", "full_oneelectron", "polarizable"]
     fixed_mo: bool
     two_electron_tensor_fixed: bool
     hf_reference_kind: Literal["canonical_rhf", "fixed_frame_determinant"]
@@ -308,7 +308,12 @@ class IntegralContext:
             raise ValueError("Active indices must be unique")
         for name in ("vacuum_core_constant", "delta_core_constant"):
             _finite(getattr(self, name), name)
-        if self.embedding_mode not in ("vacuum", "diagonal", "full_oneelectron"):
+        if self.embedding_mode not in (
+            "vacuum",
+            "diagonal",
+            "full_oneelectron",
+            "polarizable",
+        ):
             raise ValueError("Invalid integral embedding mode")
         if not isinstance(self.fixed_mo, bool) or not isinstance(
             self.two_electron_tensor_fixed, bool

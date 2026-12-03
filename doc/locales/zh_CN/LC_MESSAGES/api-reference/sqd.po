@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.2.2.dev39+g9ebd08ba9.d20261025\n"
+"Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-10-25 22:37+0800\n"
-"PO-Revision-Date: 2026-10-25 14:38+0000\n"
+"POT-Creation-Date: 2026-12-03 14:59+0800\n"
+"PO-Revision-Date: 2026-12-03 06:59+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -734,3 +734,15 @@ msgstr "无法生成所需的匹配比较。"
 #: of q2m3.sqd.exceptions.ProvenanceMismatchError:1
 msgid "Inputs refer to different orbital frames or Hamiltonians."
 msgstr "输入对应不同的轨道参考系或哈密顿量。"
+
+#: of q2m3.sqd.exceptions.SubspaceDomainError:1
+msgid "Raised when the SQD subspace is smaller than the full CI space."
+msgstr "SQD 子空间小于完整 CI 空间时抛出。"
+
+#: of q2m3.sqd.exceptions.SubspaceDomainError:3
+msgid "A Monte Carlo step raises this error unless ``SQDSolvationConfig.allow_partial_subspace`` is True."
+msgstr "除非 ``SQDSolvationConfig.allow_partial_subspace`` 为 True，否则蒙特卡洛步会抛出此错误。"
+
+#: of q2m3.sqd.exceptions.PELoopConvergenceError:1
+msgid "The polarizable-embedding self-consistent loop did not converge."
+msgstr "极化嵌入自洽环路没有收敛。"

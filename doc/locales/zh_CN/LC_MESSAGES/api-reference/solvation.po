@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-02 14:28+0800\n"
-"PO-Revision-Date: 2026-12-02 06:34+0000\n"
+"POT-Creation-Date: 2026-12-03 14:59+0800\n"
+"PO-Revision-Date: 2026-12-03 06:59+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -897,14 +897,6 @@ msgstr "摘要声明，用于每个 SQD 子空间都覆盖完整 CI 空间的运
 msgid "Environment variables that must equal ``\"1\"`` before an SQD run."
 msgstr "SQD 运行前必须等于 ``\"1\"`` 的环境变量。"
 
-#: of q2m3.solvation.sqd_mc.SubspaceDomainError:1
-msgid "Raised when the SQD subspace is smaller than the full CI space."
-msgstr "SQD 子空间小于完整 CI 空间时抛出。"
-
-#: of q2m3.solvation.sqd_mc.SubspaceDomainError:3
-msgid "A Monte Carlo step raises this error unless ``SQDSolvationConfig.allow_partial_subspace`` is True."
-msgstr "除非 ``SQDSolvationConfig.allow_partial_subspace`` 为 True，否则蒙特卡洛步会抛出此错误。"
-
 #: of q2m3.solvation.sqd_mc.SQDSolvationConfig:1
 msgid "Settings for an SQD-driven Monte Carlo solvation run."
 msgstr "由 SQD 驱动的蒙特卡洛溶剂化运行的设置。"
@@ -1089,8 +1081,7 @@ msgid ""
 "and last points. All other fields are unchanged."
 msgstr ""
 "回调 ``(solvent_states, qm_coords) -> StepResult``。``qm_coords`` 可以是一维数组，也可以是形状为 (n_qm, 3) "
-"的数组，单位为埃。求解器抛出的异常原样向上传播。保留的 SQD 结果中，``unique_dets_vs_shots`` "
-"曲线按对数间隔降采样到最多 256 点，保留首点与末点。其他字段不变。"
+"的数组，单位为埃。求解器抛出的异常原样向上传播。保留的 SQD 结果中，``unique_dets_vs_shots`` 曲线按对数间隔降采样到最多 256 点，保留首点与末点。其他字段不变。"
 
 #: of q2m3.solvation.sqd_mc.create_sqd_step_callback:13 q2m3.solvation.sqd_mc.run_sqd_solvation:15
 msgid "If ``solver`` is None and the ``sqd`` extra is not installed."
@@ -2078,3 +2069,11 @@ msgstr "是否显示"
 
 #~ msgid "q2m3.solvation.solvent.SolventModel"
 #~ msgstr "q2m3.solvation.solvent.SolventModel"
+
+#~ msgid "Raised when the SQD subspace is smaller than the full CI space."
+#~ msgstr "SQD 子空间小于完整 CI 空间时抛出。"
+
+#~ msgid ""
+#~ "A Monte Carlo step raises this error unless "
+#~ "``SQDSolvationConfig.allow_partial_subspace`` is True."
+#~ msgstr "除非 ``SQDSolvationConfig.allow_partial_subspace`` 为 True，否则蒙特卡洛步会抛出此错误。"

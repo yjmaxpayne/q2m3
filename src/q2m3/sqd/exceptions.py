@@ -39,3 +39,15 @@ class ComparisonUnavailableError(RuntimeError):
 
 class ProvenanceMismatchError(ValueError):
     """Inputs refer to different orbital frames or Hamiltonians."""
+
+
+class SubspaceDomainError(ValueError):
+    """Raised when the SQD subspace is smaller than the full CI space.
+
+    A Monte Carlo step raises this error unless
+    ``SQDSolvationConfig.allow_partial_subspace`` is True.
+    """
+
+
+class PELoopConvergenceError(RuntimeError):
+    """The polarizable-embedding self-consistent loop did not converge."""

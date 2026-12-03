@@ -14,7 +14,9 @@ for polarizable embedding. Point-charge and vacuum steps use E = E_solver.
 
 from __future__ import annotations
 
+import math
 import os
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,13 +27,18 @@ import numpy as np
 
 from q2m3.environment import MMEnvironment, PEPotential
 from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData, active_integrals, build_frame
+from q2m3.interfaces.polarizable_embedding import (
+    InducedDipoleConvergenceError,
+    check_pe_environment,
+)
 from q2m3.molecule import MoleculeConfig
 from q2m3.sqd.ansatz import _SeedInventory, build_ccsd_seed_from_integrals
 from q2m3.sqd.config import IntegralContext, LUCJConfig, ReferenceConfig
 from q2m3.sqd.diagonalize import kernel_fixed_space
+from q2m3.sqd.exceptions import PELoopConvergenceError, SubspaceDomainError
 from q2m3.sqd.integrals import _frame_id, hamiltonian_id
 from q2m3.sqd.orchestrator import _execute, _run
-from q2m3.sqd.reference import _rss_mb
+from q2m3.sqd.reference import _rss_mb, run_reference
 from q2m3.sqd.resources import guard_allocation
 
 _SOLVERS = ("hf", "casci", "sqd")
@@ -45,6 +52,10 @@ _EMBEDDING_MODES = {None: "vacuum", "point_charge": "full_oneelectron", "pe": "p
 _CASCI_CONV_TOL = 1e-12
 # Absolute tolerance for the symmetry and trace of the returned SQD 1-RDM.
 _RDM_TOL = 1e-8
+# Self-consistent loop: convergence thresholds and the iteration cap.
+_LOOP_TOL_HA = 1e-8
+_LOOP_TOL_DENSITY = 1e-6
+_LOOP_MAX_ITER = 15
 
 
 @dataclass(frozen=True)
@@ -516,4 +527,464 @@ def embedded_step(
         e_total=float(e_total),
         components=MappingProxyType({k: float(x) for k, x in components.items()}),
         sqd_result=sqd_result,
+    )
+
+
+@dataclass(frozen=True)
+class _LoopStage:
+    """Inputs and outputs of every step of one loop stage, in call order."""
+
+    d_ins: tuple[np.ndarray, ...]
+    outputs: tuple[StepOutput, ...]
+
+    @property
+    def delta_d(self) -> tuple[float, ...]:
+        """max|D_out - D_in| of every step."""
+        return tuple(
+            float(np.max(np.abs(o.d_out - d)))
+            for d, o in zip(self.d_ins, self.outputs, strict=True)
+        )
+
+    @property
+    def last_delta_e(self) -> float | None:
+        """Total energy of the last step minus that of the step before, or None for one step."""
+        if len(self.outputs) < 2:
+            return None
+        return self.outputs[-1].e_total - self.outputs[-2].e_total
+
+    @property
+    def single_shot_energy(self) -> float | None:
+        """Last minus first total energy (signed), or None for one step."""
+        if len(self.outputs) < 2:
+            return None
+        return self.outputs[-1].e_total - self.outputs[0].e_total
+
+    @property
+    def single_shot_density(self) -> float | None:
+        """max|D_out(last) - D_out(first)|, or None for one step."""
+        if len(self.outputs) < 2:
+            return None
+        return float(np.max(np.abs(self.outputs[-1].d_out - self.outputs[0].d_out)))
+
+    @property
+    def seeds(self) -> tuple[int | None, ...]:
+        """``SQDResult.seed`` of every sampled step; None for other steps."""
+        return tuple(None if o.sqd_result is None else o.sqd_result.seed for o in self.outputs)
+
+    @property
+    def set_sizes(self) -> tuple[tuple[int, int] | None, ...]:
+        """(n_alpha, n_beta) strings of every SQD step; None for other solvers."""
+        return tuple(
+            None if o.determinants is None else (len(o.determinants[0]), len(o.determinants[1]))
+            for o in self.outputs
+        )
+
+
+@dataclass(frozen=True)
+class _SQDLoop(_LoopStage):
+    """SQD loop: the stage of the main result, the sampling stage and the rerun."""
+
+    phase1: _LoopStage
+    determinants_frozen_at: int | None = None
+    freeze_sensitivity_ha: float | None = None
+    freeze_sensitivity_reason: str | None = None
+
+    @property
+    def sampled_iteration(self) -> int:
+        """1-based phase-1 step that sampled the set of the main result."""
+        return 1 if self.determinants_frozen_at else len(self.phase1.outputs)
+
+    @property
+    def sampled_result(self) -> Any:
+        """``SQDResult`` of the step that sampled the set of the main result."""
+        return self.phase1.outputs[self.sampled_iteration - 1].sqd_result
+
+
+def _reference_density(problem: EmbeddedProblem) -> np.ndarray:
+    """D0: AO density of the frame reference determinant."""
+    fd = problem.frame_data
+    c_act = fd.active_coeff
+    occ = np.zeros(c_act.shape[1])
+    occ[: problem.nelec[0]] += 1.0
+    occ[: problem.nelec[1]] += 1.0
+    return _read_only(fd.core_density + (c_act * occ) @ c_act.T)
+
+
+def _converged(stage: _LoopStage) -> bool:
+    delta_e = stage.last_delta_e
+    # NaN fails both comparisons, so a NaN energy or density never converges.
+    return (
+        delta_e is not None
+        and abs(delta_e) < _LOOP_TOL_HA
+        and stage.delta_d[-1] < _LOOP_TOL_DENSITY
+    )
+
+
+def _iterate(
+    problem: EmbeddedProblem, determinants: tuple[np.ndarray, np.ndarray] | None = None
+) -> tuple[_LoopStage, bool]:
+    """Run at most 15 steps from D0 and report whether the last step converged."""
+    d_in = _reference_density(problem)
+    d_ins: list[np.ndarray] = []
+    outputs: list[StepOutput] = []
+    for _ in range(_LOOP_MAX_ITER):
+        d_ins.append(d_in)
+        outputs.append(embedded_step(problem, d_in, determinants))
+        stage = _LoopStage(tuple(d_ins), tuple(outputs))
+        if _converged(stage):
+            return stage, True
+        d_in = outputs[-1].d_out
+    return stage, False
+
+
+def _not_converged(name: str, stage: _LoopStage) -> PELoopConvergenceError:
+    return PELoopConvergenceError(
+        f"The {name} did not converge in {_LOOP_MAX_ITER} steps: "
+        f"last |dE| = {abs(stage.last_delta_e):.3e} Ha, last dD = {stage.delta_d[-1]:.3e}"
+    )
+
+
+def _freeze_sensitivity(
+    problem: EmbeddedProblem, determinants: tuple[np.ndarray, np.ndarray], e_main: float
+) -> tuple[float | None, str | None]:
+    """Energy of the loop on the last sampled set minus the main energy, or the failure."""
+    try:
+        stage, converged = _iterate(problem, determinants)
+    except InducedDipoleConvergenceError as exc:
+        return (
+            None,
+            f"The rerun on the last sampled set raised InducedDipoleConvergenceError: {exc}",
+        )
+    if not converged:
+        return None, str(_not_converged("rerun on the last sampled set", stage))
+    return stage.outputs[-1].e_total - e_main, None
+
+
+def _run_loop(problem: EmbeddedProblem) -> _LoopStage:
+    """Run the self-consistent loop.
+
+    Each step reads ``embedded_step`` from this module when it runs. Point-charge
+    and vacuum runs call the step once at D0. Polarizable runs start at D0, feed
+    each D_out back as the next D_in without mixing, and stop at the first step
+    with |dE| < 1e-8 Ha and max|D_out - D_in| < 1e-6.
+
+    ``solver="sqd"`` returns an ``_SQDLoop``. Phase 1 samples a new set in every
+    step. When phase 1 does not converge, phase 2 restarts at D0 on the set of
+    the first phase-1 step, and a diagnostic rerun on the set of the last
+    phase-1 step gives the freeze sensitivity.
+
+    Raises:
+        PELoopConvergenceError: 15 steps do not converge (for SQD: in phase 2).
+        InducedDipoleConvergenceError: cppe did not converge the induced dipoles
+            outside the diagnostic rerun.
+    """
+    if problem.model != "pe":
+        d_in = _reference_density(problem)
+        stage = _LoopStage((d_in,), (embedded_step(problem, d_in),))
+        converged = True
+    else:
+        stage, converged = _iterate(problem)
+    if problem.solver != "sqd":
+        if not converged:
+            raise _not_converged(f"{problem.solver!r} embedded loop", stage)
+        return stage
+    if converged:
+        return _SQDLoop(stage.d_ins, stage.outputs, phase1=stage)
+    phase2, converged = _iterate(problem, stage.outputs[0].determinants)
+    if not converged:
+        raise _not_converged("SQD embedded loop on the first sampled set", phase2)
+    sensitivity, reason = _freeze_sensitivity(
+        problem, stage.outputs[-1].determinants, phase2.outputs[-1].e_total
+    )
+    return _SQDLoop(phase2.d_ins, phase2.outputs, stage, 1, sensitivity, reason)
+
+
+@dataclass(frozen=True)
+class LoopHistory:
+    """Per-step records of one loop stage, in call order.
+
+    Attributes:
+        energies: Total energy of every step (Hartree).
+        delta_d: max|D_out - D_in| of every step.
+        seeds: ``SQDResult.seed`` of every sampled step; None for other steps.
+        set_sizes: (n_alpha, n_beta) strings of every SQD step; None for other solvers.
+    """
+
+    energies: tuple[float, ...]
+    delta_d: tuple[float, ...]
+    seeds: tuple[int | None, ...]
+    set_sizes: tuple[tuple[int, int] | None, ...]
+
+
+def _history(stage: _LoopStage) -> LoopHistory:
+    return LoopHistory(
+        tuple(o.e_total for o in stage.outputs), stage.delta_d, stage.seeds, stage.set_sizes
+    )
+
+
+@dataclass(frozen=True)
+class EmbeddedSQDResult:
+    """Result of ``run_sqd_embedded``; the fields of the last step of the main stage.
+
+    Energies are in Hartree, densities are spin-summed AO 1-RDMs. SQD-only fields
+    are None for ``solver="hf"`` and ``solver="casci"``.
+
+    Attributes:
+        total_energy: Total energy E.
+        components: ``qm``, ``electrostatic`` and ``induction`` at D_out.
+        density_in: D_in of the last step.
+        density_out: D_out of the last step.
+        gamma: Active-space 1-RDM of the last step.
+        e_solver: E_solver of the last step.
+        determinants: Determinant set of the last step (SQD only).
+        determinants_frozen_at: 1 when phase 2 ran on the first sampled set, else None.
+        freeze_sensitivity_ha: Rerun energy on the last sampled set minus ``total_energy``.
+        freeze_sensitivity_reason: Why ``freeze_sensitivity_ha`` is None after phase 2.
+        sampled_iteration: 1-based phase-1 step that sampled the final set (SQD only).
+        environment_polarization_ha: Environment-only polarization (PE only).
+        frame: ``"vacuum"`` or ``"relaxed"``.
+        frame_source: Origin of the frame orbitals.
+        frame_loss_ha: E(vacuum) - E(relaxed) when requested.
+        solver: ``"hf"``, ``"casci"`` or ``"sqd"``.
+        history: One ``LoopHistory`` per stage: phase 1, then phase 2 if it ran.
+        last_delta_e: Last total-energy change, or None for one step.
+        last_delta_d: Last max|D_out - D_in|.
+        single_shot_energy: Last minus first total energy, or None for one step.
+        single_shot_density: max|D_out(last) - D_out(first)|, or None for one step.
+        reference_scf_energy: SCF energy of the frame.
+        e_t0: Exact CASCI energy at the last-step integrals (SQD only).
+        residual: ``e_solver - e_t0``; neither term has the PE correction (SQD only).
+        baseline_energy: Reference-ladder energy at the last-step integrals, for a
+            partial subspace only.
+        baseline_tier: Tier of ``baseline_energy``, as in ``SQDResult``.
+        baseline_method: Method of ``baseline_energy``, as in ``SQDResult``.
+        active_space: (electrons, orbitals, selection method).
+        subspace_dims: (alpha, beta) dimensions of the final set (SQD only).
+        full_subspace: True when ``subspace_dims`` spans the full CI space (SQD only).
+        sqd_result: ``SQDResult`` of the step that sampled the final set (SQD only).
+        parameter_sources: Species name -> (parameter source, PE parameter source).
+        pe_options: cppe options.
+        wall_s: Wall-clock time of the call (s).
+    """
+
+    total_energy: float
+    components: Mapping[str, float]
+    density_in: np.ndarray
+    density_out: np.ndarray
+    gamma: np.ndarray
+    e_solver: float
+    determinants: tuple[np.ndarray, np.ndarray] | None
+    determinants_frozen_at: int | None
+    freeze_sensitivity_ha: float | None
+    freeze_sensitivity_reason: str | None
+    sampled_iteration: int | None
+    environment_polarization_ha: float | None
+    frame: str
+    frame_source: str
+    frame_loss_ha: float | None
+    solver: str
+    history: tuple[LoopHistory, ...]
+    last_delta_e: float | None
+    last_delta_d: float
+    single_shot_energy: float | None
+    single_shot_density: float | None
+    reference_scf_energy: float
+    active_space: tuple[int, int, str]
+    subspace_dims: tuple[int, int] | None
+    full_subspace: bool | None
+    sqd_result: Any
+    parameter_sources: Mapping[str, tuple[str, str | None]]
+    pe_options: Mapping[str, Any] | None
+    wall_s: float
+    e_t0: float | None = None
+    residual: float | None = None
+    baseline_energy: float | None = None
+    baseline_tier: str | None = None
+    baseline_method: str | None = None
+
+
+def _checked_subspace(
+    problem: EmbeddedProblem, loop: _LoopStage
+) -> tuple[tuple[int, int] | None, bool | None]:
+    """Return the subspace dimensions and the full-subspace flag of an SQD loop.
+
+    Raises:
+        SubspaceDomainError: The set is smaller than the full CI space and
+            ``allow_partial_subspace`` is False.
+    """
+    if problem.solver != "sqd":
+        return None, None
+    norb = len(problem.frame_data.active_indices)
+    dims = tuple(len(s) for s in loop.outputs[-1].determinants)
+    full_dims = tuple(math.comb(norb, n) for n in problem.nelec)
+    full = dims == full_dims
+    if not full and not problem.allow_partial_subspace:
+        raise SubspaceDomainError(
+            f"SQD subspace {dims} is smaller than the full CI space {full_dims}; "
+            "set allow_partial_subspace=True to accept it"
+        )
+    return dims, full
+
+
+def _last_step_report(
+    problem: EmbeddedProblem, loop: _LoopStage, full: bool | None
+) -> tuple[float | None, float | None, Any]:
+    """Return E_T0, the residual E_SQD - E_T0 and the baseline result of an SQD loop.
+
+    All three use the integrals of the last step, V(D_in) of that step. The
+    baseline runs only for a partial subspace. Other solvers get three Nones.
+    """
+    if problem.solver != "sqd":
+        return None, None, None
+    v = _environment_operator(problem, loop.d_ins[-1])
+    h1, h2, vacuum_core, delta_core = active_integrals(
+        problem.mol, problem.frame_data, v, problem.delta_nuclear
+    )
+    e_core = float(vacuum_core + delta_core)
+    e_t0 = _solve("casci", h1, h2, e_core, problem.nelec)[0]
+    baseline = None
+    if not full:
+        reference = (problem.reference or ReferenceConfig()).validate()
+        cap = _host_cap_mb(reference)
+        baseline = run_reference(
+            h1,
+            h2,
+            e_core,
+            norb=h1.shape[0],
+            nelec=problem.nelec,
+            context=_integral_context(problem, h1, h2, vacuum_core, delta_core),
+            config=reference,
+            seed=0 if problem.seed is None else problem.seed,
+            host_available_mb=cap,
+            rss_budget_mb=cap,
+        )
+    return e_t0, loop.outputs[-1].e_solver - e_t0, baseline
+
+
+def _parameter_sources(environment: MMEnvironment | None) -> Mapping[str, Any]:
+    sources: dict[str, tuple[str, str | None]] = {}
+    for placed in () if environment is None else environment.molecules:
+        species = placed.species
+        sources[species.name] = (species.source, None if species.pe is None else species.pe.source)
+    return MappingProxyType(sources)
+
+
+def run_sqd_embedded(
+    qm: MoleculeConfig | Sequence[MoleculeConfig],
+    *,
+    active: ActiveSpaceSpec,
+    environment: MMEnvironment | None,
+    model: Literal["point_charge", "pe"] | None,
+    frame: Literal["vacuum", "relaxed"],
+    solver: Literal["hf", "casci", "sqd"],
+    report_frame_loss: bool = False,
+    pe_options: Mapping[str, Any] | None = None,
+    lucj: Any = None,
+    reference: Any = None,
+    seed: int | None = None,
+    allow_partial_subspace: bool = False,
+) -> EmbeddedSQDResult:
+    """Run the self-consistent embedded active-space workflow.
+
+    Args:
+        qm: QM region; several molecules are joined in input order.
+        active: Active-space choice.
+        environment: MM environment, or None for ``model=None``.
+        model: ``"point_charge"``, ``"pe"`` or None (vacuum).
+        frame: Reference frame, ``"vacuum"`` or ``"relaxed"``.
+        solver: ``"hf"``, ``"casci"`` or ``"sqd"``.
+        report_frame_loss: Also solve the other frame and report E(vacuum) - E(relaxed).
+        pe_options: cppe options for the frame, the loop and the environment polarization.
+        lucj: LUCJ configuration (SQD only).
+        reference: Reference configuration (SQD only).
+        seed: Sampling seed (SQD only).
+        allow_partial_subspace: Accept an SQD set smaller than the full CI space.
+
+    Returns:
+        The ``EmbeddedSQDResult`` of the main frame.
+
+    Raises:
+        ValueError: The arguments are not a legal combination, or
+            ``report_frame_loss`` is True for ``model=None``.
+        SubspaceDomainError: The SQD set is not the full CI space and
+            ``allow_partial_subspace`` is False.
+        PELoopConvergenceError: The polarizable loop did not converge.
+        FrameConvergenceError: The frame SCF did not converge.
+        InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
+        ImportError: ``model="pe"`` and the polarizable-embedding backend is missing.
+    """
+    start = time.perf_counter()
+    if model == "pe":
+        check_pe_environment()
+    if report_frame_loss and model is None:
+        raise ValueError("report_frame_loss=True needs an environment model, got model=None")
+    kwargs = dict(
+        active=active,
+        environment=environment,
+        model=model,
+        solver=solver,
+        pe_options=pe_options,
+        lucj=lucj,
+        reference=reference,
+        seed=seed,
+        allow_partial_subspace=allow_partial_subspace,
+    )
+    problem = build_embedded_problem(qm, frame=frame, **kwargs)
+    loop = _run_loop(problem)
+    dims, full = _checked_subspace(problem, loop)
+    e_t0, residual, baseline = _last_step_report(problem, loop, full)
+    frame_loss = None
+    if report_frame_loss:
+        other = "relaxed" if frame == "vacuum" else "vacuum"
+        other_problem = build_embedded_problem(qm, frame=other, **kwargs)
+        other_loop = _run_loop(other_problem)
+        _checked_subspace(other_problem, other_loop)
+        energies = {frame: loop.outputs[-1].e_total, other: other_loop.outputs[-1].e_total}
+        frame_loss = energies["vacuum"] - energies["relaxed"]
+    e_pol = None
+    if model == "pe":
+        from q2m3.interfaces import polarizable_embedding
+
+        e_pol = float(
+            polarizable_embedding.environment_polarization(problem.pe_potential, problem.pe_options)
+        )
+    is_sqd = isinstance(loop, _SQDLoop)
+    stages = (loop.phase1, loop) if is_sqd and loop.determinants_frozen_at else (loop,)
+    last = loop.outputs[-1]
+    fd = problem.frame_data
+    return EmbeddedSQDResult(
+        total_energy=last.e_total,
+        components=last.components,
+        density_in=_read_only(loop.d_ins[-1]),
+        density_out=last.d_out,
+        gamma=last.gamma,
+        e_solver=last.e_solver,
+        determinants=last.determinants,
+        determinants_frozen_at=loop.determinants_frozen_at if is_sqd else None,
+        freeze_sensitivity_ha=loop.freeze_sensitivity_ha if is_sqd else None,
+        freeze_sensitivity_reason=loop.freeze_sensitivity_reason if is_sqd else None,
+        sampled_iteration=loop.sampled_iteration if is_sqd else None,
+        environment_polarization_ha=e_pol,
+        frame=frame,
+        frame_source=fd.frame_source,
+        frame_loss_ha=frame_loss,
+        solver=solver,
+        history=tuple(_history(stage) for stage in stages),
+        last_delta_e=loop.last_delta_e,
+        last_delta_d=loop.delta_d[-1],
+        single_shot_energy=loop.single_shot_energy,
+        single_shot_density=loop.single_shot_density,
+        reference_scf_energy=fd.scf_energy,
+        active_space=(sum(problem.nelec), len(fd.active_indices), active.method),
+        subspace_dims=dims,
+        full_subspace=full,
+        sqd_result=loop.sampled_result if is_sqd else None,
+        parameter_sources=_parameter_sources(environment),
+        pe_options=problem.pe_options,
+        wall_s=time.perf_counter() - start,
+        e_t0=e_t0,
+        residual=residual,
+        baseline_energy=None if baseline is None else baseline.energy,
+        baseline_tier=None if baseline is None else baseline.tier,
+        baseline_method=None if baseline is None else baseline.method,
     )

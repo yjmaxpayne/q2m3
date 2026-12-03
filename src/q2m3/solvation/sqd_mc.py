@@ -57,12 +57,13 @@ _EMBEDDING_MODES = ("diagonal", "full_oneelectron")
 _CURVE_POINTS = 256
 
 
-class SubspaceDomainError(ValueError):
-    """Raised when the SQD subspace is smaller than the full CI space.
+def __getattr__(name: str) -> Any:
+    """Load ``SubspaceDomainError`` on first access, so importing this module loads no backend."""
+    if name == "SubspaceDomainError":
+        from q2m3.sqd.exceptions import SubspaceDomainError
 
-    A Monte Carlo step raises this error unless
-    ``SQDSolvationConfig.allow_partial_subspace`` is True.
-    """
+        return SubspaceDomainError
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 @dataclass(frozen=True)
@@ -243,6 +244,8 @@ def create_sqd_step_callback(
                 f"SQD step did not complete: status={result.status!r}, sqd_energy={energy!r}"
             )
         if not config.allow_partial_subspace and result.subspace_dim != result.full_ci_dim:
+            from q2m3.sqd.exceptions import SubspaceDomainError
+
             raise SubspaceDomainError(
                 f"SQD subspace dimension {result.subspace_dim} is smaller than the full CI "
                 f"dimension {result.full_ci_dim}. Set allow_partial_subspace=True to accept it."

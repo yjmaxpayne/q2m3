@@ -1,0 +1,1094 @@
+"""Self-consistent loop of the embedded workflow."""
+
+from __future__ import annotations
+
+import os
+from types import MappingProxyType, SimpleNamespace
+
+import numpy as np
+import pytest
+
+from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData
+from q2m3.interfaces.polarizable_embedding import InducedDipoleConvergenceError
+from q2m3.molecule import MoleculeConfig
+from q2m3.sqd import embedded
+from q2m3.sqd.embedded import StepOutput, build_embedded_problem
+from q2m3.sqd.exceptions import PELoopConvergenceError
+from tests.sqd.conftest import _atoms
+
+N_AO = 6
+NELEC = (2, 2)
+
+
+def _frame() -> FrameData:
+    q, _ = np.linalg.qr(np.random.default_rng(7).normal(size=(N_AO, N_AO)))
+    return FrameData(q, (1, 2, 3, 4), 1, "fake", -1.0)
+
+
+def _independent_d0(fd: FrameData, nelec: tuple[int, int]) -> np.ndarray:
+    c = fd.active_coeff
+    occ = np.zeros(c.shape[1])
+    occ[: nelec[0]] += 1.0
+    occ[: nelec[1]] += 1.0
+    return fd.core_density + c @ np.diag(occ) @ c.T
+
+
+class ScriptedStep:
+    """Return scripted energies and D_out = D0 + c * X; record copies of every D_in."""
+
+    def __init__(self, energies, shifts, fail_at=None):
+        self.energies, self.shifts, self.fail_at = energies, shifts, fail_at
+        self.d_ins: list[np.ndarray] = []
+        self.outputs: list[StepOutput] = []
+        self.snapshots: list[np.ndarray] = []
+
+    def __call__(self, problem, d_in, determinants=None):
+        i = len(self.d_ins)
+        self.d_ins.append(np.array(d_in, copy=True))
+        if self.fail_at == i:
+            raise InducedDipoleConvergenceError("scripted")
+        k = min(i, len(self.energies) - 1)
+        x = np.ones((N_AO, N_AO))
+        d_out = _independent_d0(problem.frame_data, problem.nelec) + self.shifts[k] * x
+        out = StepOutput(
+            e_solver=self.energies[k],
+            determinants=None,
+            gamma=np.eye(4),
+            d_out=d_out,  # writable on purpose: the loop must not modify it
+            e_total=self.energies[k],
+            components=MappingProxyType({"qm": self.energies[k]}),
+        )
+        self.outputs.append(out)
+        self.snapshots.append(d_out.copy())
+        return out
+
+
+def _fake_problem(model="pe", solver="casci"):
+    return SimpleNamespace(model=model, solver=solver, frame_data=_frame(), nelec=NELEC)
+
+
+def _run(monkeypatch, step, **kw):
+    monkeypatch.setattr(embedded, "embedded_step", step)
+    return embedded._run_loop(_fake_problem(**kw))
+
+
+def test_fixture_reference_density_differs_from_core_density() -> None:
+    fd = _frame()
+    assert np.max(np.abs(_independent_d0(fd, NELEC) - fd.core_density)) > 0.1
+
+
+def test_loop_starts_at_reference_density_and_feeds_back_d_out(monkeypatch) -> None:
+    step = ScriptedStep([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3])
+    stage = _run(monkeypatch, step)
+    d0 = _independent_d0(_fake_problem().frame_data, NELEC)
+    assert np.max(np.abs(step.d_ins[0] - d0)) <= 1e-12
+    for k in range(1, len(step.d_ins)):
+        assert np.array_equal(step.d_ins[k], step.snapshots[k - 1])
+    assert len(stage.outputs) == len(step.d_ins) == 3
+
+
+@pytest.mark.parametrize(
+    ("energies", "shifts"),
+    [
+        pytest.param([-1.0, -1.001, -1.001 + 5e-9], [1e-2, 1e-3, 1e-3 + 5e-7], id="both-small"),
+        pytest.param([-1.0, -1.0, -1.0], [1e-2, 2e-2, 2e-2 + 5e-7], id="only-delta-e-small"),
+        pytest.param([-1.0, -1.1, -1.1], [1e-2, 1e-2, 1e-2], id="only-delta-d-small"),
+    ],
+)
+def test_loop_stops_at_first_converged_iteration(monkeypatch, energies, shifts) -> None:
+    step = ScriptedStep(energies, shifts)
+    stage = _run(monkeypatch, step)
+    assert len(step.d_ins) == 3
+    assert abs(stage.last_delta_e) < 1e-8 and stage.delta_d[-1] < 1e-6
+
+
+def test_loop_needs_at_least_two_iterations(monkeypatch) -> None:
+    step = ScriptedStep([-1.0], [0.0])
+    stage = _run(monkeypatch, step)
+    assert stage.delta_d[0] == 0.0
+    assert len(step.d_ins) == 2
+
+
+@pytest.mark.parametrize(
+    ("energies", "shifts"),
+    [
+        pytest.param([-1.0, -1.1] * 8, [1e-2, 2e-2] * 8, id="oscillating"),
+        pytest.param([float("nan")], [0.0], id="nan-energy"),
+    ],
+)
+def test_loop_raises_after_fifteen_iterations(monkeypatch, energies, shifts) -> None:
+    step = ScriptedStep(energies, shifts)
+    with pytest.raises(PELoopConvergenceError):
+        _run(monkeypatch, step)
+    assert len(step.d_ins) == 15
+
+
+def test_loop_propagates_induced_dipole_error(monkeypatch) -> None:
+    step = ScriptedStep([-1.0, -1.1] * 8, [1e-2, 2e-2] * 8, fail_at=1)
+    with pytest.raises(InducedDipoleConvergenceError) as info:
+        _run(monkeypatch, step)
+    assert type(info.value) is InducedDipoleConvergenceError
+    assert len(step.d_ins) == 2
+
+
+@pytest.mark.parametrize("model", [None, "point_charge"])
+def test_fixed_environment_calls_step_once(monkeypatch, model) -> None:
+    step = ScriptedStep([-1.0, -1.1], [1e-2, 2e-2])
+    stage = _run(monkeypatch, step, model=model)
+    d0 = _independent_d0(_fake_problem().frame_data, NELEC)
+    assert len(step.d_ins) == 1
+    assert np.max(np.abs(step.d_ins[0] - d0)) <= 1e-12
+    assert stage.last_delta_e is None
+    assert stage.single_shot_energy is None and stage.single_shot_density is None
+
+
+def test_loop_does_not_modify_step_outputs(monkeypatch) -> None:
+    step = ScriptedStep([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3])
+    stage = _run(monkeypatch, step)
+    assert stage.outputs == tuple(step.outputs)
+    for out, snapshot in zip(step.outputs, step.snapshots, strict=True):
+        assert np.array_equal(out.d_out, snapshot)
+
+
+def test_single_shot_differences_are_signed(monkeypatch) -> None:
+    step = ScriptedStep([-1.0, -1.25, -1.25], [3e-2, 1e-2, 1e-2])
+    stage = _run(monkeypatch, step)
+    assert stage.single_shot_energy == pytest.approx(-0.25, abs=1e-15)
+    assert stage.single_shot_density == pytest.approx(2e-2, abs=1e-15)
+
+
+def test_shared_exception_classes() -> None:
+    from q2m3.solvation import sqd_mc
+    from q2m3.sqd import exceptions
+
+    assert sqd_mc.SubspaceDomainError is exceptions.SubspaceDomainError
+    assert issubclass(exceptions.SubspaceDomainError, ValueError)
+    assert issubclass(PELoopConvergenceError, RuntimeError)
+
+
+@pytest.mark.parametrize("solver", ["hf", "casci"])
+def test_real_pe_loop_converges(water_env, solver) -> None:
+    pytest.importorskip("cppe")
+    atoms = _atoms()[3:]
+    qm = MoleculeConfig(
+        "pyridine", [a for a, _ in atoms], [x.tolist() for _, x in atoms], 0, 4, 4, "sto-3g"
+    )
+    problem = build_embedded_problem(
+        qm,
+        active=ActiveSpaceSpec.contiguous(4, 4),
+        environment=water_env,
+        model="pe",
+        frame="relaxed",
+        solver=solver,
+        pe_options={"iso_pol": True},
+    )
+    stage = embedded._run_loop(problem)
+    d0 = _independent_d0(problem.frame_data, problem.nelec)
+    assert np.max(np.abs(stage.d_ins[0] - d0)) <= 1e-12
+    assert len(stage.outputs) >= 2
+    e = [out.e_total for out in stage.outputs]
+    assert abs(e[-1] - e[-2]) < 1e-8
+    assert np.max(np.abs(stage.outputs[-1].d_out - stage.d_ins[-1])) < 1e-6
+    assert all(
+        abs(e[k] - e[k - 1]) >= 1e-8
+        or np.max(np.abs(stage.outputs[k].d_out - stage.d_ins[k])) >= 1e-6
+        for k in range(1, len(e) - 1)
+    )
+
+
+SEED = 3
+OSCILLATING = ([-1.0, -1.1] * 8, [1e-2, 2e-2] * 8)
+FIRST_SET_CONVERGES = ([-2.0, -2.001, -2.001], [1e-2, 1e-3, 1e-3])
+LAST_SET_CONVERGES = ([-2.5, -2.501, -2.501], [2e-2, 1e-3, 1e-3])
+
+
+class ScriptedSQDStep:
+    """Scripted SQD steps.
+
+    Sampled call i returns a set of size (i + 1, i + 2) labelled i and an
+    ``SQDResult`` stand-in with seed 100 + i. Injected calls follow the script of
+    the injected set label, counted from 0 for each new run from D0.
+    """
+
+    def __init__(self, sampled, injected=None, fail_at=None):
+        self.sampled, self.injected, self.fail_at = sampled, injected or {}, fail_at
+        self.d_ins: list[np.ndarray] = []
+        self.injected_sets: list[tuple[np.ndarray, np.ndarray] | None] = []
+        self.outputs: list[StepOutput] = []
+        self.snapshots: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+        self._n_sampled = 0
+        self._run_counts: dict[int, int] = {}
+
+    def __call__(self, problem, d_in, determinants=None):
+        i = len(self.d_ins)
+        self.d_ins.append(np.array(d_in, copy=True))
+        self.injected_sets.append(
+            None if determinants is None else tuple(np.array(s, copy=True) for s in determinants)
+        )
+        if self.fail_at == i:
+            raise InducedDipoleConvergenceError("scripted")
+        d0 = _independent_d0(problem.frame_data, problem.nelec)
+        if determinants is None:
+            label = k = self._n_sampled
+            self._n_sampled += 1
+            energies, shifts = self.sampled
+            strings = (np.arange(label + 1), np.arange(label + 2))
+            result = SimpleNamespace(seed=100 + label)
+        else:
+            label = int(determinants[0][-1])
+            starts_at_d0 = np.max(np.abs(d_in - d0)) <= 1e-12
+            k = 0 if starts_at_d0 else self._run_counts[label] + 1
+            self._run_counts[label] = k
+            energies, shifts = self.injected[label]
+            strings, result = determinants, None
+        k = min(k, len(energies) - 1)
+        d_out = d0 + shifts[k] * np.ones((N_AO, N_AO))
+        out = StepOutput(
+            e_solver=energies[k],
+            determinants=strings,
+            gamma=np.eye(4),
+            d_out=d_out,  # writable on purpose: the loop must not modify it
+            e_total=energies[k],
+            components=MappingProxyType({"qm": energies[k]}),
+            sqd_result=result,
+        )
+        self.outputs.append(out)
+        self.snapshots.append((d_out.copy(), strings[0].copy(), strings[1].copy()))
+        return out
+
+
+def _run_sqd(monkeypatch, step, model="pe"):
+    monkeypatch.setattr(embedded, "embedded_step", step)
+    problem = SimpleNamespace(
+        model=model, solver="sqd", frame_data=_frame(), nelec=NELEC, seed=SEED
+    )
+    return embedded._run_loop(problem)
+
+
+def _two_phase_step(first=FIRST_SET_CONVERGES, last=LAST_SET_CONVERGES, fail_at=None):
+    return ScriptedSQDStep(OSCILLATING, {0: first, 14: last}, fail_at=fail_at)
+
+
+def _assert_injects(step, calls, label) -> None:
+    for i in calls:
+        injected = step.injected_sets[i]
+        assert injected is not None, f"call {i} sampled instead of injecting set {label}"
+        assert np.array_equal(injected[0], np.arange(label + 1))
+        assert np.array_equal(injected[1], np.arange(label + 2))
+
+
+def test_sqd_phase1_converges_without_freezing(monkeypatch) -> None:
+    step = ScriptedSQDStep(([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3]))
+    loop = _run_sqd(monkeypatch, step)
+    assert len(step.d_ins) == 3
+    assert all(s is None for s in step.injected_sets)
+    assert loop.outputs == tuple(step.outputs)
+    assert loop.phase1.outputs == tuple(step.outputs)
+    assert loop.determinants_frozen_at is None
+    assert loop.sampled_iteration == 3
+    assert loop.sampled_result is step.outputs[2].sqd_result
+    assert loop.freeze_sensitivity_ha is None and loop.freeze_sensitivity_reason is None
+    assert loop.seeds == (100, 101, 102)
+    assert loop.set_sizes == ((1, 2), (2, 3), (3, 4))
+
+
+def test_sqd_phase2_freezes_first_sampled_set(monkeypatch) -> None:
+    step = _two_phase_step()
+    loop = _run_sqd(monkeypatch, step)
+    d0 = _independent_d0(_frame(), NELEC)
+    assert all(s is None for s in step.injected_sets[:15])
+    _assert_injects(step, range(15, 18), 0)
+    assert np.max(np.abs(step.d_ins[15] - d0)) <= 1e-12
+    for k in (16, 17):
+        assert np.array_equal(step.d_ins[k], step.snapshots[k - 1][0])
+    assert loop.phase1.outputs == tuple(step.outputs[:15])
+    assert loop.outputs == tuple(step.outputs[15:18])
+    assert loop.determinants_frozen_at == 1
+    assert loop.sampled_iteration == 1
+    assert loop.sampled_result is step.outputs[0].sqd_result
+    assert loop.phase1.seeds == tuple(range(100, 115))
+    assert loop.seeds == (None, None, None)
+    assert loop.set_sizes == ((1, 2),) * 3
+    for out, (d_out, alpha, beta) in zip(step.outputs, step.snapshots, strict=True):
+        assert np.array_equal(out.d_out, d_out)
+        assert np.array_equal(out.determinants[0], alpha)
+        assert np.array_equal(out.determinants[1], beta)
+
+
+def test_sqd_sensitivity_reruns_last_sampled_set(monkeypatch) -> None:
+    step = _two_phase_step()
+    loop = _run_sqd(monkeypatch, step)
+    d0 = _independent_d0(_frame(), NELEC)
+    assert len(step.d_ins) == 21
+    _assert_injects(step, range(18, 21), 14)
+    assert np.max(np.abs(step.d_ins[18] - d0)) <= 1e-12
+    expected = step.outputs[-1].e_total - step.outputs[17].e_total
+    assert expected == pytest.approx(-0.5, abs=1e-12)
+    assert abs(loop.freeze_sensitivity_ha - expected) <= 1e-12
+    assert loop.freeze_sensitivity_reason is None
+    assert loop.outputs == tuple(step.outputs[15:18])
+
+
+def test_sqd_phase2_not_converged_raises(monkeypatch) -> None:
+    step = _two_phase_step(first=OSCILLATING)
+    with pytest.raises(PELoopConvergenceError):
+        _run_sqd(monkeypatch, step)
+    assert len(step.d_ins) == 30
+    _assert_injects(step, range(15, 30), 0)
+
+
+@pytest.mark.parametrize(
+    ("last", "fail_at", "n_rerun"),
+    [
+        pytest.param(OSCILLATING, None, 15, id="not-converged"),
+        pytest.param(LAST_SET_CONVERGES, 18, 1, id="induced-dipole"),
+    ],
+)
+def test_sqd_sensitivity_failure_keeps_main_result(monkeypatch, last, fail_at, n_rerun) -> None:
+    step = _two_phase_step(last=last, fail_at=fail_at)
+    loop = _run_sqd(monkeypatch, step)
+    assert len(step.d_ins) == 18 + n_rerun
+    assert loop.freeze_sensitivity_ha is None
+    assert isinstance(loop.freeze_sensitivity_reason, str) and loop.freeze_sensitivity_reason
+    assert loop.determinants_frozen_at == 1
+    assert loop.outputs == tuple(step.outputs[15:18])
+
+
+@pytest.mark.parametrize("fail_at", [pytest.param(1, id="phase-1"), pytest.param(16, id="phase-2")])
+def test_sqd_loop_propagates_induced_dipole_error(monkeypatch, fail_at) -> None:
+    step = _two_phase_step(fail_at=fail_at)
+    with pytest.raises(InducedDipoleConvergenceError) as info:
+        _run_sqd(monkeypatch, step)
+    assert type(info.value) is InducedDipoleConvergenceError
+    assert len(step.d_ins) == fail_at + 1
+
+
+@pytest.mark.parametrize("model", [None, "point_charge"])
+def test_sqd_fixed_environment_samples_once(monkeypatch, model) -> None:
+    step = _two_phase_step()
+    loop = _run_sqd(monkeypatch, step, model=model)
+    assert len(step.d_ins) == 1 and step.injected_sets == [None]
+    assert loop.sampled_iteration == 1
+    assert loop.sampled_result is step.outputs[0].sqd_result
+    assert loop.determinants_frozen_at is None
+    assert loop.seeds == (100,)
+    assert loop.last_delta_e is None
+
+
+def test_non_sqd_records_have_no_seed_or_set(monkeypatch) -> None:
+    step = ScriptedStep([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3])
+    stage = _run(monkeypatch, step)
+    assert stage.seeds == (None, None, None)
+    assert stage.set_sizes == (None, None, None)
+
+
+@pytest.mark.sqd
+def test_real_sqd_phase1_records_entry_seed(pyridine_631gs, water_env, monkeypatch) -> None:
+    pytest.importorskip("cppe")
+    for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        monkeypatch.setenv(name, "1")
+    problem = build_embedded_problem(
+        pyridine_631gs,
+        active=ActiveSpaceSpec.avas(("N 2py", "C 2py")),
+        environment=water_env,
+        model="pe",
+        frame="vacuum",
+        solver="sqd",
+        seed=1,
+    )
+    threads = len(os.listdir("/proc/self/task"))
+    loop = embedded._run_loop(problem)
+    # A rayon pool in the parent makes later forks hang: no new parent threads.
+    assert len(os.listdir("/proc/self/task")) == threads
+    assert loop.determinants_frozen_at is None, "converged in phase 1 before"
+    n = len(loop.outputs)
+    assert n >= 2
+    assert loop.seeds == (1,) * n
+    assert all(out.sqd_result is not None for out in loop.outputs)
+    assert loop.sampled_iteration == n
+    assert loop.sampled_result is loop.outputs[-1].sqd_result
+    assert loop.set_sizes[-1] == tuple(len(s) for s in loop.outputs[-1].determinants)
+
+
+def _h2() -> MoleculeConfig:
+    far = _atoms()[0][1] + np.array([12.0, 0.0, 0.0])
+    coords = [far.tolist(), (far + [0.74, 0.0, 0.0]).tolist()]
+    return MoleculeConfig("h2", ["H", "H"], coords, 0, 2, 2, "sto-3g")
+
+
+class EntryStep:
+    """Stand-in step for the public entry.
+
+    The energy of call k is ``energies[k]`` plus ``frame_shift`` on the relaxed
+    frame. D_out = D0 + shifts[k] * 1. Sampled SQD calls return ``strings`` and
+    a result stand-in with seed 100 + k.
+    """
+
+    def __init__(self, energies=(-1.0,), shifts=(0.0,), strings=None, frame_shift=0.0):
+        self.energies, self.shifts, self.strings = energies, shifts, strings
+        self.frame_shift = frame_shift
+        self.calls: list[tuple] = []
+        self.outputs: list[StepOutput] = []
+
+    def __call__(self, problem, d_in, determinants=None):
+        k = min(len(self.calls), len(self.energies) - 1)
+        fd = problem.frame_data
+        self.calls.append((problem.frame, problem.solver, fd.active_indices, np.array(d_in)))
+        n_ao = problem.mol.nao
+        e = self.energies[k] + (self.frame_shift if problem.frame == "relaxed" else 0.0)
+        result = strings = None
+        if problem.solver == "sqd":
+            strings = determinants or tuple(np.array(s) for s in self.strings)
+            result = SimpleNamespace(seed=100 + k, subspace_dims=tuple(map(len, strings)))
+        out = StepOutput(
+            e_solver=e - 0.5,
+            determinants=strings,
+            gamma=np.full((2, 2), 0.1 * (k + 1)),
+            d_out=_independent_d0(fd, problem.nelec) + self.shifts[k] * np.ones((n_ao, n_ao)),
+            e_total=e,
+            components=MappingProxyType({"qm": e}),
+            sqd_result=result,
+        )
+        self.outputs.append(out)
+        return out
+
+
+def _entry(monkeypatch, step, **kw):
+    monkeypatch.setattr(embedded, "embedded_step", step)
+    args = dict(active=ActiveSpaceSpec.contiguous(2, 2), environment=None, model=None)
+    args.update(frame="vacuum", solver="casci")
+    args.update(kw)
+    return embedded.run_sqd_embedded(_h2(), **args)
+
+
+SQD_FIELDS = (
+    "sampled_iteration",
+    "determinants",
+    "subspace_dims",
+    "full_subspace",
+    "sqd_result",
+    "determinants_frozen_at",
+    "freeze_sensitivity_ha",
+    "e_t0",
+    "residual",
+    "baseline_energy",
+)
+
+
+@pytest.mark.parametrize("solver", ["hf", "casci"])
+def test_entry_maps_last_step_without_sqd_fields(monkeypatch, solver) -> None:
+    from pyscf import gto, scf
+
+    step = EntryStep()
+    result = _entry(monkeypatch, step, solver=solver)
+    out = step.outputs[-1]
+    assert len(step.calls) == 1
+    assert result.total_energy == out.e_total and result.e_solver == out.e_solver
+    assert np.array_equal(result.density_in, step.calls[-1][-1])
+    assert np.array_equal(result.density_out, out.d_out)
+    assert np.array_equal(result.gamma, out.gamma)
+    assert dict(result.components) == dict(out.components)
+    for name in SQD_FIELDS:
+        assert getattr(result, name) is None, name
+    assert [h.seeds for h in result.history] == [(None,)]
+    assert [h.set_sizes for h in result.history] == [(None,)]
+    h2 = _h2()
+    mol = gto.M(atom=list(zip(h2.symbols, h2.coords, strict=True)), basis="sto-3g", unit="Angstrom")
+    assert abs(result.reference_scf_energy - scf.RHF(mol).run().e_tot) <= 1e-10
+    assert (result.frame, result.frame_source, result.solver) == ("vacuum", "vacuum_rhf", solver)
+    assert result.active_space == (2, 2, "contiguous")
+    assert result.environment_polarization_ha is None and result.frame_loss_ha is None
+    assert result.parameter_sources == {} and result.pe_options is None
+    assert result.wall_s > 0.0
+
+
+def test_entry_records_pe_history_and_environment_polarization(monkeypatch, water_env) -> None:
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+
+    seen = []
+    monkeypatch.setattr(
+        polarizable_embedding,
+        "environment_polarization",
+        lambda potential, options: seen.append(dict(options)) or -0.125,
+    )
+    step = EntryStep([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3])
+    result = _entry(
+        monkeypatch, step, environment=water_env, model="pe", pe_options={"iso_pol": True}
+    )
+    assert len(step.calls) == 3
+    assert np.array_equal(result.density_in, step.calls[-1][-1])
+    assert not np.array_equal(result.density_in, step.calls[0][-1])
+    assert result.environment_polarization_ha == -0.125 and seen == [{"iso_pol": True}]
+    (history,) = result.history
+    assert history.energies == (-1.0, -1.001, -1.001)
+    assert history.delta_d == pytest.approx((1e-2, 9e-3, 0.0), abs=1e-12)
+    assert result.last_delta_e == pytest.approx(0.0, abs=1e-15)
+    assert result.last_delta_d == history.delta_d[-1]
+    assert result.single_shot_energy == pytest.approx(-0.001, abs=1e-12)
+    species = water_env.molecules[0].species
+    assert result.parameter_sources == {species.name: (species.source, species.pe.source)}
+    assert dict(result.pe_options) == {"iso_pol": True}
+
+
+FULL = ([1, 2], [1, 2])
+
+
+def test_sqd_full_subspace_result(monkeypatch) -> None:
+    step = EntryStep(strings=FULL)
+    result = _entry(monkeypatch, step, solver="sqd", seed=5)
+    assert result.subspace_dims == (2, 2) and result.full_subspace is True
+    assert result.sqd_result is step.outputs[0].sqd_result
+    assert result.sampled_iteration == 1 and result.determinants_frozen_at is None
+    assert all(np.array_equal(a, b) for a, b in zip(result.determinants, FULL, strict=True))
+    assert [h.seeds for h in result.history] == [(100,)]
+    assert [h.set_sizes for h in result.history] == [((2, 2),)]
+
+
+@pytest.mark.parametrize(
+    "strings",
+    [
+        pytest.param(([1], [1, 2]), id="alpha-partial"),
+        pytest.param(([1, 2], [2]), id="beta-partial"),
+    ],
+)
+def test_partial_subspace_raises_by_default(monkeypatch, strings) -> None:
+    from q2m3.sqd.exceptions import SubspaceDomainError
+
+    with pytest.raises(SubspaceDomainError):
+        _entry(monkeypatch, EntryStep(strings=strings), solver="sqd")
+
+
+def test_partial_subspace_allowed_returns_result(monkeypatch) -> None:
+    step = EntryStep(strings=([1, 2], [2]))
+    result = _entry(monkeypatch, step, solver="sqd", allow_partial_subspace=True)
+    assert result.subspace_dims == (2, 1) and result.full_subspace is False
+    assert result.total_energy == step.outputs[-1].e_total
+
+
+def test_frame_loss_requires_model(monkeypatch) -> None:
+    step = EntryStep()
+    with pytest.raises(ValueError, match="report_frame_loss"):
+        _entry(monkeypatch, step, report_frame_loss=True)
+    assert step.calls == []
+
+
+@pytest.mark.parametrize("frame", ["vacuum", "relaxed"])
+def test_frame_loss_is_vacuum_minus_relaxed(monkeypatch, water_env, frame) -> None:
+    step = EntryStep(frame_shift=-0.25)
+    kw = dict(environment=water_env, model="point_charge", frame=frame, report_frame_loss=True)
+    result = _entry(monkeypatch, step, **kw)
+    assert sorted(c[0] for c in step.calls) == ["relaxed", "vacuum"]
+    assert {c[1] for c in step.calls} == {"casci"}
+    assert {len(c[2]) for c in step.calls} == {2}
+    assert result.frame_loss_ha == pytest.approx(0.25, abs=1e-15)
+    assert result.total_energy == (-1.25 if frame == "relaxed" else -1.0)
+
+
+def test_real_frame_loss_matches_two_entry_calls(water_env) -> None:
+    atoms = _atoms()[3:]
+    qm = MoleculeConfig(
+        "pyridine", [a for a, _ in atoms], [x.tolist() for _, x in atoms], 0, 4, 4, "sto-3g"
+    )
+    kw = dict(active=ActiveSpaceSpec.contiguous(4, 4), environment=water_env)
+    kw.update(model="point_charge", solver="hf")
+    result = embedded.run_sqd_embedded(qm, frame="vacuum", report_frame_loss=True, **kw)
+    relaxed = embedded.run_sqd_embedded(qm, frame="relaxed", **kw)
+    expected = result.total_energy - relaxed.total_energy
+    assert expected > 1e-6
+    assert abs(result.frame_loss_ha - expected) <= 1e-10
+
+
+def _symmetric_operator(seen):
+    """Stand-in for V(D_in) that depends on D_in; record a copy of every D_in."""
+
+    def operator(problem, d_in):
+        seen.append(np.array(d_in, copy=True))
+        return 0.05 * (d_in + d_in.T)
+
+    return operator
+
+
+def _independent_t0(d_in, **kw):
+    """Exact CASCI energy and integrals at V = 0.05 (D_in + D_in^T), computed without the entry."""
+    from pyscf import fci
+
+    from q2m3.interfaces.embedded_frame import active_integrals
+
+    problem = build_embedded_problem(_h2(), frame="vacuum", **kw)
+    v = 0.05 * (d_in + d_in.T)
+    h1, h2, vacuum_core, delta_core = active_integrals(
+        problem.mol, problem.frame_data, v, problem.delta_nuclear
+    )
+    e_core = vacuum_core + delta_core
+    energy = fci.direct_spin1.FCI().kernel(h1, h2, 2, (1, 1), ecore=e_core)[0]
+    return energy, h1, e_core
+
+
+class SentinelBaselineStep(EntryStep):
+    """EntryStep whose SQD result stand-ins carry a wrong baseline of -99 Ha."""
+
+    def __call__(self, problem, d_in, determinants=None):
+        out = super().__call__(problem, d_in, determinants)
+        if out.sqd_result is not None:
+            out.sqd_result.baseline_energy = -99.0
+        return out
+
+
+def _pe_sqd_entry(monkeypatch, water_env, strings, seen, **kw):
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+
+    monkeypatch.setattr(polarizable_embedding, "environment_polarization", lambda p, o: 0.0)
+    monkeypatch.setattr(embedded, "_environment_operator", _symmetric_operator(seen))
+    step = SentinelBaselineStep([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3], strings=strings)
+    result = _entry(monkeypatch, step, environment=water_env, model="pe", solver="sqd", **kw)
+    return step, result
+
+
+def _pe_kw(water_env):
+    return dict(
+        active=ActiveSpaceSpec.contiguous(2, 2), environment=water_env, model="pe", solver="sqd"
+    )
+
+
+def test_sqd_t0_and_residual_use_last_step_integrals(monkeypatch, water_env) -> None:
+    seen: list[np.ndarray] = []
+    step, result = _pe_sqd_entry(monkeypatch, water_env, FULL, seen)
+    assert len(step.calls) == 3 and result.full_subspace is True
+    last, first = step.calls[-1][-1], step.calls[0][-1]
+    expected = _independent_t0(last, **_pe_kw(water_env))[0]
+    # Premise: the first-step V gives a different T0, and E_total differs from E_solver.
+    assert abs(_independent_t0(first, **_pe_kw(water_env))[0] - expected) > 1e-6
+    assert result.total_energy - result.e_solver == pytest.approx(0.5, abs=1e-12)
+    assert [np.array_equal(d, last) for d in seen] == [True]
+    assert abs(result.e_t0 - expected) <= 1e-10
+    assert result.residual == result.e_solver - result.e_t0
+
+
+def test_partial_subspace_baseline_uses_last_step_integrals(monkeypatch, water_env) -> None:
+    calls = []
+
+    def fake_reference(h1, h2, e_core, **kw):
+        calls.append((np.array(h1), e_core, kw))
+        return SimpleNamespace(energy=-7.0, tier="T0", method="exact_casci")
+
+    monkeypatch.setattr(embedded, "run_reference", fake_reference)
+    seen: list[np.ndarray] = []
+    step, result = _pe_sqd_entry(
+        monkeypatch, water_env, ([1, 2], [2]), seen, allow_partial_subspace=True, seed=4
+    )
+    _, h1, e_core = _independent_t0(step.calls[-1][-1], **_pe_kw(water_env))
+    assert result.full_subspace is False and len(calls) == 1
+    got_h1, got_core, got_kw = calls[0]
+    assert np.allclose(got_h1, h1, rtol=0, atol=1e-12) and abs(got_core - e_core) <= 1e-12
+    assert (got_kw["norb"], got_kw["nelec"], got_kw["seed"]) == (2, (1, 1), 4)
+    assert result.baseline_energy == -7.0
+    assert result.sqd_result.seed == 102 and result.history[-1].seeds[-1] == 102
+    assert result.e_t0 is not None and result.residual == result.e_solver - result.e_t0
+
+
+def test_full_subspace_has_no_baseline(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(embedded, "run_reference", lambda *a, **k: calls.append(a))
+    result = _entry(monkeypatch, EntryStep(strings=FULL), solver="sqd")
+    assert calls == [] and result.baseline_energy is None
+    assert result.e_t0 is not None and result.residual == result.e_solver - result.e_t0
+
+
+def test_real_partial_subspace_baseline_matches_casci(monkeypatch) -> None:
+    from pyscf import fci
+
+    from q2m3.interfaces.embedded_frame import active_integrals
+
+    for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        monkeypatch.setenv(name, "1")
+    threads = len(os.listdir("/proc/self/task"))
+    step = EntryStep(strings=([1, 2], [2]))
+    result = _entry(monkeypatch, step, solver="sqd", allow_partial_subspace=True)
+    assert len(os.listdir("/proc/self/task")) == threads
+    problem = build_embedded_problem(
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=None,
+        model=None,
+        frame="vacuum",
+        solver="sqd",
+    )
+    h1, h2, vacuum_core, delta_core = active_integrals(
+        problem.mol, problem.frame_data, np.zeros((problem.mol.nao,) * 2), 0.0
+    )
+    expected = fci.direct_spin1.FCI().kernel(h1, h2, 2, (1, 1), ecore=vacuum_core + delta_core)[0]
+    assert abs(result.baseline_energy - expected) <= 1e-10
+    assert abs(result.e_t0 - expected) <= 1e-10
+
+
+def test_partial_subspace_baseline_reports_tier_and_method(monkeypatch, water_env) -> None:
+    sentinel = SimpleNamespace(energy=-7.0, tier="T1", method="sentinel_hci")
+    monkeypatch.setattr(embedded, "run_reference", lambda *a, **k: sentinel)
+    seen: list[np.ndarray] = []
+    _, result = _pe_sqd_entry(
+        monkeypatch, water_env, ([1, 2], [2]), seen, allow_partial_subspace=True
+    )
+    assert (result.baseline_tier, result.baseline_method) == ("T1", "sentinel_hci")
+    full = _entry(monkeypatch, EntryStep(strings=FULL), solver="sqd")
+    casci = _entry(monkeypatch, EntryStep(), solver="casci")
+    for other in (full, casci):
+        assert (other.baseline_tier, other.baseline_method) == (None, None)
+
+
+# Self-consistent results against PySCF PE-CASCI on the same frame orbitals.
+REF_TOL_HA = 1e-8
+REF_TOL_DENSITY = 1e-6
+SINGLE_SHOT_MIN = 1e-5
+# H3O+ (Angstrom); the PE water accepts an H-bond from H1 at H...O = 1.70 Angstrom.
+H3O = np.array([[0.0, 0.0, 0.1], [0.0, 0.95, -0.25], [0.82, -0.47, -0.25], [-0.82, -0.47, -0.25]])
+H3O_CONTACT = 1.70
+
+
+def _rand_rot(rng) -> np.ndarray:
+    """Proper rotation from a normalized Gaussian quaternion."""
+    q = rng.normal(size=4)
+    a, b, c, d = q / np.linalg.norm(q)
+    return np.array(
+        [
+            [a * a + b * b - c * c - d * d, 2 * (b * c - a * d), 2 * (b * d + a * c)],
+            [2 * (b * c + a * d), a * a - b * b + c * c - d * d, 2 * (c * d - a * b)],
+            [2 * (b * d - a * c), 2 * (c * d + a * b), a * a - b * b - c * c + d * d],
+        ]
+    )
+
+
+def _water(rotation, o_position):
+    """PE water rotated about its O atom, with the O atom at ``o_position``."""
+    from q2m3.environment import PE_WATER_PNA6W1, PlacedMolecule
+
+    origin = np.asarray(o_position) - rotation @ PE_WATER_PNA6W1.local_coords[0]
+    return PlacedMolecule(PE_WATER_PNA6W1, rotation, origin)
+
+
+def _shell_waters(qm_xyz, n, rng, r_shell=(3.0, 3.6), min_qm=2.1, min_oo=2.6):
+    """Place n waters on a shell around ``qm_xyz`` without clashes (rejection sampling)."""
+    out: list = []
+    cen = qm_xyz.mean(axis=0)
+    while len(out) < n:
+        anchor = qm_xyz[rng.integers(len(qm_xyz))]
+        d = rng.normal(size=3)
+        d /= np.linalg.norm(d)
+        if np.dot(anchor - cen, d) < 0:
+            d = -d
+        water = _water(_rand_rot(rng), anchor + d * rng.uniform(*r_shell))
+        w = water.coords
+        if np.min(np.linalg.norm(w[:, None] - qm_xyz[None], axis=2)) < min_qm:
+            continue
+        if any(np.linalg.norm(w[0] - x.coords[0]) < min_oo for x in out):
+            continue
+        out.append(water)
+    return out
+
+
+def _h3o_contact():
+    """H3O+ (4 electrons in 4 orbitals) STO-3G and one PE water at H...O = 1.70 Angstrom."""
+    from q2m3.environment import MMEnvironment
+
+    u = (H3O[1] - H3O[0]) / np.linalg.norm(H3O[1] - H3O[0])
+    water = _water(_rand_rot(np.random.default_rng(3)), H3O[1] + H3O_CONTACT * u)
+    qm = MoleculeConfig("h3o", ["O", "H", "H", "H"], H3O.tolist(), 1, 4, 4, "sto-3g")
+    return qm, MMEnvironment((water,))
+
+
+def _pyridinium_shell():
+    """Pyridinium (N-H at 1.01 Angstrom) in 6-31G* and 8 shell waters (seed 7)."""
+    from q2m3.environment import MMEnvironment
+
+    atoms = _atoms()[3:]
+    xyz = np.array([x for _, x in atoms])
+    u = xyz[0] - xyz.mean(axis=0)
+    xyz = np.vstack([xyz, xyz[0] + 1.01 * u / np.linalg.norm(u)])
+    symbols = [a for a, _ in atoms] + ["H"]
+    qm = MoleculeConfig("pyridinium", symbols, xyz.tolist(), 1, 6, 6, "6-31g*")
+    return qm, MMEnvironment(tuple(_shell_waters(xyz, 8, np.random.default_rng(7))))
+
+
+def _pe_entry(monkeypatch, qm, active, env, frame, solver, **kw):
+    """Run the public PE entry and keep the problem it built (same frame orbitals)."""
+    built = []
+    build = embedded.build_embedded_problem
+
+    def recording_build(*a, **k):
+        built.append(build(*a, **k))
+        return built[-1]
+
+    monkeypatch.setattr(embedded, "build_embedded_problem", recording_build)
+    result = embedded.run_sqd_embedded(
+        qm, active=active, environment=env, model="pe", frame=frame, solver=solver, **kw
+    )
+    return result, built[0]
+
+
+def _pyscf_pe_casci(problem, tmp_path):
+    """PySCF PE-CASCI energy and AO 1-RDM on the frame orbitals of ``problem``."""
+    from pyscf import mcscf, scf
+    from pyscf.solvent import pol_embed
+
+    from q2m3.interfaces.polarizable_embedding import _write_potfile
+
+    path = tmp_path / "environment.pot"
+    _write_potfile(problem.pe_potential, path)
+    fd = problem.frame_data
+    act = list(fd.active_indices)
+    rest = [i for i in range(fd.mo_coeff.shape[1]) if i >= fd.n_core and i not in act]
+    mo = fd.mo_coeff[:, list(range(fd.n_core)) + act + rest]
+    mc = mcscf.CASCI(scf.RHF(problem.mol), len(act), problem.nelec)
+    mc = pol_embed.pe_for_casci(mc, {"potfile": str(path)})
+    mc.with_solvent.conv_tol = 1e-12
+    mc.with_solvent.max_cycle = 200
+    mc.fcisolver.conv_tol = 1e-12
+    mc.verbose = 0
+    mc.kernel(mo)
+    return float(mc.e_tot), np.asarray(mc.make_rdm1())
+
+
+def _assert_density(result, ref) -> None:
+    diff = float(np.max(np.abs(result.density_out - ref[1])))
+    print(f"max|D - D_ref| = {diff:.3e}")
+    assert diff <= REF_TOL_DENSITY
+
+
+def _assert_energy(result, ref) -> None:
+    diff = result.total_energy - ref[0]
+    print(f"E - E_ref = {diff:.3e} Ha")
+    assert abs(diff) <= REF_TOL_HA
+
+
+def _assert_solver(result, solver) -> None:
+    if solver == "sqd":
+        assert result.sqd_result is not None
+        assert result.sqd_result.seed == 1
+    else:
+        assert result.sqd_result is None
+
+
+def _assert_discriminating(result) -> None:
+    print(f"single-shot density difference = {result.single_shot_density}")
+    assert result.single_shot_density >= SINGLE_SHOT_MIN
+
+
+def _fixture_a(monkeypatch, pyridine, water_env, tmp_path):
+    """S66 #18 pyridine, 6-31G*, vacuum frame, AVAS (6e,6o), solver "casci"."""
+    pytest.importorskip("cppe")
+    active = ActiveSpaceSpec.avas(("N 2py", "C 2py"))
+    result, problem = _pe_entry(monkeypatch, pyridine, active, water_env, "vacuum", "casci")
+    return result, _pyscf_pe_casci(problem, tmp_path)
+
+
+def _fixture_b(monkeypatch, tmp_path):
+    """H3O+ (4 electrons in 4 orbitals) STO-3G + 1 PE water, vacuum frame, "sqd", seed 1."""
+    pytest.importorskip("cppe")
+    for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        monkeypatch.setenv(name, "1")
+    qm, env = _h3o_contact()
+    threads = len(os.listdir("/proc/self/task"))
+    result, problem = _pe_entry(
+        monkeypatch, qm, ActiveSpaceSpec.contiguous(4, 4), env, "vacuum", "sqd", seed=1
+    )
+    # A rayon pool in the parent makes later forks hang: no new parent threads.
+    assert len(os.listdir("/proc/self/task")) == threads
+    return result, _pyscf_pe_casci(problem, tmp_path)
+
+
+def test_casci_pe_loop_matches_pyscf_pe_casci(
+    monkeypatch, pyridine_631gs, water_env, tmp_path
+) -> None:
+    result, ref = _fixture_a(monkeypatch, pyridine_631gs, water_env, tmp_path)
+    _assert_solver(result, "casci")
+    _assert_density(result, ref)
+    _assert_energy(result, ref)
+    _assert_discriminating(result)
+
+
+@pytest.mark.sqd
+def test_sqd_pe_loop_matches_pyscf_pe_casci(monkeypatch, tmp_path) -> None:
+    result, ref = _fixture_b(monkeypatch, tmp_path)
+    assert result.full_subspace is True, "fixture B must span the full CI space"
+    _assert_solver(result, "sqd")
+    _assert_density(result, ref)
+    _assert_energy(result, ref)
+    _assert_discriminating(result)
+
+
+def test_relaxed_frame_pe_loop_matches_pyscf_pe_casci(monkeypatch, tmp_path) -> None:
+    pytest.importorskip("cppe")
+    qm, env = _pyridinium_shell()
+    active = ActiveSpaceSpec.avas(("N 2py", "C 2py"))
+    result, problem = _pe_entry(monkeypatch, qm, active, env, "relaxed", "casci")
+    ref = _pyscf_pe_casci(problem, tmp_path)
+    assert result.sqd_result is None
+    _assert_density(result, ref)
+    _assert_energy(result, ref)
+
+
+# Public-entry acceptance: SQD entry identity, frame options and reproducibility.
+FRAME_LOSS_MIN_HA = 1e-4
+REPEAT_TOL_HA = 1e-10
+AVAS_PI = ActiveSpaceSpec.avas(("N 2py", "C 2py"))
+
+
+def _entry_with_problem(monkeypatch, qm, **kw):
+    """Run ``run_sqd_embedded`` and keep the first problem it built."""
+    built = []
+    build = embedded.build_embedded_problem
+
+    def recording_build(*a, **k):
+        built.append(build(*a, **k))
+        return built[-1]
+
+    monkeypatch.setattr(embedded, "build_embedded_problem", recording_build)
+    return embedded.run_sqd_embedded(qm, **kw), built[0]
+
+
+def _single_blas_thread(monkeypatch) -> None:
+    for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        monkeypatch.setenv(name, "1")
+
+
+def _pyscf_qmmm_rhf(problem, environment) -> float:
+    """PySCF QM/MM RHF total energy with the point charges of ``environment``."""
+    from pyscf import qmmm, scf
+
+    coords, charges = (np.asarray(a, dtype=float) for a in environment.qmmm_charges())
+    mf = qmmm.mm_charge(scf.RHF(problem.mol), coords, charges, unit="Angstrom")
+    mf.conv_tol, mf.verbose = 1e-12, 0
+    mf.kernel()
+    assert mf.converged
+    return float(mf.e_tot)
+
+
+def _pyscf_pe_rhf(problem, tmp_path) -> float:
+    """PySCF PE-RHF total energy with the potential of ``problem``."""
+    from pyscf import scf
+    from pyscf.solvent import pol_embed
+
+    from q2m3.interfaces.polarizable_embedding import _write_potfile
+
+    path = tmp_path / "environment.pot"
+    _write_potfile(problem.pe_potential, path)
+    mf = pol_embed.pe_for_scf(scf.RHF(problem.mol), {"potfile": str(path)})
+    mf.conv_tol, mf.verbose = 1e-12, 0
+    mf.with_solvent.conv_tol = 1e-12
+    mf.kernel()
+    assert mf.converged
+    return float(mf.e_tot)
+
+
+@pytest.mark.sqd
+def test_sqd_entry_reports_subspace_and_matches_pyscf(monkeypatch, tmp_path) -> None:
+    result, ref = _fixture_b(monkeypatch, tmp_path)
+    _assert_energy(result, ref)
+    # Bypassing the SQD entry keeps the energy but loses the subspace fields.
+    assert result.subspace_dims == (6, 6)
+    assert result.full_subspace is True
+
+
+@pytest.mark.sqd
+@pytest.mark.parametrize("model", [None, "point_charge"], ids=["none", "point_charge"])
+def test_vacuum_frame_matches_run_sqd_t0(monkeypatch, model) -> None:
+    from q2m3.sqd.orchestrator import run_sqd
+
+    _single_blas_thread(monkeypatch)
+    qm, env = _h3o_contact()
+    env = env if model else None
+    threads = len(os.listdir("/proc/self/task"))
+    result = embedded.run_sqd_embedded(
+        qm,
+        active=ActiveSpaceSpec.contiguous(4, 4),
+        environment=env,
+        model=model,
+        frame="vacuum",
+        solver="casci",
+    )
+    mm = {}
+    if model:
+        coords, charges = (np.asarray(a, dtype=float) for a in env.qmmm_charges())
+        mm = dict(mm_coords=coords, mm_charges=charges, embedding_mode="full_oneelectron")
+    t0 = run_sqd(
+        list(qm.symbols),
+        np.asarray(qm.coords, dtype=float),
+        active_electrons=4,
+        active_orbitals=4,
+        charge=1,
+        basis="sto-3g",
+        mode="reference_only",
+        verbose=False,
+        **mm,
+    )
+    assert t0.baseline_tier == "T0"
+    diff = result.total_energy - t0.baseline_energy
+    print(f"E - E_T0(run_sqd) = {diff:.3e} Ha")
+    assert abs(diff) <= REF_TOL_HA
+    assert len(os.listdir("/proc/self/task")) == threads
+
+
+@pytest.mark.parametrize("model", ["point_charge", "pe"])
+def test_relaxed_hf_matches_pyscf_rhf(
+    monkeypatch, pyridine_631gs, water_env, tmp_path, model
+) -> None:
+    if model == "pe":
+        pytest.importorskip("cppe")
+    result, problem = _entry_with_problem(
+        monkeypatch,
+        pyridine_631gs,
+        active=AVAS_PI,
+        environment=water_env,
+        model=model,
+        frame="relaxed",
+        solver="hf",
+    )
+    if model == "pe":
+        ref = _pyscf_pe_rhf(problem, tmp_path)
+    else:
+        ref = _pyscf_qmmm_rhf(problem, water_env)
+    diff = result.total_energy - ref
+    print(f"E - E_RHF({model}) = {diff:.3e} Ha")
+    assert abs(diff) <= REF_TOL_HA
+
+
+@pytest.mark.parametrize("model", ["point_charge", "pe"])
+def test_calibration_frame_loss(pyridine_631gs, water_env, model) -> None:
+    if model == "pe":
+        pytest.importorskip("cppe")
+    result = embedded.run_sqd_embedded(
+        pyridine_631gs,
+        active=AVAS_PI,
+        environment=water_env,
+        model=model,
+        frame="relaxed",
+        solver="casci",
+        report_frame_loss=True,
+    )
+    print(f"frame loss ({model}) = {result.frame_loss_ha} Ha")
+    assert result.frame_loss_ha is not None
+    # Written as >= so that NaN fails.
+    assert result.frame_loss_ha >= FRAME_LOSS_MIN_HA
+
+
+@pytest.mark.sqd
+def test_same_seed_repeats_energy(monkeypatch) -> None:
+    pytest.importorskip("cppe")
+    _single_blas_thread(monkeypatch)
+    qm, env = _h3o_contact()
+    energies = [
+        embedded.run_sqd_embedded(
+            qm,
+            active=ActiveSpaceSpec.contiguous(4, 4),
+            environment=env,
+            model="pe",
+            frame="vacuum",
+            solver="sqd",
+            seed=1,
+        ).total_energy
+        for _ in range(2)
+    ]
+    diff = energies[0] - energies[1]
+    print(f"E1 - E2 = {diff:.3e} Ha")
+    assert abs(diff) <= REPEAT_TOL_HA

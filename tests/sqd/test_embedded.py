@@ -102,6 +102,16 @@ def test_loop_stops_at_first_converged_iteration(monkeypatch, energies, shifts) 
     assert abs(stage.last_delta_e) < 1e-8 and stage.delta_d[-1] < 1e-6
 
 
+def test_loop_density_criterion_uses_last_iteration(monkeypatch) -> None:
+    """An earlier small dD must not count when the last dD is large."""
+    # dD = (1e-2, 0, 1e-2, 0); dE first drops below 1e-8 at iteration 3.
+    step = ScriptedStep([-1.0, -1.1, -1.1], [1e-2, 1e-2, 2e-2])
+    stage = _run(monkeypatch, step)
+    assert stage.delta_d[1] < 1e-6 and stage.delta_d[2] >= 1e-6
+    assert len(step.d_ins) == 4
+    assert abs(stage.last_delta_e) < 1e-8 and stage.delta_d[-1] < 1e-6
+
+
 def test_loop_needs_at_least_two_iterations(monkeypatch) -> None:
     step = ScriptedStep([-1.0], [0.0])
     stage = _run(monkeypatch, step)
@@ -354,6 +364,22 @@ def test_sqd_sensitivity_failure_keeps_main_result(monkeypatch, last, fail_at, n
     assert loop.outputs == tuple(step.outputs[15:18])
 
 
+def test_sqd_sensitivity_propagates_other_errors(monkeypatch) -> None:
+    """Only the dipole error is a sensitivity failure; other errors reach the caller."""
+    step = _two_phase_step()
+
+    def failing_rerun(problem, d_in, determinants=None):
+        if len(step.d_ins) == 18:
+            raise RuntimeError("scripted rerun failure")
+        return step(problem, d_in, determinants)
+
+    with pytest.raises(RuntimeError, match="scripted rerun failure") as info:
+        _run_sqd(monkeypatch, failing_rerun)
+    assert type(info.value) is RuntimeError
+    assert len(step.d_ins) == 18
+    _assert_injects(step, range(15, 18), 0)
+
+
 @pytest.mark.parametrize("fail_at", [pytest.param(1, id="phase-1"), pytest.param(16, id="phase-2")])
 def test_sqd_loop_propagates_induced_dipole_error(monkeypatch, fail_at) -> None:
     step = _two_phase_step(fail_at=fail_at)
@@ -531,6 +557,25 @@ def test_entry_records_pe_history_and_environment_polarization(monkeypatch, wate
     assert dict(result.pe_options) == {"iso_pol": True}
 
 
+def test_parameter_sources_lists_every_species(monkeypatch, water_env) -> None:
+    """Each species of the environment has one entry, also after the first molecule."""
+    from dataclasses import replace
+
+    from q2m3.environment import MMEnvironment, PlacedMolecule
+
+    first = water_env.molecules[0]
+    pe_water = first.species
+    classical = replace(pe_water, name="classical_water", source="test classical water", pe=None)
+    assert classical.name != pe_water.name
+    second = PlacedMolecule(classical, first.rotation, first.origin + np.array([0.0, 0.0, 15.0]))
+    env = MMEnvironment((first, second))
+    result = _entry(monkeypatch, EntryStep(), environment=env, model="point_charge")
+    assert dict(result.parameter_sources) == {
+        pe_water.name: (pe_water.source, pe_water.pe.source),
+        classical.name: ("test classical water", None),
+    }
+
+
 FULL = ([1, 2], [1, 2])
 
 
@@ -566,6 +611,30 @@ def test_partial_subspace_allowed_returns_result(monkeypatch) -> None:
     assert result.total_energy == step.outputs[-1].e_total
 
 
+class _GrowingStrings(EntryStep):
+    """Call 1 returns a partial set; later calls return the full set."""
+
+    def __call__(self, problem, d_in, determinants=None):
+        self.strings = ([1, 2], [2]) if not self.calls else FULL
+        return super().__call__(problem, d_in, determinants)
+
+
+def test_sqd_subspace_dims_follow_last_step(monkeypatch, water_env) -> None:
+    """The public set sizes come from the last step, not from the first step."""
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+
+    monkeypatch.setattr(polarizable_embedding, "environment_polarization", lambda p, o: 0.0)
+    monkeypatch.setattr(
+        embedded, "_environment_operator", lambda p, d: np.zeros((p.mol.nao, p.mol.nao))
+    )
+    step = _GrowingStrings([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3], strings=FULL)
+    result = _entry(monkeypatch, step, environment=water_env, model="pe", solver="sqd")
+    assert len(step.calls) == 3
+    assert tuple(map(len, step.outputs[0].determinants)) == (2, 1)
+    assert result.subspace_dims == (2, 2) and result.full_subspace is True
+
+
 def test_frame_loss_requires_model(monkeypatch) -> None:
     step = EntryStep()
     with pytest.raises(ValueError, match="report_frame_loss"):
@@ -583,6 +652,25 @@ def test_frame_loss_is_vacuum_minus_relaxed(monkeypatch, water_env, frame) -> No
     assert {len(c[2]) for c in step.calls} == {2}
     assert result.frame_loss_ha == pytest.approx(0.25, abs=1e-15)
     assert result.total_energy == (-1.25 if frame == "relaxed" else -1.0)
+
+
+class _FrameStrings(EntryStep):
+    """Full set on the vacuum frame, partial set on the relaxed frame."""
+
+    def __call__(self, problem, d_in, determinants=None):
+        self.strings = FULL if problem.frame == "vacuum" else ([1, 2], [2])
+        return super().__call__(problem, d_in, determinants)
+
+
+def test_frame_loss_other_frame_partial_subspace_raises(monkeypatch, water_env) -> None:
+    """The other frame of the frame loss is also checked for a full subspace."""
+    from q2m3.sqd.exceptions import SubspaceDomainError
+
+    step = _FrameStrings(strings=FULL)
+    kw = dict(environment=water_env, model="point_charge", solver="sqd", report_frame_loss=True)
+    with pytest.raises(SubspaceDomainError):
+        _entry(monkeypatch, step, **kw)
+    assert sorted(c[0] for c in step.calls) == ["relaxed", "vacuum"]
 
 
 def test_real_frame_loss_matches_two_entry_calls(water_env) -> None:

@@ -364,18 +364,22 @@ def test_sqd_sensitivity_failure_keeps_main_result(monkeypatch, last, fail_at, n
     assert loop.outputs == tuple(step.outputs[15:18])
 
 
-def test_sqd_sensitivity_propagates_other_errors(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    "error",
+    [pytest.param(RuntimeError, id="RuntimeError"), pytest.param(ValueError, id="ValueError")],
+)
+def test_sqd_sensitivity_propagates_other_errors(monkeypatch, error) -> None:
     """Only the dipole error is a sensitivity failure; other errors reach the caller."""
     step = _two_phase_step()
 
     def failing_rerun(problem, d_in, determinants=None):
         if len(step.d_ins) == 18:
-            raise RuntimeError("scripted rerun failure")
+            raise error("scripted rerun failure")
         return step(problem, d_in, determinants)
 
-    with pytest.raises(RuntimeError, match="scripted rerun failure") as info:
+    with pytest.raises(error, match="scripted rerun failure") as info:
         _run_sqd(monkeypatch, failing_rerun)
-    assert type(info.value) is RuntimeError
+    assert type(info.value) is error
     assert len(step.d_ins) == 18
     _assert_injects(step, range(15, 18), 0)
 
@@ -633,6 +637,32 @@ def test_sqd_subspace_dims_follow_last_step(monkeypatch, water_env) -> None:
     assert len(step.calls) == 3
     assert tuple(map(len, step.outputs[0].determinants)) == (2, 1)
     assert result.subspace_dims == (2, 2) and result.full_subspace is True
+
+
+def test_sqd_phase2_subspace_dims_follow_frozen_set(monkeypatch, water_env) -> None:
+    """Phase 2 freezes the first sampled set; the public set sizes are its sizes."""
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+
+    monkeypatch.setattr(polarizable_embedding, "environment_polarization", lambda p, o: 0.0)
+    monkeypatch.setattr(
+        embedded, "_environment_operator", lambda p, d: np.zeros((p.mol.nao, p.mol.nao))
+    )
+    energies = [-1.0, -1.1] * 7 + [-1.0] + [-2.0, -2.001, -2.001]
+    shifts = [1e-2, 2e-2] * 7 + [1e-2] + [1e-2, 1e-3, 1e-3]
+    step = _GrowingStrings(energies, shifts, strings=FULL)
+    result = _entry(
+        monkeypatch,
+        step,
+        environment=water_env,
+        model="pe",
+        solver="sqd",
+        allow_partial_subspace=True,
+    )
+    assert result.determinants_frozen_at == 1
+    assert tuple(map(len, step.outputs[0].determinants)) == (2, 1)
+    assert tuple(map(len, step.outputs[14].determinants)) == (2, 2)
+    assert result.subspace_dims == (2, 1) and result.full_subspace is False
 
 
 def test_frame_loss_requires_model(monkeypatch) -> None:

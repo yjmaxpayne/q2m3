@@ -9,7 +9,10 @@ import numpy as np
 import pytest
 
 from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData
-from q2m3.interfaces.polarizable_embedding import InducedDipoleConvergenceError
+from q2m3.interfaces.polarizable_embedding import (
+    FrameConvergenceError,
+    InducedDipoleConvergenceError,
+)
 from q2m3.molecule import MoleculeConfig
 from q2m3.sqd import embedded
 from q2m3.sqd.embedded import StepOutput, build_embedded_problem
@@ -366,7 +369,22 @@ def test_sqd_sensitivity_failure_keeps_main_result(monkeypatch, last, fail_at, n
 
 @pytest.mark.parametrize(
     "error",
-    [pytest.param(RuntimeError, id="RuntimeError"), pytest.param(ValueError, id="ValueError")],
+    [
+        pytest.param(error, id=error.__name__)
+        for error in (
+            RuntimeError,
+            ValueError,
+            np.linalg.LinAlgError,
+            NotImplementedError,
+            RecursionError,
+            FrameConvergenceError,
+            PELoopConvergenceError,
+            ZeroDivisionError,
+            FloatingPointError,
+            MemoryError,
+            KeyError,
+        )
+    ],
 )
 def test_sqd_sensitivity_propagates_other_errors(monkeypatch, error) -> None:
     """Only the dipole error is a sensitivity failure; other errors reach the caller."""
@@ -663,6 +681,55 @@ def test_sqd_phase2_subspace_dims_follow_frozen_set(monkeypatch, water_env) -> N
     assert tuple(map(len, step.outputs[0].determinants)) == (2, 1)
     assert tuple(map(len, step.outputs[14].determinants)) == (2, 2)
     assert result.subspace_dims == (2, 1) and result.full_subspace is False
+
+
+class _PhaseStrings(EntryStep):
+    """Sampled call 0 returns ``first``, sampled call 14 returns ``last``, others the full set."""
+
+    def __init__(self, energies, shifts, first, last):
+        super().__init__(energies, shifts, strings=FULL)
+        self.first, self.last = first, last
+
+    def __call__(self, problem, d_in, determinants=None):
+        self.strings = {0: self.first, 14: self.last}.get(len(self.calls), FULL)
+        return super().__call__(problem, d_in, determinants)
+
+
+@pytest.mark.parametrize(
+    ("first", "last"),
+    [
+        pytest.param(([1, 2], [2]), FULL, id="frozen-partial"),
+        pytest.param(FULL, ([1, 2], [2]), id="frozen-full"),
+    ],
+)
+def test_sqd_phase2_subspace_check_reads_frozen_set(monkeypatch, water_env, first, last) -> None:
+    """By default, the frozen phase-2 set alone decides acceptance.
+
+    The last phase-1 set has the other size. A check that reads it, or that
+    combines it with the frozen set, gives the other verdict for one parameter.
+    """
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+    from q2m3.sqd.exceptions import SubspaceDomainError
+
+    monkeypatch.setattr(polarizable_embedding, "environment_polarization", lambda p, o: 0.0)
+    monkeypatch.setattr(
+        embedded, "_environment_operator", lambda p, d: np.zeros((p.mol.nao, p.mol.nao))
+    )
+    energies = [-1.0, -1.1] * 7 + [-1.0] + [-2.0, -2.001, -2.001]
+    shifts = [1e-2, 2e-2] * 7 + [1e-2] + [1e-2, 1e-3, 1e-3]
+    step = _PhaseStrings(energies, shifts, first, last)
+    kw = dict(environment=water_env, model="pe", solver="sqd")
+    if first == FULL:
+        result = _entry(monkeypatch, step, **kw)
+        assert result.determinants_frozen_at == 1
+        assert result.subspace_dims == (2, 2) and result.full_subspace is True
+    else:
+        with pytest.raises(SubspaceDomainError, match=r"\(2, 1\)"):
+            _entry(monkeypatch, step, **kw)
+    assert tuple(map(len, step.outputs[0].determinants)) == tuple(map(len, first))
+    assert tuple(map(len, step.outputs[14].determinants)) == tuple(map(len, last))
+    assert len(step.calls) == 20  # 15 phase-1, 3 phase-2 and 2 rerun steps ran before the check
 
 
 def test_frame_loss_requires_model(monkeypatch) -> None:

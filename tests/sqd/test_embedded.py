@@ -367,36 +367,47 @@ def test_sqd_sensitivity_failure_keeps_main_result(monkeypatch, last, fail_at, n
     assert loop.outputs == tuple(step.outputs[15:18])
 
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        pytest.param(error, id=error.__name__)
-        for error in (
-            RuntimeError,
-            ValueError,
-            np.linalg.LinAlgError,
-            NotImplementedError,
-            RecursionError,
-            FrameConvergenceError,
-            PELoopConvergenceError,
-            ZeroDivisionError,
-            FloatingPointError,
-            MemoryError,
-            KeyError,
-        )
-    ],
-)
+def _subclasses(cls):
+    for sub in cls.__subclasses__():
+        yield sub
+        yield from _subclasses(sub)
+
+
+def _constructible(cls) -> bool:
+    # ExceptionGroup and the Unicode*Error classes need more than one argument.
+    try:
+        return type(cls("scripted rerun failure")) is cls
+    except TypeError:
+        return False
+
+
+# Every constructible built-in Exception class, plus the non-built-in neighbours.
+OTHER_ERRORS = sorted(
+    {
+        cls
+        for cls in (Exception, *_subclasses(Exception))
+        if cls.__module__ == "builtins"
+        and not issubclass(cls, InducedDipoleConvergenceError)
+        and _constructible(cls)
+    },
+    key=lambda cls: cls.__name__,
+) + [np.linalg.LinAlgError, FrameConvergenceError, PELoopConvergenceError]
+
+
+@pytest.mark.parametrize("error", [pytest.param(e, id=e.__name__) for e in OTHER_ERRORS])
 def test_sqd_sensitivity_propagates_other_errors(monkeypatch, error) -> None:
-    """Only the dipole error is a sensitivity failure; other errors reach the caller."""
+    """Only the dipole error is a sensitivity failure; other errors reach the caller unchanged."""
     step = _two_phase_step()
+    raised = error("scripted rerun failure")
 
     def failing_rerun(problem, d_in, determinants=None):
         if len(step.d_ins) == 18:
-            raise error("scripted rerun failure")
+            raise raised
         return step(problem, d_in, determinants)
 
     with pytest.raises(error, match="scripted rerun failure") as info:
         _run_sqd(monkeypatch, failing_rerun)
+    assert info.value is raised
     assert type(info.value) is error
     assert len(step.d_ins) == 18
     _assert_injects(step, range(15, 18), 0)
@@ -657,6 +668,31 @@ def test_sqd_subspace_dims_follow_last_step(monkeypatch, water_env) -> None:
     assert result.subspace_dims == (2, 2) and result.full_subspace is True
 
 
+class _ShrinkingStrings(EntryStep):
+    """Call 1 returns the full set; later calls return a partial set."""
+
+    def __call__(self, problem, d_in, determinants=None):
+        self.strings = FULL if not self.calls else ([1, 2], [2])
+        return super().__call__(problem, d_in, determinants)
+
+
+def test_sqd_subspace_check_reads_last_step_set(monkeypatch, water_env) -> None:
+    """A larger earlier set does not make the last step's partial set acceptable."""
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+    from q2m3.sqd.exceptions import SubspaceDomainError
+
+    monkeypatch.setattr(polarizable_embedding, "environment_polarization", lambda p, o: 0.0)
+    monkeypatch.setattr(
+        embedded, "_environment_operator", lambda p, d: np.zeros((p.mol.nao, p.mol.nao))
+    )
+    step = _ShrinkingStrings([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3], strings=FULL)
+    with pytest.raises(SubspaceDomainError, match=r"\(2, 1\)"):
+        _entry(monkeypatch, step, environment=water_env, model="pe", solver="sqd")
+    assert len(step.calls) == 3
+    assert tuple(map(len, step.outputs[0].determinants)) == (2, 2)
+
+
 def test_sqd_phase2_subspace_dims_follow_frozen_set(monkeypatch, water_env) -> None:
     """Phase 2 freezes the first sampled set; the public set sizes are its sizes."""
     pytest.importorskip("cppe")
@@ -768,6 +804,59 @@ def test_frame_loss_other_frame_partial_subspace_raises(monkeypatch, water_env) 
     with pytest.raises(SubspaceDomainError):
         _entry(monkeypatch, step, **kw)
     assert sorted(c[0] for c in step.calls) == ["relaxed", "vacuum"]
+
+
+class _OtherFramePhases(EntryStep):
+    """Vacuum: full set. Relaxed call 0 returns ``first``, relaxed call 14 ``last``."""
+
+    def __init__(self, energies, shifts, first, last):
+        super().__init__(energies, shifts, strings=FULL)
+        self.first, self.last = first, last
+
+    def __call__(self, problem, d_in, determinants=None):
+        n = sum(c[0] == "relaxed" for c in self.calls)
+        relaxed = {0: self.first, 14: self.last} if problem.frame == "relaxed" else {}
+        self.strings = relaxed.get(n, FULL)
+        return super().__call__(problem, d_in, determinants)
+
+
+@pytest.mark.parametrize(
+    ("first", "last"),
+    [
+        pytest.param(FULL, ([1, 2], [2]), id="other-frozen-full"),
+        pytest.param(([1, 2], [2]), FULL, id="other-frozen-partial"),
+    ],
+)
+def test_frame_loss_other_frame_check_reads_frozen_set(monkeypatch, water_env, first, last) -> None:
+    """The other frame is checked on the set of its main result, the frozen set.
+
+    Its last phase-1 set has the other size, so a check that reads it, or that
+    combines it with the frozen set, gives the other verdict for one parameter.
+    """
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+    from q2m3.sqd.exceptions import SubspaceDomainError
+
+    monkeypatch.setattr(polarizable_embedding, "environment_polarization", lambda p, o: 0.0)
+    monkeypatch.setattr(
+        embedded, "_environment_operator", lambda p, d: np.zeros((p.mol.nao, p.mol.nao))
+    )
+    # Vacuum converges in calls 0-1; relaxed runs 15 phase-1, 3 phase-2 and 2 rerun steps.
+    energies = [-1.0, -1.0] + [-1.0, -1.1] * 7 + [-1.0] + [-2.0, -2.001, -2.001]
+    shifts = [0.0, 0.0] + [1e-2, 2e-2] * 7 + [1e-2] + [1e-2, 1e-3, 1e-3]
+    step = _OtherFramePhases(energies, shifts, first, last)
+    kw = dict(environment=water_env, model="pe", solver="sqd", report_frame_loss=True)
+    if first == FULL:
+        result = _entry(monkeypatch, step, **kw)
+        assert result.subspace_dims == (2, 2) and result.full_subspace is True
+        assert result.frame_loss_ha == pytest.approx(-1.0 - (-2.001), abs=1e-12)
+    else:
+        with pytest.raises(SubspaceDomainError, match=r"\(2, 1\)"):
+            _entry(monkeypatch, step, **kw)
+    relaxed = [o for c, o in zip(step.calls, step.outputs, strict=True) if c[0] == "relaxed"]
+    assert len(relaxed) == 20
+    assert tuple(map(len, relaxed[0].determinants)) == tuple(map(len, first))
+    assert tuple(map(len, relaxed[14].determinants)) == tuple(map(len, last))
 
 
 def test_real_frame_loss_matches_two_entry_calls(water_env) -> None:

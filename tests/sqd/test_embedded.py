@@ -859,6 +859,93 @@ def test_frame_loss_other_frame_check_reads_frozen_set(monkeypatch, water_env, f
     assert tuple(map(len, relaxed[14].determinants)) == tuple(map(len, last))
 
 
+class _GridStrings(EntryStep):
+    """Target frame: sampled call 0 returns ``first``, later calls ``later``.
+
+    The non-target frame always returns the full set.
+    """
+
+    def __init__(self, energies, shifts, target, first, later):
+        super().__init__(energies, shifts, strings=FULL)
+        self.target, self.first, self.later = target, first, later
+
+    def __call__(self, problem, d_in, determinants=None):
+        n = sum(c[0] == self.target for c in self.calls)
+        on_target = problem.frame == self.target
+        self.strings = (self.first if n == 0 else self.later) if on_target else FULL
+        return super().__call__(problem, d_in, determinants)
+
+
+_PARTIAL = ([1, 2], [2])
+# Phase 1 converges at call 3.
+_CONVERGED = ([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3])
+# 15 phase-1 steps do not converge; 3 phase-2 steps and 2 rerun steps converge.
+_FROZEN = (
+    [-1.0, -1.1] * 7 + [-1.0] + [-2.0, -2.001, -2.001] + [-2.001, -2.001],
+    [1e-2, 2e-2] * 7 + [1e-2] + [1e-2, 1e-3, 1e-3] + [1e-3, 1e-3],
+)
+
+
+@pytest.mark.parametrize("direction", ["grows", "shrinks"])
+@pytest.mark.parametrize("path", ["converged", "frozen"])
+@pytest.mark.parametrize("role", ["main", "other"])
+def test_subspace_check_reads_main_result_set(
+    monkeypatch, water_env, role, path, direction
+) -> None:
+    """Each frame is checked on the set of its own main result.
+
+    The main result uses the last step's set when phase 1 converges, and the
+    frozen first set otherwise. The other candidate set (the first step, or
+    the last phase-1 step) has the other size in every case, so a check that
+    reads it, combines it, or takes the largest or smallest set gives the
+    other verdict for at least one case.
+    """
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+    from q2m3.sqd.exceptions import SubspaceDomainError
+
+    monkeypatch.setattr(polarizable_embedding, "environment_polarization", lambda p, o: 0.0)
+    monkeypatch.setattr(
+        embedded, "_environment_operator", lambda p, d: np.zeros((p.mol.nao, p.mol.nao))
+    )
+    target = "vacuum" if role == "main" else "relaxed"
+    first, later = (_PARTIAL, FULL) if direction == "grows" else (FULL, _PARTIAL)
+    energies, shifts = _CONVERGED if path == "converged" else _FROZEN
+    # The non-target frame converges in 2 steps on the full set.
+    if role == "main":
+        energies, shifts = energies + [-1.0, -1.0], shifts + [0.0, 0.0]
+    else:
+        energies, shifts = [-1.0, -1.0] + energies, [0.0, 0.0] + shifts
+    step = _GridStrings(energies, shifts, target, first, later)
+    kw = dict(environment=water_env, model="pe", solver="sqd", report_frame_loss=True)
+    full = (direction == "grows") == (path == "converged")
+    e_target = -1.001 if path == "converged" else -2.001
+    if full:
+        result = _entry(monkeypatch, step, **kw)
+        assert result.subspace_dims == (2, 2) and result.full_subspace is True
+        e_vac, e_rel = (e_target, -1.0) if role == "main" else (-1.0, e_target)
+        assert result.frame_loss_ha == pytest.approx(e_vac - e_rel, abs=1e-12)
+        if role == "main":
+            assert result.determinants_frozen_at == (1 if path == "frozen" else None)
+    else:
+        with pytest.raises(SubspaceDomainError, match=r"\(2, 1\)"):
+            _entry(monkeypatch, step, **kw)
+
+    def dims(o):
+        return tuple(map(len, o.determinants))
+
+    outs = [o for c, o in zip(step.calls, step.outputs, strict=True) if c[0] == target]
+    if path == "converged":
+        assert len(outs) == 3
+        main_set, other_candidate = dims(outs[-1]), dims(outs[0])
+    else:
+        assert len(outs) == 20
+        assert [dims(o) for o in outs[15:18]] == [dims(outs[0])] * 3
+        main_set, other_candidate = dims(outs[0]), dims(outs[14])
+    assert main_set == ((2, 2) if full else (2, 1))
+    assert other_candidate == ((2, 1) if full else (2, 2))
+
+
 def test_real_frame_loss_matches_two_entry_calls(water_env) -> None:
     atoms = _atoms()[3:]
     qm = MoleculeConfig(

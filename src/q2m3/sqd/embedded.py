@@ -55,6 +55,9 @@ _RDM_TOL = 1e-8
 # Self-consistent loop: convergence thresholds and the iteration cap.
 _LOOP_TOL_HA = 1e-8
 _LOOP_TOL_DENSITY = 1e-6
+_COINCIDENT_TOL_ANGSTROM = 1e-6
+# Split-bond guard factor on Cordero et al. (2008) covalent radii.
+_COVALENT_FACTOR = 1.2
 _LOOP_MAX_ITER = 15
 
 
@@ -111,6 +114,39 @@ def _merge_qm(parts: Sequence[MoleculeConfig]) -> MoleculeConfig:
     )
 
 
+def _check_partition(qm: MoleculeConfig, mm_symbols: Sequence[str], mm_xyz: np.ndarray) -> None:
+    """Reject coincident QM-MM atoms and QM-MM pairs closer than 1.2 x covalent radii."""
+    if not len(mm_symbols):
+        return
+    from pyscf.data.elements import charge
+    from pyscf.data.radii import COVALENT
+    from pyscf.lib import param
+
+    BOHR = param.BOHR
+
+    mm_symbols = list(mm_symbols)
+    symbols = list(qm.symbols) + mm_symbols
+    z = [charge(s) for s in symbols]
+    unknown = sorted({s for s, n in zip(symbols, z, strict=True) if not 0 < n < len(COVALENT)})
+    if unknown:
+        raise ValueError(f"no covalent radius for element(s) {unknown}")
+    r = np.asarray(COVALENT)[z] * BOHR
+    n_qm = len(qm.symbols)
+    qm_xyz = np.asarray(qm.coords, dtype=float)
+    mm_xyz = np.asarray(mm_xyz, dtype=float)
+    d = np.linalg.norm(qm_xyz[:, None] - mm_xyz[None], axis=2)
+    if np.any(d < _COINCIDENT_TOL_ANGSTROM):
+        raise ValueError(f"QM and MM atoms coincide (distance < {_COINCIDENT_TOL_ANGSTROM} A)")
+    threshold = _COVALENT_FACTOR * (r[:n_qm, None] + r[None, n_qm:])
+    i, j = np.unravel_index(np.argmin(d / threshold), d.shape)
+    if d[i, j] < threshold[i, j]:
+        raise ValueError(
+            f"QM atom {i} ({symbols[i]}) and MM atom {j} ({mm_symbols[j]}) are "
+            f"{d[i, j]:.4f} A apart, below {_COVALENT_FACTOR} x covalent radii "
+            f"({threshold[i, j]:.4f} A); keep each molecule in one region"
+        )
+
+
 def _check_combination(
     model: Any, environment: Any, frame: Any, solver: Any, sqd_only: Mapping[str, Any]
 ) -> None:
@@ -162,6 +198,12 @@ def build_embedded_problem(
     }
     _check_combination(model, environment, frame, solver, sqd_only)
     qm = qm if isinstance(qm, MoleculeConfig) else _merge_qm(list(qm))
+    potential = environment.pe_potential() if model == "pe" else None
+    if potential is not None:
+        _check_partition(qm, potential.symbols, potential.coords)
+    elif model == "point_charge":
+        mm_symbols = [s for mol in environment.molecules for s in mol.species.symbols]
+        _check_partition(qm, mm_symbols, environment.qmmm_charges()[0])
     options = None if pe_options is None else MappingProxyType(dict(pe_options))
     mol = gto.M(
         atom=list(zip(qm.symbols, qm.coords, strict=True)),
@@ -170,7 +212,6 @@ def build_embedded_problem(
         unit="Angstrom",
         verbose=0,
     )
-    potential = environment.pe_potential() if model == "pe" else None
     coords = charges = None
     delta_nuclear = 0.0
     if model == "point_charge":

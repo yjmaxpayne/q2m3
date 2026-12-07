@@ -126,7 +126,12 @@ def _check_partition(qm: MoleculeConfig, mm_symbols: Sequence[str], mm_xyz: np.n
 
     mm_symbols = list(mm_symbols)
     symbols = list(qm.symbols) + mm_symbols
-    z = [charge(s) for s in symbols]
+    z = []
+    for s in symbols:
+        try:
+            z.append(charge(s))
+        except KeyError:
+            raise ValueError(f"no covalent radius for element label {s!r}") from None
     unknown = sorted({s for s, n in zip(symbols, z, strict=True) if not 0 < n < len(COVALENT)})
     if unknown:
         raise ValueError(f"no covalent radius for element(s) {unknown}")

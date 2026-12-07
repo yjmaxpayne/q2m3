@@ -240,7 +240,55 @@ def test_coincident_atoms_raise_coincidence_guard() -> None:
         _build(qm, env)
 
 
-@pytest.mark.parametrize("symbol", ["X", "Bk"])
+def _guard_cases() -> dict:
+    """Split-bond inputs that put the violating pair away from every shortcut position."""
+    o, h = PE_WATER_PNA6W1.local_coords[:2]
+    u = (h - o) / np.linalg.norm(h - o)
+    far = np.array([20.0, 0.0, 0.0])
+    split = h + 1.0 * u  # 1.0 A from the MM H: inside 1.164 A, outside 1e-6 A
+
+    def env(*origins):
+        return MMEnvironment(tuple(PlacedMolecule(PE_WATER_PNA6W1, np.eye(3), x) for x in origins))
+
+    def mol(name, symbols, coords):
+        return MoleculeConfig(
+            name, list(symbols), [list(map(float, c)) for c in coords], 0, 4, 4, "sto-3g"
+        )
+
+    origin = np.zeros(3)
+    return {
+        "qm_atom_not_first": (mol("ho", ["H", "O"], [far, split]), env(origin)),
+        "qm_second_molecule": ([mol("he", ["He"], [far]), mol("o", ["O"], [split])], env(origin)),
+        "mm_second_molecule": (mol("o", ["O"], [split]), env(far, origin)),
+        # nearest pair H-H at 0.80 A clears 0.744 A; the O-H pair at 1.0 A violates
+        "nearest_not_worst": (
+            mol("oh", ["O", "H"], [split, h + 0.80 * np.array([0.0, 0.0, 1.0])]),
+            env(origin),
+        ),
+        # QM element order differs from the MM order, so the MM radii must come from MM atoms
+        "radius_slice": (mol("hho", ["He", "He", "O"], [far, far + 3, h + 1.15 * u]), env(origin)),
+        # 1e-3 A apart: the covalent guard rejects it, not the coincidence guard
+        "near_coincident": (mol("o", ["O"], [h + 1e-3 * u]), env(origin)),
+    }
+
+
+@pytest.mark.parametrize("case", sorted(_guard_cases()))
+@pytest.mark.parametrize("model", ["point_charge", "pe"])
+def test_covalent_guard_checks_every_pair(model: str, case: str) -> None:
+    """Every QM-MM pair is checked, whichever QM atom, MM molecule or element order violates."""
+    qm, env = _guard_cases()[case]
+    with pytest.raises(ValueError, match="covalent radii"):
+        build_embedded_problem(
+            qm,
+            active=ActiveSpaceSpec.contiguous(2, 2),
+            environment=env,
+            model=model,
+            frame="vacuum",
+            solver="hf",
+        )
+
+
+@pytest.mark.parametrize("symbol", ["X", "Bk", "OW"])
 def test_unknown_element_raises(symbol: str) -> None:
     """An element without a covalent radius cannot be checked, so it is rejected."""
     qm, env = _water_contact(3.0, symbols=(symbol, "H", "H"))

@@ -51,3 +51,10 @@ class SubspaceDomainError(ValueError):
 
 class PELoopConvergenceError(RuntimeError):
     """The polarizable-embedding self-consistent loop did not converge."""
+
+
+class ActiveSpaceSwitchError(RuntimeError):
+    """The active space of a Monte Carlo step differs from the last accepted step.
+
+    The minimum singular value of the active-orbital overlap is below 0.9.
+    """

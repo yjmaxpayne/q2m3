@@ -811,6 +811,8 @@ class EmbeddedSQDResult:
         parameter_sources: Species name -> (parameter source, PE parameter source).
         pe_options: cppe options.
         wall_s: Wall-clock time of the call (s).
+        active_orbitals_lowdin: Active orbitals in the symmetrically orthogonalized AO
+            basis, S^(1/2) C_act, shape (n_ao, n_active).
     """
 
     total_energy: float
@@ -847,6 +849,13 @@ class EmbeddedSQDResult:
     baseline_energy: float | None = None
     baseline_tier: str | None = None
     baseline_method: str | None = None
+    active_orbitals_lowdin: np.ndarray | None = None
+
+
+def _lowdin_active_orbitals(mol: Any, frame_data: FrameData) -> np.ndarray:
+    eigenvalues, vectors = np.linalg.eigh(mol.intor_symmetric("int1e_ovlp"))
+    root = (vectors * np.sqrt(eigenvalues)) @ vectors.T
+    return _read_only(root @ frame_data.active_coeff)
 
 
 def _checked_subspace(
@@ -1033,4 +1042,5 @@ def run_sqd_embedded(
         baseline_energy=None if baseline is None else baseline.energy,
         baseline_tier=None if baseline is None else baseline.tier,
         baseline_method=None if baseline is None else baseline.method,
+        active_orbitals_lowdin=_lowdin_active_orbitals(problem.mol, fd),
     )

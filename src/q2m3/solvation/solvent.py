@@ -47,7 +47,13 @@ from q2m3.constants import (
     TIP3P_OXYGEN_CHARGE,
     TIP3P_SIGMA_OO,
 )
-from q2m3.environment import SolventAtom, SolventModel
+from q2m3.environment import (
+    MMEnvironment,
+    PlacedMolecule,
+    SolventAtom,
+    SolventModel,
+    SolventSpecies,
+)
 
 _MIN_MM_DISTANCE_ANGSTROM = 1e-12
 
@@ -602,3 +608,73 @@ def molecules_to_state_array(molecules: Sequence[SolventMolecule]) -> np.ndarray
 def state_array_to_molecules(model: SolventModel, states: np.ndarray) -> list[SolventMolecule]:
     """Convert state array to list of molecules."""
     return [SolventMolecule.from_state_vector(model, state) for state in states]
+
+
+# =============================================================================
+# Solvent Species (classical charges, site LJ, optional PE parameters)
+# =============================================================================
+
+
+def _species_from_model(model: SolventModel) -> SolventSpecies:
+    """Register a neutral ``SolventModel`` as a ``SolventSpecies`` without PE parameters."""
+    return SolventSpecies(
+        name=model.name,
+        symbols=tuple(model.symbols),
+        local_coords=model.local_coords,
+        charges=model.charges,
+        lj_sigma=np.array([atom.lj_sigma for atom in model.atoms]),
+        lj_epsilon=np.array([atom.lj_epsilon for atom in model.atoms]),
+        net_charge=0.0,
+        source=model.reference,
+    )
+
+
+TIP3P_SPECIES = _species_from_model(TIP3P_WATER)
+SPC_E_SPECIES = _species_from_model(SPC_E_WATER)
+
+
+def model_from_species(species: SolventSpecies) -> SolventModel:
+    """Return the rigid-body ``SolventModel`` with the classical charges and LJ of a species.
+
+    Args:
+        species: Solvent species.
+
+    Returns:
+        Model with the species geometry, classical charges and site LJ parameters.
+    """
+    atoms = tuple(
+        SolventAtom(
+            symbol,
+            (float(coord[0]), float(coord[1]), float(coord[2])),
+            float(charge),
+            lj_sigma=float(sigma),
+            lj_epsilon=float(epsilon),
+        )
+        for symbol, coord, charge, sigma, epsilon in zip(
+            species.symbols,
+            species.local_coords,
+            species.charges,
+            species.lj_sigma,
+            species.lj_epsilon,
+            strict=True,
+        )
+    )
+    return SolventModel(name=species.name, atoms=atoms, reference=species.source)
+
+
+def environment_from_states(species: SolventSpecies, states: np.ndarray) -> MMEnvironment:
+    """Place one species per Monte Carlo state ``[x, y, z, roll, pitch, yaw]``.
+
+    Args:
+        species: Solvent species of every molecule.
+        states: State array of shape (n_mol, 6); positions in Angstrom, angles in radians.
+
+    Returns:
+        Environment with the same site coordinates as ``state_array_to_molecules``.
+    """
+    return MMEnvironment(
+        tuple(
+            PlacedMolecule(species, _euler_to_rotation_matrix(state[3:]), state[:3])
+            for state in np.asarray(states, dtype=np.float64)
+        )
+    )

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-03 14:59+0800\n"
-"PO-Revision-Date: 2026-12-03 06:59+0000\n"
+"POT-Creation-Date: 2026-12-08 23:14+0800\n"
+"PO-Revision-Date: 2026-12-08 15:14+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -746,3 +746,11 @@ msgstr "除非 ``SQDSolvationConfig.allow_partial_subspace`` 为 True，否则�
 #: of q2m3.sqd.exceptions.PELoopConvergenceError:1
 msgid "The polarizable-embedding self-consistent loop did not converge."
 msgstr "极化嵌入自洽环路没有收敛。"
+
+#: of q2m3.sqd.exceptions.ActiveSpaceSwitchError:1
+msgid "The active space of a Monte Carlo step differs from the last accepted step."
+msgstr "某个蒙特卡洛步的活性空间与上一个已接受步不同。"
+
+#: of q2m3.sqd.exceptions.ActiveSpaceSwitchError:3
+msgid "The minimum singular value of the active-orbital overlap is below 0.9."
+msgstr "活性轨道重叠矩阵的最小奇异值小于 0.9。"

@@ -15,6 +15,7 @@ from q2m3.molecule import MoleculeConfig
 from q2m3.solvation import sqd_mc
 from q2m3.solvation.solvent import (
     SPC_E_SPECIES,
+    SPC_E_WATER,
     TIP3P_SPECIES,
     TIP3P_WATER,
     get_mm_embedding_data,
@@ -191,6 +192,29 @@ def test_config_rejects_diagonal_with_pe_or_relaxed(overrides):
         _config(embedding_mode="diagonal", **overrides).validate()
 
 
+# Written out, not read from sqd_mc, so a changed row set in the source fails here.
+_LEGAL = {
+    ("diagonal", "point_charge", "vacuum"),
+    ("full_oneelectron", "point_charge", "vacuum"),
+    ("full_oneelectron", "point_charge", "relaxed"),
+    ("full_oneelectron", "pe", "vacuum"),
+    ("full_oneelectron", "pe", "relaxed"),
+}
+
+
+@pytest.mark.parametrize("frame", ["vacuum", "relaxed"])
+@pytest.mark.parametrize("model", ["point_charge", "pe"])
+@pytest.mark.parametrize("mode", ["diagonal", "full_oneelectron"])
+def test_config_row_grid_accepts_only_legal_rows(mode, model, frame):
+    """Every (embedding_mode, model, frame) row is accepted if and only if it is legal."""
+    config = _config(solvent=PE_WATER_PNA6W1, embedding_mode=mode, model=model, frame=frame)
+    if (mode, model, frame) in _LEGAL:
+        config.validate()
+    else:
+        with pytest.raises(ValueError, match="diagonal embedding requires"):
+            config.validate()
+
+
 @pytest.mark.parametrize(
     "overrides, message",
     [(dict(model="none"), "model must be one of"), (dict(frame="frozen"), "frame must be one of")],
@@ -295,8 +319,9 @@ def test_pe_quantum_term_subtracts_environment_polarization():
     assert abs(e_pols[0] - e_pols[1]) >= 1e-7
 
 
-def test_pe_step_rejects_missing_environment_polarization():
-    spy = _EmbeddedSpy(environment_polarization_ha=None)
+@pytest.mark.parametrize("e_pol", [None, np.nan, np.inf, -np.inf], ids=str)
+def test_pe_step_rejects_missing_environment_polarization(e_pol):
+    spy = _EmbeddedSpy(environment_polarization_ha=e_pol)
     step = sqd_mc.create_sqd_step_callback(_pe_config(), solver=spy)
     _, states = _states(PE_WATER_PNA6W1)
     with pytest.raises(RuntimeError, match="environment-only polarization"):
@@ -349,6 +374,40 @@ def test_run_records_parameter_sets():
     assert sets["qm_mm_lj"] == sqd_mc.LJ_MODEL
 
 
+@pytest.mark.parametrize(
+    "species, reference",
+    [
+        (TIP3P_SPECIES, TIP3P_WATER.reference),
+        (SPC_E_SPECIES, SPC_E_WATER.reference),
+        (PE_WATER_PNA6W1, PE_WATER_PNA6W1.source),
+    ],
+    ids=["tip3p", "spce", "pe_water"],
+)
+def test_species_source_reaches_model_and_parameter_sets(species, reference):
+    """The literature source survives species -> model and reaches the run record."""
+    assert reference != species.name
+    assert species.source == reference
+    assert model_from_species(species).reference == reference
+    result = sqd_mc.run_sqd_solvation(_config(solvent=species), solver=_Spy())
+    assert reference in result.provenance["parameter_sets"]["solvent_solvent"]
+
+
+def test_run_sqd_route_solvent_solvent_uses_classical_charges():
+    """The run_sqd route passes M0 to the solver but uses classical charges between waters."""
+    config = _config(solvent=PE_WATER_PNA6W1, n_waters=3)
+    assert config.uses_run_sqd
+    spy = _Spy()
+    _, states = _states(PE_WATER_PNA6W1, n=3)
+    result = sqd_mc.create_sqd_step_callback(config, solver=spy)(
+        states, config.molecule.coords_array
+    )
+    coords, m0 = spy.kwargs["mm_coords"], spy.kwargs["mm_charges"]
+    assert np.abs(m0[::3] - _TIP3P_Q[0]).max() > 1e-3
+    want = _independent_solvent_solvent(coords, np.tile(_TIP3P_Q, 3))
+    assert abs(_independent_solvent_solvent(coords, m0) - want) > 1e-8
+    assert abs(result.e_mm_sol_sol - want) <= 1e-10
+
+
 class _RecordingSpy(_Spy):
     def __init__(self) -> None:
         super().__init__()
@@ -391,6 +450,25 @@ def test_solver_errors_terminate_run(index):
         sqd_mc.run_sqd_solvation(_pe_config(n_mc_steps=5), solver=spy)
     assert excinfo.value is error
     assert len(spy.calls) == 3
+
+
+def test_full_subspace_gap_uses_solver_reference_energy():
+    """A full-subspace step has no baseline, so its gap is e_solver - e_t0."""
+    # Odd calls (initial, step 1) solve the full subspace; the even call is partial.
+    spy = _EmbeddedSpy(
+        total_energy=lambda n: -2.0 - n,
+        full_subspace=lambda n: bool(n % 2),
+        e_solver=lambda n: -3.0 - n,
+        baseline_energy=lambda n: None if n % 2 else -3.0 - 2 * n,
+        e_t0=lambda n: -3.0 - 2 * n if n % 2 else 0.0,
+    )
+    config = _pe_config(n_mc_steps=2, allow_partial_subspace=True)
+    result = sqd_mc.run_sqd_solvation(config, solver=spy)
+    assert result.accepted.tolist() == [True, True]
+    assert result.gap_warnings == (
+        {"step": 0, "previous_gap_ha": 1.0, "gap_ha": 2.0},
+        {"step": 1, "previous_gap_ha": 2.0, "gap_ha": 3.0},
+    )
 
 
 def test_partial_embedded_run_reports_gap_warnings():
@@ -743,6 +821,33 @@ def test_initial_configuration_violating_guard_raises():
     with pytest.raises(ValueError, match="covalent radii"):
         sqd_mc.run_sqd_solvation(_pe_config(initial_water_distance=0.5), solver=spy)
     assert spy.calls == []
+
+
+@pytest.mark.parametrize("error_type", [RuntimeError, TypeError, MemoryError])
+@pytest.mark.parametrize(
+    "overrides",
+    [dict(solvent=PE_WATER_PNA6W1, model="pe"), dict(model="point_charge", frame="relaxed")],
+    ids=["pe", "point_charge"],
+)
+@pytest.mark.parametrize("stage, solver_calls", [("initial", 0), ("trial", 1)])
+def test_guard_non_value_error_propagates(monkeypatch, stage, solver_calls, overrides, error_type):
+    """Only a partition ValueError rejects a trial; any other guard error ends the run."""
+    import q2m3.sqd.embedded as embedded
+
+    error = error_type("guard internal failure")
+    checks = []
+
+    def check(*args):
+        checks.append(args)
+        if stage == "initial" or len(checks) > 1:
+            raise error
+
+    monkeypatch.setattr(embedded, "_check_partition", check)
+    spy = _EmbeddedSpy()
+    with pytest.raises(error_type) as excinfo:
+        sqd_mc.run_sqd_solvation(_config(n_mc_steps=2, **overrides), solver=spy)
+    assert excinfo.value is error
+    assert len(spy.calls) == solver_calls
 
 
 def test_solver_value_error_terminates_run():

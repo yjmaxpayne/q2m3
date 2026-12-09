@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import warnings
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -122,3 +123,11 @@ def test_run_sqd_route_has_no_tracking():
     result = sqd_mc.run_sqd_solvation(_config(n_mc_steps=2), solver=_Spy())
     assert result.active_space_overlap is None
     assert "run_sqd" in result.provenance["active_space_tracking"]
+
+
+def test_nan_overlap_raises_switch_error():
+    """A non-finite Lowdin orbital gives a NaN overlap; NaN is not >= the limit, so it raises."""
+    initial = SimpleNamespace(active_orbitals_lowdin=np.array([[1.0]]))
+    trial = SimpleNamespace(active_orbitals_lowdin=np.array([[np.inf]]))
+    with pytest.raises(ActiveSpaceSwitchError, match="nan"):
+        sqd_mc._track_active_space(initial, (trial,), np.array([True]))

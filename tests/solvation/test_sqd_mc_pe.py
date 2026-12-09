@@ -328,6 +328,21 @@ def test_pe_step_rejects_missing_environment_polarization(e_pol):
         step(states, _h3o().coords_array)
 
 
+@pytest.mark.parametrize("energy", [np.nan, np.inf, -np.inf], ids=str)
+@pytest.mark.parametrize(
+    "overrides",
+    [dict(solvent=PE_WATER_PNA6W1, model="pe"), dict(model="point_charge", frame="relaxed")],
+    ids=["pe", "point_charge"],
+)
+def test_embedded_step_rejects_non_finite_total_energy(overrides, energy):
+    """A non-finite solver energy ends the run instead of entering the acceptance energy."""
+    config = _config(**overrides)
+    step = sqd_mc.create_sqd_step_callback(config, solver=_EmbeddedSpy(total_energy=energy))
+    _, states = _states(config.solvent)
+    with pytest.raises(RuntimeError, match="non-finite energy"):
+        step(states, config.molecule.coords_array)
+
+
 def test_point_charge_embedded_term_is_total_energy():
     spy = _EmbeddedSpy()
     step = sqd_mc.create_sqd_step_callback(_config(frame="relaxed"), solver=spy)

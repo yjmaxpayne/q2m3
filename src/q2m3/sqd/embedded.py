@@ -25,6 +25,7 @@ from typing import Any, Literal
 
 import numpy as np
 
+from q2m3.constants import BANNED_TERMS, HARTREE_TO_KCAL_MOL
 from q2m3.environment import MMEnvironment, PEPotential
 from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData, active_integrals, build_frame
 from q2m3.interfaces.polarizable_embedding import (
@@ -32,14 +33,19 @@ from q2m3.interfaces.polarizable_embedding import (
     check_pe_environment,
 )
 from q2m3.molecule import MoleculeConfig
+from q2m3.profiling.memory import _proc_rss_bytes, _process_tree_pids
 from q2m3.sqd.ansatz import _SeedInventory, build_ccsd_seed_from_integrals
 from q2m3.sqd.config import IntegralContext, LUCJConfig, ReferenceConfig
 from q2m3.sqd.diagonalize import kernel_fixed_space
-from q2m3.sqd.exceptions import PELoopConvergenceError, SubspaceDomainError
+from q2m3.sqd.exceptions import (
+    PELoopConvergenceError,
+    ResourceModelDomainError,
+    SubspaceDomainError,
+)
 from q2m3.sqd.integrals import _frame_id, hamiltonian_id
 from q2m3.sqd.orchestrator import _execute, _run
 from q2m3.sqd.reference import _rss_mb, run_reference
-from q2m3.sqd.resources import guard_allocation
+from q2m3.sqd.resources import HARD_RSS_MB, guard_allocation
 
 _SOLVERS = ("hf", "casci", "sqd")
 # Each row is one legal (model, environment, frame) combination.
@@ -59,6 +65,9 @@ _COINCIDENT_TOL_ANGSTROM = 1e-6
 # Split-bond guard factor on Cordero et al. (2008) covalent radii.
 _COVALENT_FACTOR = 1.2
 _LOOP_MAX_ITER = 15
+# Measured (max AO, max PE sites) boxes; a run is in the domain when one box holds it.
+# Every measured point peaked below 8192 MB, i.e. the 12288 MB cap with a 1.5 margin.
+_RESOURCE_DOMAIN = ((96, 24), (112, 3))
 
 
 @dataclass(frozen=True)
@@ -171,6 +180,25 @@ def _check_combination(
                 raise ValueError(f"{name} applies only to solver='sqd', got {value!r}")
 
 
+def _process_tree_rss_mb() -> float:
+    """Return the resident memory of this process and its live descendants, decimal MB."""
+    return sum(_proc_rss_bytes(pid) for pid in _process_tree_pids(os.getpid())) / 1e6
+
+
+def _check_resource_domain(n_ao: int, n_sites: int) -> None:
+    """Reject a run outside the measured domain or with a process tree at the RSS cap."""
+    if not any(n_ao <= ao and n_sites <= sites for ao, sites in _RESOURCE_DOMAIN):
+        boxes = ", or ".join(f"AO <= {ao} and sites <= {sites}" for ao, sites in _RESOURCE_DOMAIN)
+        raise ResourceModelDomainError(
+            f"{n_ao} AO and {n_sites} PE sites are outside the measured domain ({boxes})"
+        )
+    rss_mb = _process_tree_rss_mb()
+    if not rss_mb < HARD_RSS_MB:
+        raise ResourceModelDomainError(
+            f"process tree RSS {rss_mb:.0f} MB reaches the {HARD_RSS_MB:.0f} MB cap"
+        )
+
+
 def build_embedded_problem(
     qm: MoleculeConfig | Sequence[MoleculeConfig],
     *,
@@ -192,6 +220,9 @@ def build_embedded_problem(
             is unknown, or a non-SQD solver gets an SQD-only argument.
         FrameConvergenceError: The reference SCF did not converge.
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
+        ResourceModelDomainError: The AO and PE site counts are outside the measured
+            domain, or the process tree RSS reaches 12288 MB. Checked before any
+            SCF or integral allocation.
     """
     from pyscf import gto, qmmm, scf
 
@@ -217,6 +248,7 @@ def build_embedded_problem(
         unit="Angstrom",
         verbose=0,
     )
+    _check_resource_domain(mol.nao, 0 if potential is None else len(potential.coords))
     coords = charges = None
     delta_nuclear = 0.0
     if model == "point_charge":
@@ -1044,3 +1076,93 @@ def run_sqd_embedded(
         baseline_method=None if baseline is None else baseline.method,
         active_orbitals_lowdin=_lowdin_active_orbitals(problem.mol, fd),
     )
+
+
+def _energy(label: str, value_ha: float | None) -> str:
+    """One energy line in Hartree, with the explicit kcal/mol conversion when it exists."""
+    if value_ha is None:
+        return f"- {label}: n/a"
+    return f"- {label}: {value_ha:.8f} Ha ({value_ha * HARTREE_TO_KCAL_MOL:.9f} kcal/mol)"
+
+
+def _required_sqd_values(result: EmbeddedSQDResult) -> dict[str, Any]:
+    """Return the SQD values that the report needs; raise when one is missing."""
+    values = {
+        "full_subspace": result.full_subspace,
+        "e_t0": result.e_t0,
+        "residual": result.residual,
+        "seed": getattr(result.sqd_result, "seed", None),
+    }
+    if result.full_subspace is False:
+        values["baseline_energy"] = result.baseline_energy
+    missing = [name for name, value in values.items() if value is None]
+    if missing:
+        raise ValueError(f"SQD report is missing required fields: {missing}")
+    return values
+
+
+def render_embedded_report(result: EmbeddedSQDResult) -> str:
+    """Render a Markdown report of one ``run_sqd_embedded`` result.
+
+    Energies are shown in Hartree. Energy differences also show the value in
+    kcal/mol, converted with ``q2m3.constants.HARTREE_TO_KCAL_MOL``.
+
+    Args:
+        result: Output of ``run_sqd_embedded``.
+
+    Returns:
+        Markdown text.
+
+    Raises:
+        ValueError: An SQD result has no full-subspace flag, E_T0, residual or seed;
+            a partial-subspace SQD result has no baseline energy; or the text contains
+            a term from ``q2m3.constants.BANNED_TERMS`` (case-insensitive).
+    """
+    electrons, orbitals, method = result.active_space
+    lines = ["## Embedded active-space run", "", "### Parameter sources", ""]
+    for name, (source, pe_source) in result.parameter_sources.items():
+        lines.append(f"- {name}: {source}; PE {pe_source or 'none'}")
+    lines += [
+        "",
+        "### Setup",
+        "",
+        f"- Frame: {result.frame} ({result.frame_source})",
+        f"- Active space: {electrons} electrons, {orbitals} orbitals ({method})",
+        f"- Solver: {result.solver}",
+        f"- cppe options: {dict(result.pe_options or {})}",
+        f"- Loop iterations: {sum(len(stage.energies) for stage in result.history)}",
+        f"- Wall clock: {result.wall_s:.1f} s",
+        "",
+        "### Energies",
+        "",
+        f"- Total energy: {result.total_energy:.8f} Ha",
+        f"- Reference SCF energy: {result.reference_scf_energy:.8f} Ha",
+        *(f"- Component {k}: {v:.8f} Ha" for k, v in result.components.items()),
+        _energy("Environment polarization", result.environment_polarization_ha),
+        _energy("Frame loss E(vacuum) - E(relaxed)", result.frame_loss_ha),
+        _energy("Single shot - self-consistent energy", result.single_shot_energy),
+    ]
+    if result.solver == "sqd":
+        values = _required_sqd_values(result)
+        lines += [
+            "",
+            "### SQD",
+            "",
+            f"- Subspace dimensions: {result.subspace_dims}",
+            f"- Full subspace: {values['full_subspace']}",
+            f"- SQD seed: {values['seed']}",
+            f"- E_solver (SQD): {result.e_solver:.8f} Ha",
+            f"- E_T0 (exact CASCI): {values['e_t0']:.8f} Ha",
+            _energy("Residual E_SQD - E_T0", values["residual"]),
+        ]
+        if not values["full_subspace"]:
+            lines.append(
+                f"- Baseline: {values['baseline_energy']:.8f} Ha "
+                f"(tier {result.baseline_tier}, method {result.baseline_method})"
+            )
+    text = "\n".join(lines) + "\n"
+    folded = text.casefold()
+    found = [term for term in BANNED_TERMS if term.casefold() in folded]
+    if found:
+        raise ValueError(f"embedded report contains banned terms: {found}")
+    return text

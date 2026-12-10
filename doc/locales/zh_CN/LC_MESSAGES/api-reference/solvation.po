@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-08 23:14+0800\n"
-"PO-Revision-Date: 2026-12-08 15:14+0000\n"
+"POT-Creation-Date: 2026-12-10 08:50+0800\n"
+"PO-Revision-Date: 2026-12-10 00:50+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -1250,19 +1250,21 @@ msgstr "渲染 SQD 蒙特卡洛运行的 Markdown 摘要。"
 #: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:3
 msgid ""
 "The summary lists the acceptance rate, the step count, the smallest nearest QM-MM distance of the"
-" configurations kept after each step, and per step the SQD error against the classical baseline "
-"with the baseline tier and method."
-msgstr "摘要列出接受率、步数、每步后保留构型的 QM-MM 最近距离的最小值，以及每一步相对经典基线的 SQD 误差及该基线的层级与方法。"
+" configurations kept after each step, the charge sets, seeds, loop iterations, wall clock, the "
+"``detect_equilibration`` drift of the finite trial energies, and per step the SQD error in mHa "
+"against the classical baseline with the baseline tier and method (\"-\" when the step has no "
+"baseline)."
+msgstr "摘要列出接受率、步数、每步后保留构型的 QM-MM 最近距离的最小值、两套电荷、seed、环路迭代数、耗时、有限试探能量的 ``detect_equilibration`` 漂移，以及每一步相对经典基线的 SQD 误差（单位 mHa）及该基线的层级与方法（该步没有基线时显示 \"-\"）。"
 
-#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:7
+#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:9
 msgid "Output of ``run_sqd_solvation``."
 msgstr "``run_sqd_solvation`` 的输出。"
 
-#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:9
+#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:11
 msgid "Markdown text."
 msgstr "Markdown 文本。"
 
-#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:11
+#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:13
 msgid "If the text contains a term from ``q2m3.constants.BANNED_TERMS``     (case-insensitive)."
 msgstr "文本含有 ``q2m3.constants.BANNED_TERMS`` 中的词语（不区分大小写）时。"
 
@@ -2276,3 +2278,11 @@ msgstr "是否显示"
 
 #~ msgid "If ``config.validate()`` fails."
 #~ msgstr "``config.validate()`` 失败时。"
+
+#~ msgid ""
+#~ "The summary lists the acceptance rate, the step "
+#~ "count, the smallest nearest QM-MM distance of "
+#~ "the configurations kept after each step, and per "
+#~ "step the SQD error against the classical baseline"
+#~ " with the baseline tier and method."
+#~ msgstr "摘要列出接受率、步数、每步后保留构型的 QM-MM 最近距离的最小值，以及每一步相对经典基线的 SQD 误差及该基线的层级与方法。"

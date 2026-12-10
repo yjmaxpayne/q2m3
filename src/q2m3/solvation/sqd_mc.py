@@ -25,6 +25,7 @@ import numpy as np
 
 from q2m3.constants import BANNED_TERMS, BOLTZMANN_CONSTANT
 
+from .analysis import detect_equilibration
 from .energy import StepResult
 from .mc_loop import MCResult, create_mc_loop
 from .solvent import (
@@ -700,12 +701,36 @@ def _format_delta(delta: float | None) -> str:
     return "n/a" if delta is None else f"{delta:.2f}"
 
 
+def _step_delta(sqd: Any) -> str:
+    # SQDResult carries delta_mHa. EmbeddedSQDResult carries the solver energy and
+    # the baseline at the same integrals, both without the PE correction.
+    if hasattr(sqd, "delta_mHa"):
+        return _format_delta(sqd.delta_mHa)
+    if sqd.baseline_energy is None:
+        return "-"
+    return _format_delta(1000 * (sqd.e_solver - sqd.baseline_energy))
+
+
+def _drift_diagnostic(quantum_energies: np.ndarray) -> str:
+    # Trials rejected by the partition check carry a non-finite energy.
+    energies = np.asarray(quantum_energies, dtype=float)
+    drift = detect_equilibration(energies[np.isfinite(energies)])
+    if drift is None:
+        return "fewer than 10 finite energies"
+    return (
+        f"drift {drift.qpe_drift_mha:.3f} mHa over {drift.n_windows} windows, "
+        f"monotonic {'yes' if drift.is_monotonic else 'no'}"
+    )
+
+
 def render_sqd_mc_summary(result: SQDMCResult) -> str:
     """Render a Markdown summary of an SQD Monte Carlo run.
 
     The summary lists the acceptance rate, the step count, the smallest nearest
-    QM-MM distance of the configurations kept after each step, and per step the SQD error
-    against the classical baseline with the baseline tier and method.
+    QM-MM distance of the configurations kept after each step, the charge sets, seeds,
+    loop iterations, wall clock, the ``detect_equilibration`` drift of the finite trial
+    energies, and per step the SQD error in mHa against the classical baseline with the
+    baseline tier and method ("-" when the step has no baseline).
 
     Args:
         result: Output of ``run_sqd_solvation``.
@@ -719,6 +744,14 @@ def render_sqd_mc_summary(result: SQDMCResult) -> str:
     """
     accepted = np.asarray(result.accepted, dtype=bool)
     min_distance = float(np.min(result.min_qm_mm_A)) if len(result.min_qm_mm_A) else float("nan")
+    parameter_sets = result.provenance.get("parameter_sets", {})
+    overlap = "not tracked"
+    if result.active_space_overlap is not None and len(result.active_space_overlap):
+        overlap = f"{float(np.min(result.active_space_overlap)):.3f}"
+    iterations = "not tracked"
+    if result.loop_iterations is not None and len(result.loop_iterations):
+        loops = np.asarray(result.loop_iterations)
+        iterations = f"total {int(loops.sum())}, max {int(loops.max())}"
     lines = [
         "## SQD Monte Carlo solvation",
         "",
@@ -727,6 +760,15 @@ def render_sqd_mc_summary(result: SQDMCResult) -> str:
         f"- Minimum nearest QM-MM distance: {min_distance:.3f} Angstrom",
         f"- Domain: {result.provenance.get('domain')}",
         f"- Gap warnings: {len(result.gap_warnings)}",
+        f"- QM-MM charges: {parameter_sets.get('quantum')}",
+        f"- Solvent-solvent charges: {parameter_sets.get('solvent_solvent')}",
+        f"- SQD seed: {result.provenance.get('sqd_seed')}",
+        f"- MC seed: {result.provenance.get('random_seed')}",
+        f"- Minimum active-space overlap: {overlap}",
+        f"- Drift diagnostic (detect_equilibration): "
+        f"{_drift_diagnostic(result.mc.quantum_energies)}",
+        f"- Loop iterations: {iterations}",
+        f"- Step wall clock: {float(np.sum(result.mc.callback_times)):.1f} s",
         "",
         "| Step | Accepted | delta_mHa | baseline_tier | baseline_method |",
         "|------|----------|-----------|---------------|-----------------|",
@@ -736,7 +778,7 @@ def render_sqd_mc_summary(result: SQDMCResult) -> str:
             lines.append(f"| {index} | no | partition check failed | - | - |")
             continue
         lines.append(
-            f"| {index} | {'yes' if is_accepted else 'no'} | {_format_delta(sqd.delta_mHa)} "
+            f"| {index} | {'yes' if is_accepted else 'no'} | {_step_delta(sqd)} "
             f"| {sqd.baseline_tier} | {sqd.baseline_method} |"
         )
     if result.provenance.get("domain") == FULL_SUBSPACE_DOMAIN:

@@ -1140,7 +1140,7 @@ def render_embedded_report(result: EmbeddedSQDResult) -> str:
         *(f"- Component {k}: {v:.8f} Ha" for k, v in result.components.items()),
         _energy("Environment polarization", result.environment_polarization_ha),
         _energy("Frame loss E(vacuum) - E(relaxed)", result.frame_loss_ha),
-        _energy("Single shot - self-consistent energy", result.single_shot_energy),
+        _energy("Self-consistent - single shot energy", result.single_shot_energy),
     ]
     if result.solver == "sqd":
         values = _required_sqd_values(result)

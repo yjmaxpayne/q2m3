@@ -84,6 +84,16 @@ def test_tree_rss_sums_parent_and_live_children(monkeypatch) -> None:
         assert embedded._process_tree_rss_mb() == pytest.approx(base + step, rel=1e-12)
 
 
+def test_process_tree_rss_starts_at_this_process(monkeypatch) -> None:
+    # Only this process's pid yields the child; any other root sees itself alone.
+    rss = {os.getpid(): 500 * 10**6, CHILD_PID: 300 * 10**6}
+    monkeypatch.setattr(
+        embedded, "_process_tree_pids", lambda pid: set(rss) if pid == os.getpid() else {pid}
+    )
+    monkeypatch.setattr(embedded, "_proc_rss_bytes", lambda pid: rss.get(pid, 0))
+    assert embedded._process_tree_rss_mb() == pytest.approx(800.0, rel=1e-12)
+
+
 @pytest.mark.parametrize(
     "parent, child, rejected",
     [

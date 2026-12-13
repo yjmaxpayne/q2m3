@@ -71,7 +71,7 @@ def test_report_lists_required_fields():
         "Subspace dimensions: (20, 20)",
         "Full subspace: True",
         "Frame loss",
-        "Single shot - self-consistent",
+        "Self-consistent - single shot",
         "qm",
         "electrostatic",
         "induction",
@@ -123,6 +123,65 @@ def test_report_rejects_banned_terms():
     sources = MappingProxyType({"quantum advantage": ("TIP3P", None)})
     with pytest.raises(ValueError, match="banned"):
         render_embedded_report(_result(parameter_sources=sources))
+
+
+def test_report_single_shot_row_is_self_consistent_minus_single_shot():
+    # single_shot_energy is the last loop energy minus the first one.
+    text = render_embedded_report(_result(single_shot_energy=-0.00071))
+    assert "- Self-consistent - single shot energy: -0.00071000 Ha" in text
+
+
+def test_report_rows_print_their_own_values():
+    # Every fixture number is distinct, so a row that prints another field fails.
+    text = render_embedded_report(_result())
+    for line in (
+        "- Total energy: -246.12345600 Ha",
+        "- Reference SCF energy: -246.00000000 Ha",
+        "- Component qm: -246.10000000 Ha",
+        "- Component electrostatic: -0.02000000 Ha",
+        "- Component induction: -0.00350000 Ha",
+        "- Environment polarization: -0.00170000 Ha",
+        "- Frame loss E(vacuum) - E(relaxed): 0.00420000 Ha",
+        "- E_solver (SQD): -10.50000000 Ha",
+        "- E_T0 (exact CASCI): -10.51230000 Ha",
+        "- Residual E_SQD - E_T0: 0.01230000 Ha",
+        "- Baseline: -10.51210000 Ha",
+    ):
+        assert line in text, line
+
+
+_BANNED_CASES = {
+    "lower": "quantum advantage",
+    "upper": "QUANTUM ADVANTAGE",
+    "title": "Quantum Advantage",
+}
+_BANNED_SECTIONS = {
+    "sources": lambda term: {"parameter_sources": MappingProxyType({term: ("TIP3P", None)})},
+    "setup": lambda term: {"frame_source": term},
+    "energies": lambda term: {"components": MappingProxyType({"qm": -246.1, term: -0.02})},
+    "sqd": lambda term: {"sqd_result": SimpleNamespace(seed=term)},
+    "baseline": lambda term: {"baseline_method": term},
+}
+
+
+@pytest.mark.parametrize(
+    ("term", "section"),
+    [
+        pytest.param(term, section, id=f"{case}-{section}")
+        for case, term in _BANNED_CASES.items()
+        for section in _BANNED_SECTIONS
+    ],
+)
+def test_report_rejects_banned_terms_in_any_case_and_section(term, section):
+    with pytest.raises(ValueError, match="banned"):
+        render_embedded_report(_result(**_BANNED_SECTIONS[section](term)))
+
+
+def test_report_loop_iterations_sum_all_stages():
+    first = LoopHistory((-1.0, -1.1, -1.2), (0.1, 0.01, 0.001), (7, 7, 7), ((2, 2),) * 3)
+    second = LoopHistory((-1.2, -1.3), (0.01, 0.001), (None, None), (None, None))
+    text = render_embedded_report(_result(history=(first, second)))
+    assert "- Loop iterations: 5" in text
 
 
 def _mc_result(callback_times, **changes) -> SQDMCResult:
@@ -190,6 +249,26 @@ def test_mc_summary_reports_equilibration_drift():
     assert "detect_equilibration" in line
     assert f"drift {drift_mha:.3f} mHa" in line
     assert "monotonic yes" in line
+
+
+def test_mc_summary_takes_min_overlap_and_max_iterations_anywhere():
+    # Minimum overlap is last and maximum iteration count is first.
+    result = _mc_result(
+        [1.0, 2.0],
+        active_space_overlap=np.array([0.995, 0.97]),
+        loop_iterations=np.array([6, 4]),
+    )
+    text = render_sqd_mc_summary(result)
+    assert "Minimum active-space overlap: 0.970" in text
+    assert "Loop iterations: total 10, max 6" in text
+
+
+def test_mc_summary_reports_non_monotonic_drift():
+    # Window means -1.000, -1.002, -1.001, -1.003, -1.004 rise once.
+    result = _mc_result([1.0] * 10)
+    result.mc.quantum_energies = np.repeat([-1.0, -1.002, -1.001, -1.003, -1.004], 2)
+    text = render_sqd_mc_summary(result)
+    assert "monotonic no" in text
 
 
 def test_mc_summary_reports_short_trajectory_drift():

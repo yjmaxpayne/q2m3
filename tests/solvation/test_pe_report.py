@@ -8,7 +8,7 @@ from types import MappingProxyType, SimpleNamespace
 import numpy as np
 import pytest
 
-from q2m3.constants import HARTREE_TO_KCAL_MOL
+from q2m3.constants import BANNED_TERMS, HARTREE_TO_KCAL_MOL
 from q2m3.solvation.sqd_mc import SQDMCResult, render_sqd_mc_summary
 from q2m3.sqd.embedded import EmbeddedSQDResult, LoopHistory, render_embedded_report
 
@@ -175,6 +175,18 @@ _BANNED_SECTIONS = {
 def test_report_rejects_banned_terms_in_any_case_and_section(term, section):
     with pytest.raises(ValueError, match="banned"):
         render_embedded_report(_result(**_BANNED_SECTIONS[section](term)))
+
+
+@pytest.mark.parametrize("term", ["Quantum advantage", "qUaNtUm AdVaNtAgE"])
+def test_report_rejects_mixed_case_banned_term(term):
+    with pytest.raises(ValueError, match="banned"):
+        render_embedded_report(_result(frame_source=term))
+
+
+@pytest.mark.parametrize("term", BANNED_TERMS)
+def test_report_rejects_every_banned_term(term):
+    with pytest.raises(ValueError, match="banned"):
+        render_embedded_report(_result(baseline_method=f"shci {term} ref"))
 
 
 def test_report_loop_iterations_sum_all_stages():

@@ -362,6 +362,40 @@ def test_run_sqd_solvation_downsamples_unique_dets_curve(sqd_mc):
                 assert getattr(got, f.name) == getattr(want, f.name), f.name
 
 
+def test_run_sqd_downsampling_keeps_read_outputs(sqd_mc):
+    # The same partial-subspace run with and without a long curve must give the same outputs.
+    curve = tuple((i + 1, i + 1) for i in range(1000))
+    gaps = (0.0, 0.1, 0.3, 0.2)
+
+    def run(with_curve: bool):
+        items = [
+            _CurveResult(
+                **vars(
+                    _gap_result(
+                        -1.0 - i,
+                        gap,
+                        subspace_dim=9,
+                        baseline_tier=f"t{i}",
+                        baseline_method=f"m{i}",
+                    )
+                ),
+                unique_dets_vs_shots=curve if with_curve else None,
+            )
+            for i, gap in enumerate(gaps)
+        ]
+        config = _config(sqd_mc, n_mc_steps=3, allow_partial_subspace=True)
+        return sqd_mc.run_sqd_solvation(config, solver=FakeSolver(items))
+
+    long, short = run(True), run(False)
+    assert len(long.gap_warnings) == 3
+    assert long.gap_warnings == short.gap_warnings
+    assert long.provenance["domain"] == short.provenance["domain"]
+    wall = re.compile(r"^- Step wall clock: .*$", re.M)
+    report = [wall.sub("", sqd_mc.render_sqd_mc_summary(r)) for r in (long, short)]
+    assert "| m3 |" in report[0]
+    assert report[0] == report[1]
+
+
 def test_run_sqd_solvation_reports_full_subspace_domain(sqd_mc):
     config = _config(sqd_mc, n_mc_steps=3)
     kt = BOLTZMANN_CONSTANT * config.temperature

@@ -227,7 +227,10 @@ class SQDMCResult:
         mc: Monte Carlo result with the per-step decisions and step results.
         initial_step: Step result of the initial solvent configuration.
         sqd_results: SQD result (``q2m3.sqd.SQDResult``) of every Monte Carlo trial.
-            None for a trial that the QM-MM partition check rejected.
+            None for a trial that the QM-MM partition check rejected. The
+            ``unique_dets_vs_shots`` curve of each kept result, and of the inner
+            ``sqd_result`` of an embedded result, holds at most 256 log-spaced
+            points of the solver curve, first and last point included.
         accepted: Metropolis decision of every step, shape (n_mc_steps,).
         min_qm_mm_A: Nearest QM-MM atom distance in Angstrom of the configuration
             after each step's decision, shape (n_mc_steps,).
@@ -426,7 +429,7 @@ def _embedded_step_callback(
             qpe_time=solver_time,
             quantum_method="sqd",
             e_qmmm_vdw=qm_mm_lj_energy(symbols, qm, molecules),
-            sqd_result=result,
+            sqd_result=_with_short_nested_curve(result),
         )
 
     return step
@@ -456,6 +459,13 @@ def _with_short_curve(result: Any) -> Any:
         return result
     picks = np.unique(np.rint(np.geomspace(1, len(curve), _CURVE_POINTS)).astype(int) - 1)
     return replace(result, unique_dets_vs_shots=tuple(curve[i] for i in picks))
+
+
+def _with_short_nested_curve(result: Any) -> Any:
+    # The embedded result keeps the inner SQD result, whose curve dominates its size.
+    inner = getattr(result, "sqd_result", None)
+    short = _with_short_curve(inner)
+    return result if short is inner else replace(result, sqd_result=short)
 
 
 def _partition_guard(config: SQDSolvationConfig) -> Callable[[np.ndarray], None] | None:

@@ -49,7 +49,9 @@ class StepResult:
     qpe_time: float  # QPE circuit execution time (seconds)
     quantum_method: Literal["qpe", "sqd"] = "qpe"  # Solver that produced e_qpe
     e_qmmm_vdw: float = 0.0  # QM-MM van der Waals energy (Hartree)
-    sqd_result: SQDResult | None = None  # Full SQD result when quantum_method is "sqd"
+    # SQD result when quantum_method is "sqd". SQD Monte Carlo shortens its
+    # unique_dets_vs_shots curve (or that of the inner result) to at most 256 points.
+    sqd_result: SQDResult | None = None
 
     def acceptance_energy(self, uses_hf_reference: bool) -> float:
         """Return the energy that the Metropolis acceptance test uses.

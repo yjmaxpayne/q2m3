@@ -1085,8 +1085,13 @@ msgstr "q2m3.solvation.energy.StepResult"
 #: of q2m3.solvation.sqd_mc.SQDMCResult:17
 msgid ""
 "SQD result (``q2m3.sqd.SQDResult``) of every Monte Carlo trial. None for a trial that the QM-MM "
-"partition check rejected."
-msgstr "每个蒙特卡洛试探的 SQD 结果（``q2m3.sqd.SQDResult``）。被 QM-MM 分区检查拒绝的试探为 None。"
+"partition check rejected. The ``unique_dets_vs_shots`` curve of each kept result, and of the "
+"inner ``sqd_result`` of an embedded result, holds at most 256 log-spaced points of the solver "
+"curve, first and last point included."
+msgstr ""
+"每个蒙特卡洛试探的 SQD 结果（``q2m3.sqd.SQDResult``）。被 QM-MM 分区检查拒绝的试探为 None。"
+"保留结果的 ``unique_dets_vs_shots`` 曲线，以及嵌入结果内层 ``sqd_result`` 的该曲线，"
+"最多保留求解器曲线上按对数间隔取的 256 个点，含首点与末点。"
 
 #: of q2m3.solvation.sqd_mc.SQDMCResult:20
 msgid "tuple[Any, ...]"

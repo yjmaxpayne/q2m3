@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -885,3 +887,96 @@ def test_run_sqd_route_has_no_partition_guard(monkeypatch):
     result = sqd_mc.run_sqd_solvation(_config(n_mc_steps=3), solver=solver)
     assert len(calls) == 4
     assert result.guard_rejected is None
+
+
+# --- Per-step result size ----------------------------------------------------------------
+
+LONG_CURVE = tuple((i + 1, i + 1) for i in range(1000))
+
+
+@dataclasses.dataclass(frozen=True)
+class _InnerResult:
+    seed: int
+    baseline_tier: str
+    baseline_method: str
+    unique_dets_vs_shots: tuple | None
+
+
+@dataclasses.dataclass(frozen=True)
+class _OuterResult:
+    total_energy: float
+    environment_polarization_ha: float
+    reference_scf_energy: float
+    full_subspace: bool
+    e_solver: float
+    baseline_energy: float
+    e_t0: float
+    baseline_tier: str
+    baseline_method: str
+    active_orbitals_lowdin: np.ndarray
+    history: tuple
+    sqd_result: _InnerResult
+
+
+class _CurveSpy:
+    """Return frozen embedded results whose inner result carries ``curve``."""
+
+    def __init__(self, curve):
+        self.curve, self.returned = curve, []
+
+    def __call__(self, *args, **kwargs):
+        n = len(self.returned) + 1
+        angle = 0.01 * n
+        lowdin = np.array([[1.0, 0.0], [0.0, np.cos(angle)], [0.0, np.sin(angle)]])
+        result = _OuterResult(
+            total_energy=-2.0 - n,
+            environment_polarization_ha=-1e-3,
+            reference_scf_energy=-1.9 - n,
+            full_subspace=False,
+            e_solver=-3.0 - n,
+            baseline_energy=-3.0 - 2 * n,
+            e_t0=-3.5 - n,
+            baseline_tier=f"tier{n}",
+            baseline_method=f"method{n}",
+            active_orbitals_lowdin=lowdin,
+            history=(SimpleNamespace(energies=(0.0,) * n),),
+            sqd_result=_InnerResult(n, f"inner{n}", f"im{n}", self.curve),
+        )
+        self.returned.append(result)
+        return result
+
+
+def _curve_run(curve):
+    spy = _CurveSpy(curve)
+    config = _pe_config(n_mc_steps=3, allow_partial_subspace=True)
+    return sqd_mc.run_sqd_solvation(config, solver=spy), spy
+
+
+def test_embedded_run_downsamples_nested_unique_dets_curve():
+    result, spy = _curve_run(LONG_CURVE)
+    kept = [result.initial_step.sqd_result, *result.sqd_results]
+    assert len(kept) == len(spy.returned) == 4
+    for got, want in zip(kept, spy.returned, strict=True):
+        points = got.sqd_result.unique_dets_vs_shots
+        assert len(points) <= sqd_mc._CURVE_POINTS
+        assert points[0] == LONG_CURVE[0]
+        assert points[-1] == LONG_CURVE[-1]
+        for f in dataclasses.fields(want):
+            if f.name != "sqd_result":
+                assert getattr(got, f.name) is getattr(want, f.name), f.name
+        for f in dataclasses.fields(want.sqd_result):
+            if f.name != "unique_dets_vs_shots":
+                assert getattr(got.sqd_result, f.name) == getattr(want.sqd_result, f.name)
+
+
+def test_embedded_run_downsampling_keeps_read_outputs():
+    (long, _), (short, _) = _curve_run(LONG_CURVE), _curve_run(None)
+    assert long.active_space_overlap is not None and short.active_space_overlap is not None
+    np.testing.assert_array_equal(long.active_space_overlap, short.active_space_overlap)
+    np.testing.assert_array_equal(long.loop_iterations, short.loop_iterations)
+    assert len(long.gap_warnings) == 3
+    assert long.gap_warnings == short.gap_warnings
+    wall = re.compile(r"^- Step wall clock: .*$", re.M)
+    report = [wall.sub("", sqd_mc.render_sqd_mc_summary(r)) for r in (long, short)]
+    assert "| method4 |" in report[0]
+    assert report[0] == report[1]

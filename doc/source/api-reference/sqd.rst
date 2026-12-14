@@ -13,6 +13,22 @@ Public Workflows
 
 .. autofunction:: q2m3.sqd.orchestrator.run_sqd_from_integrals
 
+Embedded Active-Space Workflow
+------------------------------
+
+``run_sqd_embedded`` solves the QM active space in an MM environment until the
+density and the environment response are self-consistent. The ``model``
+argument selects vacuum (``None``), MM point charges (``"point_charge"``) or
+polarizable embedding (``"pe"``). The ``solver`` argument selects ``"hf"``,
+``"casci"`` or ``"sqd"``. ``model="pe"`` needs the ``pe`` extra:
+``uv sync --frozen --extra sqd --extra pe``. A loop that does not converge
+raises :class:`~q2m3.sqd.exceptions.PELoopConvergenceError`. The Exceptions
+section below lists it.
+
+.. autofunction:: q2m3.sqd.embedded.run_sqd_embedded
+
+.. autoclass:: q2m3.sqd.embedded.EmbeddedSQDResult
+
 Configuration Contracts
 -----------------------
 
@@ -93,4 +109,13 @@ Exceptions
 
 .. automodule:: q2m3.sqd.exceptions
    :members:
+   :show-inheritance:
+
+``q2m3.sqd`` also exports two exceptions of the polarizable-embedding backend.
+They are defined in ``q2m3.interfaces.polarizable_embedding``.
+
+.. autoclass:: q2m3.interfaces.polarizable_embedding.FrameConvergenceError
+   :show-inheritance:
+
+.. autoclass:: q2m3.interfaces.polarizable_embedding.InducedDipoleConvergenceError
    :show-inheritance:

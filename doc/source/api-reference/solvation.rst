@@ -76,6 +76,18 @@ Structure Analysis
    :members:
    :show-inheritance:
 
+Ensemble Statistics
+-------------------
+
+``block_standard_error`` gives the block-averaged standard error of one
+correlated series. ``ensemble_summary`` combines independent seeds after an
+equilibration segment. Its main standard error comes from the spread between
+seeds.
+
+.. automodule:: q2m3.solvation.ensemble
+   :members: BlockStandardError, EnsembleSummary, block_standard_error, ensemble_summary
+   :show-inheritance:
+
 Statistics And Plotting
 -----------------------
 

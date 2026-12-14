@@ -44,6 +44,12 @@ uv sync
 
 Each example guide lists its optional dependencies and execution commands.
 
+Polarizable embedding (PE) for the SQD workflow needs two optional extras:
+
+```bash
+uv sync --frozen --extra sqd --extra pe
+```
+
 ## Examples and documentation
 
 Start with the [example guide](examples/README.md).

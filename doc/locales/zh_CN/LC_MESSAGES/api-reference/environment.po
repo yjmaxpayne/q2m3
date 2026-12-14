@@ -1,0 +1,312 @@
+# Simplified Chinese translations for q2m3.
+# Copyright (c) 2026 Ye Jun <yjmaxpayne@hotmail.com>
+# Distributed under the MIT license.
+# Ye Jun <yjmaxpayne@hotmail.com>, 2026.
+msgid ""
+msgstr ""
+"Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
+"Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
+"POT-Creation-Date: 2026-12-15 07:00+0800\n"
+"PO-Revision-Date: 2026-12-14 23:00+0000\n"
+"Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
+"Language: zh_CN\n"
+"Language-Team: Simplified Chinese\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.17.0\n"
+
+#: ../../source/api-reference/environment.rst:2
+msgid "Environment API"
+msgstr "Environment API"
+
+#: ../../source/api-reference/environment.rst:4
+msgid ""
+"``q2m3.environment`` holds the MM environment data model. A solvent species holds two charge "
+"sets. Classical site charges give the solvent–solvent term. Optional polarizable-embedding (PE) "
+"parameters give the QM–MM charges, the higher multipoles and the polarizabilities. "
+"``SolventModel`` and ``SolventAtom`` moved here from ``q2m3.solvation.solvent``. The old import "
+"path still gives the same classes."
+msgstr ""
+"``q2m3.environment`` 保存 MM 环境数据模型。每个溶剂物种有两套电荷。经典位点电荷用于溶剂–溶剂项。可选的极化嵌入（PE）参数给出 QM–MM "
+"电荷、高阶多极矩与极化率。``SolventModel`` 与 ``SolventAtom`` 从 ``q2m3.solvation.solvent`` 迁到本模块。旧导入路径仍给出相同的类。"
+
+#: ../../source/api-reference/environment.rst:11
+msgid "The module imports without the ``pe`` extra. Only a PE calculation needs cppe."
+msgstr "没有 ``pe`` extra 时，本模块仍可导入。只有 PE 计算需要 cppe。"
+
+#: of q2m3.environment:1
+msgid "Neutral MM environment data model."
+msgstr "中性 MM 环境数据模型。"
+
+#: of q2m3.environment:3
+msgid ""
+"A solvent species holds two charge sets. Classical site charges serve the solvent-solvent term. "
+"Optional polarizable-embedding (PE) parameters supply the QM-MM charges (M0), the higher "
+"multipoles and the polarizabilities. All checks run in the constructors, so every consumer sees "
+"validated data."
+msgstr "每个溶剂物种有两套电荷。经典位点电荷用于溶剂-溶剂项。可选的极化嵌入（PE）参数提供 QM-MM 电荷（M0）、高阶多极矩与极化率。全部检查在构造函数中运行，所以每个使用方得到的都是已检查的数据。"
+
+#: of q2m3.environment:8
+msgid "Conventions:"
+msgstr "约定："
+
+#: of q2m3.environment:9
+msgid "Coordinates are in Angstrom."
+msgstr "坐标单位为埃。"
+
+#: of q2m3.environment:10
+msgid "PE parameters use atomic units in the molecule-fixed frame."
+msgstr "PE 参数使用分子固定坐标系中的原子单位。"
+
+#: of q2m3.environment:11
+msgid "Symmetric tensors use six components: xx, xy, xz, yy, yz, zz."
+msgstr "对称张量使用 6 个分量：xx、xy、xz、yy、yz、zz。"
+
+#: of q2m3.environment.SolventAtom:1
+msgid "Single atom in a solvent model."
+msgstr "溶剂模型中的单个原子。"
+
+#: ../../source/api-reference/environment.rst of q2m3.environment.SolventModel.get_lj_params
+msgid "Parameters"
+msgstr "参数"
+
+#: of q2m3.environment.SolventAtom:5
+msgid "Atomic symbol (e.g., \"O\", \"H\")"
+msgstr "原子符号（例如 \"O\"、\"H\"）"
+
+#: of q2m3.environment.PEParams q2m3.environment.PEPotential q2m3.environment.SolventAtom
+#: q2m3.environment.SolventModel q2m3.environment.SolventSpecies
+msgid "type"
+msgstr "类型"
+
+#: of q2m3.environment.PEParams:20 q2m3.environment.SolventAtom:7 q2m3.environment.SolventModel:10
+#: q2m3.environment.SolventModel:22 q2m3.environment.SolventSpecies:7
+#: q2m3.environment.SolventSpecies:49
+msgid "str"
+msgstr "str"
+
+#: of q2m3.environment.SolventAtom:11
+msgid "Position in molecule-fixed frame (Angstrom)"
+msgstr "分子固定坐标系中的位置（埃）"
+
+#: of q2m3.environment.SolventAtom:13
+msgid "tuple[float, float, float]"
+msgstr "tuple[float, float, float]"
+
+#: of q2m3.environment.SolventAtom:17
+msgid "Partial charge (elementary charge units)"
+msgstr "部分电荷（以元电荷为单位）"
+
+#: of q2m3.environment.SolventAtom:19 q2m3.environment.SolventAtom:25 q2m3.environment.SolventAtom:31
+#: q2m3.environment.SolventSpecies:43
+msgid "float"
+msgstr "float"
+
+#: of q2m3.environment.SolventAtom:23
+msgid "Lennard-Jones sigma parameter (Angstrom), 0 if no LJ"
+msgstr "Lennard-Jones sigma 参数（埃）；无 LJ 时为 0"
+
+#: of q2m3.environment.SolventAtom:29
+msgid "Lennard-Jones epsilon parameter (kcal/mol), 0 if no LJ"
+msgstr "Lennard-Jones epsilon 参数（kcal/mol）；无 LJ 时为 0"
+
+#: of q2m3.environment.SolventModel:1
+msgid "Solvent model definition containing geometry, charges, and LJ parameters."
+msgstr "包含几何结构、电荷和 LJ 参数的溶剂模型定义。"
+
+#: of q2m3.environment.SolventModel:3
+msgid ""
+"This is an immutable data structure that defines a solvent type. Actual solvent molecule "
+"instances are represented by SolventMolecule."
+msgstr "这是定义溶剂类型的不可变数据结构。实际的溶剂分子实例由 SolventMolecule 表示。"
+
+#: of q2m3.environment.SolventModel:8
+msgid "Model identifier (e.g., \"TIP3P\", \"SPC/E\")"
+msgstr "模型标识符（例如 \"TIP3P\"、\"SPC/E\"）"
+
+#: of q2m3.environment.SolventModel:14
+msgid "Tuple of SolventAtom defining the molecule structure"
+msgstr "定义分子结构的 SolventAtom 元组"
+
+#: of q2m3.environment.SolventModel:16
+msgid "tuple[q2m3.environment.SolventAtom, ...]"
+msgstr "tuple[q2m3.environment.SolventAtom, ...]"
+
+#: of q2m3.environment.SolventModel:20
+msgid "Literature reference for the model parameters"
+msgstr "模型参数的文献引用"
+
+#: of q2m3.environment.SolventModel.local_coords:1
+msgid "Local coordinates as (n_atoms, 3) array."
+msgstr "以 (n_atoms, 3) 数组表示的局部坐标。"
+
+#: of q2m3.environment.SolventModel.get_lj_params:1
+msgid "Get (sigma, epsilon) for atom at given index."
+msgstr "获取指定索引原子的 (sigma, epsilon)。"
+
+#: ../../source/api-reference/environment.rst of q2m3.environment.MMEnvironment.classical_charges
+#: q2m3.environment.MMEnvironment.qmmm_charges q2m3.environment.SolventModel.get_lj_params
+msgid "Return type"
+msgstr "返回类型"
+
+#: of q2m3.environment.PEParams:1
+msgid "Polarizable-embedding parameters of one species (molecule-fixed frame, a.u.)."
+msgstr "一个物种的极化嵌入参数（分子固定坐标系，原子单位）。"
+
+#: of q2m3.environment.PEParams:5
+msgid ""
+"Map from order to per-site components. Order 0 is required. Order 1 has 3 components and order 2 "
+"has 6. A missing order counts as zero."
+msgstr "从阶数到各位点分量的映射。0 阶必须给出。1 阶有 3 个分量，2 阶有 6 个。缺少的阶按零计。"
+
+#: of q2m3.environment.PEParams:8
+msgid "collections.abc.Mapping[int, numpy.ndarray]"
+msgstr "collections.abc.Mapping[int, numpy.ndarray]"
+
+#: of q2m3.environment.PEParams:12
+msgid "Per-site symmetric dipole-dipole polarizability, 6 components."
+msgstr "各位点的对称偶极-偶极极化率，6 个分量。"
+
+#: of q2m3.environment.PEParams:14 q2m3.environment.PEPotential:7 q2m3.environment.PEPotential:19
+#: q2m3.environment.PEPotential:25 q2m3.environment.PEPotential:31 q2m3.environment.PEPotential:37
+#: q2m3.environment.PEPotential:43 q2m3.environment.SolventSpecies:19
+#: q2m3.environment.SolventSpecies:25 q2m3.environment.SolventSpecies:31
+#: q2m3.environment.SolventSpecies:37
+msgid "numpy.ndarray"
+msgstr "numpy.ndarray"
+
+#: of q2m3.environment.PEParams:18
+msgid "Origin of the parameters."
+msgstr "参数的来源。"
+
+#: of q2m3.environment.SolventSpecies:1
+msgid "Rigid solvent species with classical charges, site LJ and optional PE parameters."
+msgstr "刚性溶剂物种，含经典电荷、位点 LJ 参数与可选的 PE 参数。"
+
+#: of q2m3.environment.SolventSpecies:5
+msgid "Species identifier."
+msgstr "物种标识符。"
+
+#: of q2m3.environment.PEPotential:11 q2m3.environment.SolventSpecies:11
+msgid "Element symbol of each site."
+msgstr "各位点的元素符号。"
+
+#: of q2m3.environment.PEPotential:13 q2m3.environment.SolventSpecies:13
+msgid "tuple[str, ...]"
+msgstr "tuple[str, ...]"
+
+#: of q2m3.environment.SolventSpecies:17
+msgid "Site positions in the molecule-fixed frame (Angstrom), shape (n, 3)."
+msgstr "分子固定坐标系中的位点位置（埃），形状为 (n, 3)。"
+
+#: of q2m3.environment.SolventSpecies:23
+msgid "Classical site charges (e), used for the solvent-solvent term only."
+msgstr "经典位点电荷（e），只用于溶剂-溶剂项。"
+
+#: of q2m3.environment.SolventSpecies:29
+msgid "Site LJ sigma (Angstrom)."
+msgstr "位点 LJ sigma（埃）。"
+
+#: of q2m3.environment.SolventSpecies:35
+msgid "Site LJ epsilon (kcal/mol)."
+msgstr "位点 LJ epsilon（kcal/mol）。"
+
+#: of q2m3.environment.SolventSpecies:41
+msgid "Registered net charge (e)."
+msgstr "登记的净电荷（e）。"
+
+#: of q2m3.environment.SolventSpecies:47
+msgid "Origin of the geometry, charges and LJ parameters."
+msgstr "几何结构、电荷与 LJ 参数的来源。"
+
+#: of q2m3.environment.SolventSpecies:53
+msgid "Optional PE parameters."
+msgstr "可选的 PE 参数。"
+
+#: of q2m3.environment.SolventSpecies:55
+msgid "q2m3.environment.PEParams | None"
+msgstr "q2m3.environment.PEParams | None"
+
+#: ../../source/api-reference/environment.rst
+msgid "Raises"
+msgstr "异常"
+
+#: of q2m3.environment.SolventSpecies:57
+msgid ""
+"An array has a wrong shape or a non-finite value, a charge sum     differs from net_charge, or a "
+"multipole order is above 2."
+msgstr "数组形状错误或含非有限值时；电荷之和与 net_charge 不同时；或多极矩阶数大于 2 时。"
+
+#: of q2m3.environment.PlacedMolecule:1
+msgid "One species placed by a proper rotation and an origin (Angstrom)."
+msgstr "由一个真转动与一个原点（埃）放置的单个物种。"
+
+#: of q2m3.environment.PlacedMolecule:3
+msgid ""
+"The rotation is not orthogonal, its determinant is not +1, or     an array has a wrong shape or a"
+" non-finite value."
+msgstr "转动矩阵不正交时；其行列式不为 +1 时；或数组形状错误或含非有限值时。"
+
+#: of q2m3.environment.PEPotential:1
+msgid "PE potential description with orders 0, 1 and 2 always written."
+msgstr "PE 势描述，总是写出 0、1、2 阶。"
+
+#: of q2m3.environment.PEPotential:5
+msgid "Site positions (Angstrom), shape (n, 3)."
+msgstr "位点位置（埃），形状为 (n, 3)。"
+
+#: of q2m3.environment.PEPotential:17
+msgid "Molecule of each site, shape (n,)."
+msgstr "各位点所属的分子，形状为 (n,)。"
+
+#: of q2m3.environment.PEPotential:23
+msgid "Charges, shape (n,)."
+msgstr "电荷，形状为 (n,)。"
+
+#: of q2m3.environment.PEPotential:29
+msgid "Dipoles, shape (n, 3). Zero where the species has no order 1."
+msgstr "偶极矩，形状为 (n, 3)。物种没有 1 阶时为零。"
+
+#: of q2m3.environment.PEPotential:35
+msgid "Quadrupoles, shape (n, 6). Zero where the species has no order 2."
+msgstr "四极矩，形状为 (n, 6)。物种没有 2 阶时为零。"
+
+#: of q2m3.environment.PEPotential:41
+msgid "Shape (n, 6)."
+msgstr "形状为 (n, 6)。"
+
+#: of q2m3.environment.PEPotential:47
+msgid "Per site, the sorted other sites of the same molecule."
+msgstr "对每个位点，同一分子中其他位点的有序列表。"
+
+#: of q2m3.environment.PEPotential:49
+msgid "tuple[tuple[int, ...], ...]"
+msgstr "tuple[tuple[int, ...], ...]"
+
+#: of q2m3.environment.PEPotential:51
+msgid ""
+"An exclusion set differs from the other sites of the same     molecule, or an array has a wrong "
+"shape or a non-finite value."
+msgstr "排除集与同一分子的其他位点不同时；或数组形状错误或含非有限值时。"
+
+#: of q2m3.environment.MMEnvironment:1
+msgid "A sequence of placed molecules."
+msgstr "已放置分子的序列。"
+
+#: of q2m3.environment.MMEnvironment.qmmm_charges:1
+msgid "Return site coordinates (Angstrom) and QM-MM charges (M0 if PE, else classical)."
+msgstr "返回位点坐标（埃）与 QM-MM 电荷（PE 时为 M0，否则为经典电荷）。"
+
+#: of q2m3.environment.MMEnvironment.classical_charges:1
+msgid "Return the classical site charges for the solvent-solvent term only."
+msgstr "返回只用于溶剂-溶剂项的经典位点电荷。"
+
+#: of q2m3.environment.MMEnvironment.pe_potential:1
+msgid "Build the PE potential description."
+msgstr "构建 PE 势描述。"
+
+#: of q2m3.environment.MMEnvironment.pe_potential:3
+msgid "A molecule has no PE parameters."
+msgstr "某个分子没有 PE 参数时。"

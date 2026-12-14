@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-10 08:50+0800\n"
-"PO-Revision-Date: 2026-12-10 00:50+0000\n"
+"POT-Creation-Date: 2026-12-15 07:00+0800\n"
+"PO-Revision-Date: 2026-12-14 23:00+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -73,6 +73,7 @@ msgstr "便于阅读的标识符"
 
 #: of q2m3.solvation.circuit_builder.QPECircuitBundle q2m3.solvation.config.MoleculeConfig
 #: q2m3.solvation.config.QPEConfig q2m3.solvation.config.SolvationConfig
+#: q2m3.solvation.ensemble.BlockStandardError q2m3.solvation.ensemble.EnsembleSummary
 #: q2m3.solvation.solvent.MMGeometryReport q2m3.solvation.solvent.SolventMolecule
 #: q2m3.solvation.sqd_mc.SQDMCResult q2m3.solvation.sqd_mc.SQDSolvationConfig
 #: q2m3.solvation.sqd_mc.SQDSolvationConfig.acceptance_uses_hf_reference
@@ -113,7 +114,8 @@ msgstr "分子总电荷（必填，无默认值）"
 #: q2m3.solvation.config.QPEConfig:7 q2m3.solvation.config.QPEConfig:13
 #: q2m3.solvation.config.QPEConfig:19 q2m3.solvation.config.QPEConfig:43
 #: q2m3.solvation.config.SolvationConfig:41 q2m3.solvation.config.SolvationConfig:47
-#: q2m3.solvation.config.SolvationConfig:77 q2m3.solvation.sqd_mc.SQDSolvationConfig:16
+#: q2m3.solvation.config.SolvationConfig:77 q2m3.solvation.ensemble.EnsembleSummary:20
+#: q2m3.solvation.ensemble.EnsembleSummary:26 q2m3.solvation.sqd_mc.SQDSolvationConfig:16
 #: q2m3.solvation.sqd_mc.SQDSolvationConfig:22 q2m3.solvation.sqd_mc.SQDSolvationConfig:52
 #: q2m3.solvation.sqd_mc.SQDSolvationConfig:64
 msgid "int"
@@ -186,7 +188,8 @@ msgstr "测量次数（0 = 解析计算，>0 = 采样）"
 msgid "Optional seed for shot-based device sampling reproducibility"
 msgstr "用于复现设备采样结果的可选随机种子"
 
-#: of q2m3.solvation.config.QPEConfig:25
+#: of q2m3.solvation.config.QPEConfig:25 q2m3.solvation.ensemble.BlockStandardError:27
+#: q2m3.solvation.ensemble.BlockStandardError:34
 msgid "int | None"
 msgstr "int | None"
 
@@ -198,10 +201,12 @@ msgstr "目标能量分辨率，单位为 Hartree"
 #: q2m3.solvation.circuit_builder.QPECircuitBundle:37 q2m3.solvation.config.QPEConfig:31
 #: q2m3.solvation.config.QPEConfig:37 q2m3.solvation.config.SolvationConfig:53
 #: q2m3.solvation.config.SolvationConfig:59 q2m3.solvation.config.SolvationConfig:65
-#: q2m3.solvation.config.SolvationConfig:71 q2m3.solvation.solvent.MMGeometryReport:8
-#: q2m3.solvation.solvent.MMGeometryReport:15 q2m3.solvation.solvent.MMGeometryReport:22
-#: q2m3.solvation.sqd_mc.SQDSolvationConfig:28 q2m3.solvation.sqd_mc.SQDSolvationConfig:34
-#: q2m3.solvation.sqd_mc.SQDSolvationConfig:40 q2m3.solvation.sqd_mc.SQDSolvationConfig:46
+#: q2m3.solvation.config.SolvationConfig:71 q2m3.solvation.ensemble.BlockStandardError:7
+#: q2m3.solvation.ensemble.EnsembleSummary:7 q2m3.solvation.ensemble.EnsembleSummary:14
+#: q2m3.solvation.solvent.MMGeometryReport:8 q2m3.solvation.solvent.MMGeometryReport:15
+#: q2m3.solvation.solvent.MMGeometryReport:22 q2m3.solvation.sqd_mc.SQDSolvationConfig:28
+#: q2m3.solvation.sqd_mc.SQDSolvationConfig:34 q2m3.solvation.sqd_mc.SQDSolvationConfig:40
+#: q2m3.solvation.sqd_mc.SQDSolvationConfig:46
 msgid "float"
 msgstr "float"
 
@@ -321,7 +326,7 @@ msgstr "bool"
 msgid "Directory for Catalyst LLVM IR cache, or None for the default cache path"
 msgstr "Catalyst LLVM IR 缓存目录；设为 None 时使用默认缓存路径"
 
-#: of q2m3.solvation.config.SolvationConfig:89
+#: of q2m3.solvation.config.SolvationConfig:89 q2m3.solvation.ensemble.BlockStandardError:41
 msgid "str | None"
 msgstr "str | None"
 
@@ -458,8 +463,8 @@ msgid "Initial vacuum + shift coefficients"
 msgstr "初始真空系数加平移系数"
 
 #: of q2m3.solvation.circuit_builder.QPECircuitBundle:13 q2m3.solvation.solvent.SolventMolecule:13
-#: q2m3.solvation.solvent.SolventMolecule:19 q2m3.solvation.sqd_mc.SQDMCResult:26
-#: q2m3.solvation.sqd_mc.SQDMCResult:33 q2m3.solvation.sqd_mc.SQDMCResult:70
+#: q2m3.solvation.solvent.SolventMolecule:19 q2m3.solvation.sqd_mc.SQDMCResult:29
+#: q2m3.solvation.sqd_mc.SQDMCResult:36 q2m3.solvation.sqd_mc.SQDMCResult:73
 msgid "numpy.ndarray"
 msgstr "numpy.ndarray"
 
@@ -1089,68 +1094,67 @@ msgid ""
 "inner ``sqd_result`` of an embedded result, holds at most 256 log-spaced points of the solver "
 "curve, first and last point included."
 msgstr ""
-"每个蒙特卡洛试探的 SQD 结果（``q2m3.sqd.SQDResult``）。被 QM-MM 分区检查拒绝的试探为 None。"
-"保留结果的 ``unique_dets_vs_shots`` 曲线，以及嵌入结果内层 ``sqd_result`` 的该曲线，"
-"最多保留求解器曲线上按对数间隔取的 256 个点，含首点与末点。"
+"每个蒙特卡洛试探的 SQD 结果（``q2m3.sqd.SQDResult``）。被 QM-MM 分区检查拒绝的试探为 None。保留结果的 ``unique_dets_vs_shots`` "
+"曲线，以及嵌入结果内层 ``sqd_result`` 的该曲线，最多保留求解器曲线上按对数间隔取的 256 个点，含首点与末点。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:20
+#: of q2m3.solvation.sqd_mc.SQDMCResult:23
 msgid "tuple[Any, ...]"
 msgstr "tuple[Any, ...]"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:24
+#: of q2m3.solvation.sqd_mc.SQDMCResult:27
 msgid "Metropolis decision of every step, shape (n_mc_steps,)."
 msgstr "每一步的 Metropolis 判定，形状为 (n_mc_steps,)。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:30
+#: of q2m3.solvation.sqd_mc.SQDMCResult:33
 msgid ""
 "Nearest QM-MM atom distance in Angstrom of the configuration after each step's decision, shape "
 "(n_mc_steps,)."
 msgstr "每步判定后构型中 QM-MM 原子的最近距离，单位为埃，形状为 (n_mc_steps,)。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:37
+#: of q2m3.solvation.sqd_mc.SQDMCResult:40
 msgid ""
 "One entry per pair of adjacent accepted states whose gap ``sqd_energy - baseline_energy`` changes"
 " by more than kT. Filled only when partial subspaces are allowed."
 msgstr "相邻两个被接受状态的差值 ``sqd_energy - baseline_energy`` 变化超过 kT 时，每对记录一项。只在允许部分子空间时填充。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:41
+#: of q2m3.solvation.sqd_mc.SQDMCResult:44
 msgid "tuple[dict[str, float], ...]"
 msgstr "tuple[dict[str, float], ...]"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:45
+#: of q2m3.solvation.sqd_mc.SQDMCResult:48
 msgid "Domain, energy model, seeds, embedding mode and thread settings."
 msgstr "域、能量模型、种子、嵌入模式与线程设置。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:47
+#: of q2m3.solvation.sqd_mc.SQDMCResult:50
 msgid "dict[str, Any]"
 msgstr "dict[str, Any]"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:51
+#: of q2m3.solvation.sqd_mc.SQDMCResult:54
 msgid ""
 "Minimum singular value of the overlap between the active orbitals of each trial and of the last "
 "accepted state before it, shape (n_mc_steps,). None for the ``run_sqd`` route, whose orbitals do "
 "not change."
 msgstr "每个试探的活性轨道与其之前最后一个已接受状态的活性轨道之间重叠矩阵的最小奇异值，形状为 (n_mc_steps,)。``run_sqd`` 路径的轨道不变，该值为 None。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:55 q2m3.solvation.sqd_mc.SQDMCResult:62
-#: q2m3.solvation.sqd_mc.SQDMCResult:77
+#: of q2m3.solvation.sqd_mc.SQDMCResult:58 q2m3.solvation.sqd_mc.SQDMCResult:65
+#: q2m3.solvation.sqd_mc.SQDMCResult:80
 msgid "numpy.ndarray | None"
 msgstr "numpy.ndarray | None"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:59
+#: of q2m3.solvation.sqd_mc.SQDMCResult:62
 msgid ""
 "Steps of the self-consistent embedding loop of each trial, summed over all stages, shape "
 "(n_mc_steps,). None for the ``run_sqd`` route."
 msgstr "每个试探的自洽嵌入环路步数，对所有阶段求和，形状为 (n_mc_steps,)。``run_sqd`` 路径为 None。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:66
+#: of q2m3.solvation.sqd_mc.SQDMCResult:69
 msgid ""
 "Peak resident set size in MB after each trial, shape (n_mc_steps,): the larger of this process "
 "and its largest waited-for child process. The value is a high-water mark since process start, so "
 "it never decreases."
 msgstr "每个试探之后的峰值驻留集大小（MB），形状为 (n_mc_steps,)：取本进程与已等待的最大子进程中的较大值。该值是自进程启动以来的高水位值，因此不会减小。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:74
+#: of q2m3.solvation.sqd_mc.SQDMCResult:77
 msgid ""
 "True for each trial that the QM-MM partition check rejected before the solver, shape "
 "(n_mc_steps,). None for the ``run_sqd`` route."
@@ -1259,7 +1263,9 @@ msgid ""
 "``detect_equilibration`` drift of the finite trial energies, and per step the SQD error in mHa "
 "against the classical baseline with the baseline tier and method (\"-\" when the step has no "
 "baseline)."
-msgstr "摘要列出接受率、步数、每步后保留构型的 QM-MM 最近距离的最小值、两套电荷、seed、环路迭代数、耗时、有限试探能量的 ``detect_equilibration`` 漂移，以及每一步相对经典基线的 SQD 误差（单位 mHa）及该基线的层级与方法（该步没有基线时显示 \"-\"）。"
+msgstr ""
+"摘要列出接受率、步数、每步后保留构型的 QM-MM 最近距离的最小值、两套电荷、seed、环路迭代数、耗时、有限试探能量的 ``detect_equilibration`` "
+"漂移，以及每一步相对经典基线的 SQD 误差（单位 mHa）及该基线的层级与方法（该步没有基线时显示 \"-\"）。"
 
 #: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:9
 msgid "Output of ``run_sqd_solvation``."
@@ -2052,6 +2058,146 @@ msgid "Convert a radial profile to CSV-ready dictionaries."
 msgstr "将径向分布转换为可写入 CSV 的字典。"
 
 #: ../../source/api-reference/solvation.rst:80
+msgid "Ensemble Statistics"
+msgstr "系综统计"
+
+#: ../../source/api-reference/solvation.rst:82
+msgid ""
+"``block_standard_error`` gives the block-averaged standard error of one correlated series. "
+"``ensemble_summary`` combines independent seeds after an equilibration segment. Its main standard"
+" error comes from the spread between seeds."
+msgstr "``block_standard_error`` 给出一条相关序列的分块平均标准误。``ensemble_summary`` 在平衡段之后合并独立种子。它的主标准误来自种子间的离散。"
+
+#: of q2m3.solvation.ensemble:1
+msgid "Block-averaged and between-seed standard errors for MC energy series."
+msgstr "MC 能量序列的分块平均标准误与种子间标准误。"
+
+#: of q2m3.solvation.ensemble:3
+msgid ""
+"The module depends only on NumPy. It does not detect or trim an equilibration segment: the caller"
+" gives the segment length."
+msgstr "本模块只依赖 NumPy。它不检测也不截去平衡段：平衡段长度由调用方给出。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:1
+msgid "Block-averaging result for one series."
+msgstr "一条序列的分块平均结果。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:5
+msgid "Mean of the whole series."
+msgstr "整条序列的均值。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:11
+msgid "Standard error of the mean, or None when ``flag`` is set."
+msgstr "均值的标准误；设置了 ``flag`` 时为 None。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:13 q2m3.solvation.ensemble.BlockStandardError:20
+msgid "float | None"
+msgstr "float | None"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:17
+msgid "Integrated autocorrelation time (floor 0.5), or None for a zero-variance series."
+msgstr "积分自相关时间（下限 0.5）；零方差序列时为 None。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:24
+msgid "Block length ``ceil(10 * tau_int)``, or None for a zero-variance series."
+msgstr "分块长度 ``ceil(10 * tau_int)``；零方差序列时为 None。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:31
+msgid "Number of full blocks ``n // block_len``, or None for a zero-variance series."
+msgstr "完整分块数 ``n // block_len``；零方差序列时为 None。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:38
+msgid "None, ``\"series_too_short\"`` (fewer than 20 blocks) or ``\"zero_variance\"``."
+msgstr "None、``\"series_too_short\"``（少于 20 个分块）或 ``\"zero_variance\"``。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:1
+msgid "Multi-seed summary after the equilibration segment."
+msgstr "平衡段之后的多种子汇总。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:5
+msgid "Mean of the per-seed means."
+msgstr "各种子均值的均值。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:11
+msgid "Sample standard deviation (ddof=1) of the per-seed means, divided by sqrt(n_seeds)."
+msgstr "各种子均值的样本标准差（ddof=1）除以 sqrt(n_seeds)。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:18
+msgid "Number of seeds."
+msgstr "种子数。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:24
+msgid "Number of leading points removed from each seed."
+msgstr "每个种子去掉的起始点数。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:30
+msgid "Block-averaging result of each seed after ``n_equil``."
+msgstr "每个种子在 ``n_equil`` 之后的分块平均结果。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:32
+msgid "tuple[q2m3.solvation.ensemble.BlockStandardError, ...]"
+msgstr "tuple[q2m3.solvation.ensemble.BlockStandardError, ...]"
+
+#: of q2m3.solvation.ensemble.block_standard_error:1
+msgid "Estimate the standard error of the mean by block averaging."
+msgstr "用分块平均估计均值的标准误。"
+
+#: of q2m3.solvation.ensemble.block_standard_error:3
+msgid ""
+"The block length is ``ceil(10 * tau_int)``, where ``tau_int`` is the Sokal self-window integrated"
+" autocorrelation time (c_win = 5, floor 0.5). The trailing ``n mod block_len`` points are "
+"dropped. The standard error is the ddof=1 standard deviation of the block means divided by "
+"sqrt(n_blocks)."
+msgstr ""
+"分块长度为 ``ceil(10 * tau_int)``，其中 ``tau_int`` 是 Sokal 自窗积分自相关时间（c_win = 5，下限 0.5）。末尾的 ``n mod "
+"block_len`` 个点被丢弃。标准误是分块均值的标准差（ddof=1）除以 sqrt(n_blocks)。"
+
+#: of q2m3.solvation.ensemble.block_standard_error:8
+msgid "One-dimensional finite series with at least 2 points."
+msgstr "至少含 2 个点的一维有限值序列。"
+
+#: of q2m3.solvation.ensemble.block_standard_error:10
+msgid ""
+"The estimate. ``flag`` is ``\"series_too_short\"`` when fewer than 20 blocks fit, and "
+"``\"zero_variance\"`` for a constant series. A flagged result has ``se`` None."
+msgstr ""
+"估计结果。容纳不下 20 个分块时 ``flag`` 为 ``\"series_too_short\"``；常数序列时为 ``\"zero_variance\"``。带 flag 的结果中 "
+"``se`` 为 None。"
+
+#: of q2m3.solvation.ensemble.block_standard_error:14
+msgid "If the series is not one-dimensional, has fewer than 2     points or contains a non-finite value."
+msgstr "序列不是一维、少于 2 个点或含非有限值时。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:1
+msgid "Summarize independent seeds after a given equilibration segment."
+msgstr "在给定平衡段之后汇总独立种子。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:3
+msgid ""
+"The between-seed standard error is the main result because it does not depend on the "
+"autocorrelation estimate."
+msgstr "种子间标准误是主结果，因为它不依赖自相关估计。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:6
+msgid "One series per independent seed; at least 2 seeds."
+msgstr "每个独立种子一条序列；至少 2 个种子。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:7
+msgid "Number of leading points to remove from each seed. At least 2 points must remain in every seed."
+msgstr "每个种子要去掉的起始点数。每个种子至少必须剩下 2 个点。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:10
+msgid "The multi-seed summary."
+msgstr "多种子汇总。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:12
+msgid ""
+"If there are fewer than 2 seeds, ``n_equil`` is not a     non-negative integer, a seed has fewer "
+"than ``n_equil + 2`` points,     or a series is not one-dimensional or contains a non-finite "
+"value."
+msgstr "种子少于 2 个时；``n_equil`` 不是非负整数时；某个种子少于 ``n_equil + 2`` 个点时；或某条序列不是一维或含非有限值时。"
+
+#: ../../source/api-reference/solvation.rst:92
 msgid "Statistics And Plotting"
 msgstr "统计与绘图"
 

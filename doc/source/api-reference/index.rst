@@ -10,6 +10,7 @@ package-level exports. Use the module pages for specific entry points.
    package
    core
    interfaces
+   environment
    sqd
    sqd-results
    fragments
@@ -32,13 +33,16 @@ Package Groups
      - QPE, QM/MM orchestration, RDM, resource estimation, and device utilities.
    * - :doc:`interfaces`
      - PySCF/PennyLane conversion and density matrix bridge.
+   * - :doc:`environment`
+     - MM environment data model, solvent species, and polarizable-embedding parameters.
    * - :doc:`sqd`
      - Sample-based diagonalization workflows, contracts, integral assembly,
        and resource policy.
    * - :doc:`fragments`
      - Fragment interaction energies, result contracts, reference import, and report.
    * - :doc:`solvation`
-     - MC solvation workflow, Catalyst circuit bundles, IR cache, and analysis.
+     - MC solvation workflow, Catalyst circuit bundles, IR cache, ensemble
+       statistics, and analysis.
    * - :doc:`sampling`
      - Classical MC moves, water geometry, force-field helpers, and Metropolis sampling.
    * - :doc:`profiling`

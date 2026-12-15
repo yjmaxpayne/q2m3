@@ -20,7 +20,7 @@ from q2m3.environment import PE_WATER_PNA6W1, MMEnvironment, PEPotential, Placed
 
 pytest.importorskip("cppe")
 
-from pyscf import gto, lib, qmmm, scf  # noqa: E402
+from pyscf import df, gto, lib, qmmm, scf  # noqa: E402
 from pyscf.solvent import pol_embed  # noqa: E402
 
 from q2m3.interfaces import polarizable_embedding as pe  # noqa: E402
@@ -258,6 +258,33 @@ def test_environment_polarization_close_waters_matches_independent_potfile(tmp_p
 
     assert expected < -1e-6
     assert abs(pe.environment_polarization(close, None) - expected) <= TOL_HA
+
+
+def test_pe_energy_operator_solves_single_water_with_exact_cppe_guess(mol, reference) -> None:
+    """A single water whose cppe start guess is exact must give mu = alpha F, not an error.
+
+    With alpha = 2 I, alpha^-1 (alpha F) equals F bit for bit, so the cppe 0.3.4 start
+    residual is exactly zero for every field. cppe then divides 0 by 0 and fails. One
+    molecule has no induced-field coupling, so mu = alpha F solves the equations exactly.
+    """
+    water = _waters((np.eye(3), [0.0, 0.0, 0.0]))
+    polarizable = replace(water, polarizability=np.tile([2.0, 0, 0, 2.0, 0, 2.0], (3, 1)))
+    static = replace(water, polarizability=np.zeros_like(water.polarizability))
+    dm = reference.make_rdm1()
+
+    e_pe, v_pe, parts = pe.pe_energy_operator(mol, polarizable, dm, None)
+
+    e_static, v_static, _ = pe.pe_energy_operator(mol, static, dm, None)
+    state = pe._pol_embed(mol, polarizable, None).cppe_state
+    fake = gto.fakemol_for_charges(state.positions_polarizable)
+    j3c = df.incore.aux_e2(mol, fake, intor="int3c2e_ip1")
+    elec = np.einsum("aijg,ij->ga", j3c, dm) + np.einsum("aijg,ji->ga", j3c, dm)
+    field = elec + (state.nuclear_fields + state.multipole_fields).reshape(-1, 3)
+    mu = 2.0 * field
+    v_ind = -np.einsum("aijg,ga->ij", j3c, mu)
+    assert abs(e_pe - (e_static - 0.5 * np.sum(mu * field))) <= 1e-12
+    assert np.max(np.abs(v_pe - (v_static + v_ind + v_ind.T))) <= 1e-12
+    assert abs(parts["induction"] + 0.5 * np.sum(mu * field)) <= 1e-12
 
 
 def test_global_rotation_leaves_pe_energies_unchanged() -> None:

@@ -48,6 +48,45 @@ def _induced_dipole_errors() -> Iterator[None]:
         raise
 
 
+class _DecoupledInducedDipoles:
+    """cppe state proxy that solves block-diagonal induced-dipole equations directly.
+
+    When every polarizable site excludes all other sites, the induced dipoles are
+    ``mu_i = alpha_i F_i``. cppe 0.3.4 starts its conjugate gradient at this value. If
+    the start residual is exactly zero, cppe computes 0/0 and reports a failure.
+    """
+
+    def __init__(self, state: Any) -> None:
+        self._state = state
+        self._moments = np.zeros(0)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._state, name)
+
+    def update_induced_moments(self, elec_fields: np.ndarray, elec_only: bool) -> None:
+        state = self._state
+        fields = {"Electronic": np.asarray(elec_fields)}
+        if not elec_only:
+            fields |= {"Nuclear": state.nuclear_fields, "Multipoles": state.multipole_fields}
+        total = sum(fields.values()).reshape(-1, 3)
+        rows = np.triu_indices(3)
+        alphas = []
+        for site in state.potentials:
+            if site.is_polarizable:
+                alpha = np.zeros((3, 3))
+                alpha[rows] = site.polarizability.values
+                alphas.append(alpha + np.triu(alpha, 1).T)
+        moments = np.einsum("sij,sj->si", np.array(alphas), total).ravel()
+        if not np.all(np.isfinite(moments)):
+            raise RuntimeError(f"{INDUCED_DIPOLE_FAILURE}: non-finite fields")
+        self._moments = moments
+        for key, field in fields.items():
+            state.energies["Polarization"][key] = -0.5 * float(moments @ field)
+
+    def get_induced_moments(self) -> np.ndarray:
+        return self._moments
+
+
 def _rows(values: np.ndarray) -> list[str]:
     return [f"{i + 1} " + " ".join(f"{x:.12f}" for x in row) for i, row in enumerate(values)]
 
@@ -112,10 +151,19 @@ def pe_energy_operator(
 
     Raises:
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
+            For a single-molecule environment, a cppe failure is not raised. The
+            induced dipoles are then ``alpha_i F_i``, the exact solution.
     """
     embed = _pol_embed(mol, potential, options)
-    with _induced_dipole_errors():
-        energy, v_ao = embed.kernel(np.asarray(dm))
+    try:
+        with _induced_dipole_errors():
+            energy, v_ao = embed.kernel(np.asarray(dm))
+    except InducedDipoleConvergenceError:
+        if np.unique(potential.molecule_index).size != 1:
+            raise
+        embed.cppe_state = _DecoupledInducedDipoles(embed.cppe_state)
+        with _induced_dipole_errors():
+            energy, v_ao = embed.kernel(np.asarray(dm))
     energies = embed.cppe_state.energies
     components = {
         "electrostatic": float(sum(energies["Electrostatic"].values())),

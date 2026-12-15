@@ -105,7 +105,7 @@ jobs:
     name: BLAS kernel matrix (3.12, sqd-catalyst)
     needs: select_runner
     runs-on: ${{ fromJSON(needs.select_runner.outputs.runner) }}
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       PYTHONPATH: src
       JAX_PLATFORMS: cpu

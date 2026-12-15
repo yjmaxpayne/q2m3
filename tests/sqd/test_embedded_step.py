@@ -287,6 +287,7 @@ def _dense_subblock(h1, h2, e_core, norb, nelec, strings):
     return float(energies[0]) + e_core, gamma
 
 
+@pytest.mark.sqd
 @pytest.mark.parametrize(("model", "frame"), [(None, "vacuum"), ("pe", "relaxed")])
 def test_sqd_injected_set_matches_dense_subblock(pyridine, water_env, model, frame, monkeypatch):
     monkeypatch.setattr(embedded, "build_ccsd_seed_from_integrals", _forbid("CCSD seed"))
@@ -731,6 +732,7 @@ def _fixed_charge_dense_reference(problem, env, strings) -> dict:
     }
 
 
+@pytest.mark.sqd
 def test_fixed_charge_injected_set_matches_dense_reference(
     fixed_charge_631gs, water_env, monkeypatch
 ) -> None:

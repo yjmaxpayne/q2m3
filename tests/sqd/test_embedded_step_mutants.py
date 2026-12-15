@@ -356,6 +356,7 @@ NUCLEAR_INJECTED = [
 ]
 
 
+@pytest.mark.sqd
 @pytest.mark.parametrize("name", NUCLEAR_INJECTED)
 def test_w15_point_charge_nuclear_term_fails_decomposition(
     pc_vacuum, water_env, name, monkeypatch

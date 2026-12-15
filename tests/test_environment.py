@@ -388,6 +388,7 @@ def test_pe_water_source_names_file_url_license_and_loprop():
         assert text in source
 
 
+@pytest.mark.catalyst
 def test_solvent_model_old_and_new_paths_share_class():
     """The legacy solvent module re-exports the classes defined in the neutral module."""
     import q2m3.environment as environment

@@ -137,7 +137,8 @@ RDM Measurement
 
 The one-particle reduced density matrix (1-RDM) connects quantum states to
 classical observables. q2m3 estimates 1-RDMs for Mulliken populations and charge checks.
-Correlated RDM feedback into SQD/MM is not implemented.
+With polarizable embedding (``model="pe"``), the solver 1-RDM sets the polarization of the
+environment. Point-charge embedding receives no RDM feedback.
 
 RDM values must obey physical constraints such as Hermiticity, electron count,
 and non-negative occupations. Measurement noise can violate these constraints,

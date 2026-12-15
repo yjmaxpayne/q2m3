@@ -287,6 +287,27 @@ def test_pe_energy_operator_solves_single_water_with_exact_cppe_guess(mol, refer
     assert abs(parts["induction"] + 0.5 * np.sum(mu * field)) <= 1e-12
 
 
+def test_decoupled_moments_use_full_anisotropic_tensor(mol) -> None:
+    """The direct solve must rebuild the full symmetric alpha from the 6 stored values.
+
+    An anisotropic alpha with off-diagonal parts catches a rebuild that drops the lower
+    triangle. alpha = 2 I cannot, because its off-diagonal parts are zero.
+    """
+    water = _waters((np.eye(3), [0.0, 0.0, 0.0]))
+    six = [2.0, 0.3, -0.2, 1.5, 0.1, 1.0]
+    polarizable = replace(water, polarizability=np.tile(six, (len(water.polarizability), 1)))
+    state = pe._pol_embed(mol, polarizable, None).cppe_state
+    proxy = pe._DecoupledInducedDipoles(state)
+    field = np.random.default_rng(7).normal(size=(len(state.positions_polarizable), 3))
+    alpha = np.array([[2.0, 0.3, -0.2], [0.3, 1.5, 0.1], [-0.2, 0.1, 1.0]])
+
+    proxy.update_induced_moments(field.ravel(), True)
+
+    mu = field @ alpha
+    assert np.max(np.abs(proxy.get_induced_moments().reshape(-1, 3) - mu)) <= 1e-14
+    assert abs(state.energies["Polarization"]["Electronic"] + 0.5 * np.sum(mu * field)) <= 1e-14
+
+
 def test_global_rotation_leaves_pe_energies_unchanged() -> None:
     """Rotating QM and MM together leaves PE-RHF and env-only energies unchanged."""
     qm = np.array([[0.0, 0.0, 0.0], [0.9572, 0.0, 0.0], [-0.24, 0.927, 0.0]])

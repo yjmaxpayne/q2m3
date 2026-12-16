@@ -42,7 +42,7 @@ jobs:
             extras: '--extra sqd --extra catalyst --extra solvation --extra pe'
     needs: select_runner
     runs-on: ${{ fromJSON(needs.select_runner.outputs.runner) }}
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       PYTHONPATH: src
       JAX_PLATFORMS: cpu

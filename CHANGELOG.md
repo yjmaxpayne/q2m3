@@ -1,21 +1,66 @@
 # Changelog
 
-## Unreleased
+## v0.5.0 (2026-12-16)
 
 ### Feat
 
-- **sqd**: add `run_sqd_embedded` with point-charge and polarizable embedding (PE), and `EmbeddedSQDResult`
-- **environment**: add `q2m3.environment`; `SolventModel` and `SolventAtom` move there and stay importable from `q2m3.solvation.solvent`
-- **solvation**: run SQD Monte Carlo with `model="pe"` and add ensemble statistics in `q2m3.solvation.ensemble`
-- **build**: add the optional `pe` extra (`cppe>=0.3.4`, `packaging`)
+- report embedded runs and enforce resource limits
+- **solvation**: use polarizable embedding in SQD Monte Carlo
+- **solvation**: add multi-seed ensemble statistics
+- **examples**: add the polarizable water calibration
+- **sqd**: support multi-molecule QM regions
+- **sqd**: add the self-consistent embedded workflow
+- **sqd**: add the embedded single-step solver
+- **interfaces**: build vacuum and relaxed embedding frames
+- **interfaces**: add the cppe embedding adapter
+- **solvation**: add C and N Lennard-Jones parameters
+- add the neutral solvent environment model
+- **sqd**: return the sampled 1-RDM and determinant set
+- **interfaces**: add the optional pe extra and environment check
 
 ### Fix
 
-- **solvation**: keep at most 256 points of each `unique_dets_vs_shots` curve in `SQDMCResult.sqd_results` and `StepResult.sqd_result`
+- **interfaces**: handle a NaN residual in cppe induced dipoles
+- **solvation**: downsample nested SQD curves kept per Monte Carlo step
+- **sqd**: match single-shot report label to its sign and cover report rows
+- **sqd**: cover the partition guard grid
+- **sqd**: address the embedded workflow review
+- **sqd**: address the embedded workflow review
+- **sqd**: address the embedded workflow review
+- **sqd**: cover the frozen subspace and rerun errors
+- **sqd**: address the embedded workflow review
+
+### Refactor
+
+- define the TIP3P constants in one place
+
+### Build
+
+- declare the LGPL-3.0 package data in the license metadata
 
 ### Docs
 
-- document polarizable embedding, ensemble statistics, baselines, and known limits
+- document the embedded active space and its errors
+- align citation metadata with the v0.5.0 release
+- add v0.5.0 highlights and sync the README files
+- align documentation with polarizable embedding
+- describe 1-RDM feedback under polarizable embedding
+- document polarizable embedding and ensembles
+- record the v0.4.1 Zenodo DOI
+
+### CI
+
+- allow 75 minutes for the quality profiles
+- allow 75 minutes for the BLAS kernel matrix
+
+### Test
+
+- **interfaces**: check the anisotropic tensor in decoupled dipoles
+- declare optional extras for embedded tests
+- **sqd**: reject mixed-case and every banned report term
+- **solvation**: reject non-finite embedded step energies
+- **solvation**: cover the SQD Monte Carlo review grid
+- **solvation**: archive the TIP3P SQD-MC baseline
 
 ## v0.4.1 (2026-11-25)
 

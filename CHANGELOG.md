@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.5.0 (2026-12-16)
+## v0.5.0 (2026-12-17)
 
 ### Feat
 
@@ -50,6 +50,7 @@
 
 ### CI
 
+- remove the BLAS kernel matrix job
 - allow 75 minutes for the quality profiles
 - allow 75 minutes for the BLAS kernel matrix
 

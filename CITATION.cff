@@ -42,7 +42,7 @@ keywords:
   - EFTQC
 license: MIT
 version: 0.5.0
-date-released: "2026-12-16"
+date-released: "2026-12-17"
 identifiers:
   - type: doi
     value: 10.5281/zenodo.20114945

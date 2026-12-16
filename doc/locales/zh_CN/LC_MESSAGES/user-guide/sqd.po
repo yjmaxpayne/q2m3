@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
+"Project-Id-Version: q2m3 0.4.2.dev36+g960308225.d20261216\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-15 07:00+0800\n"
-"PO-Revision-Date: 2026-12-14 23:00+0000\n"
+"POT-Creation-Date: 2026-12-16 18:43+0800\n"
+"PO-Revision-Date: 2026-12-16 10:43+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -172,84 +172,85 @@ msgid ""
 "already includes the MM nuclear contribution: do not add it again at the low-level entry. The "
 "low-level ``h2`` is chemist ordered and is not transposed again. In an embedded fixed frame, "
 "``hf_energy`` is the reference determinant expectation, not a relaxed embedded SCF minimum. Tests"
-" cover static MM and the H₂O adapter. Correlated RDM feedback and polarizable MM are outside this"
-" delivery."
+" cover static MM and the H₂O adapter. These fixed-frame modes include no correlated RDM feedback "
+"and no polarizable MM. For polarizable embedding, see \"Polarizable embedding and Monte Carlo "
+"ensembles\" below."
 msgstr ""
 "各求解分支共享活性空间、哈密顿量、框架和芯常数。``e_core`` 已包含 MM 核贡献，底层入口不得再次添加。底层 ``h2`` "
-"使用化学家顺序，不再次转置。在嵌入的固定框架中，``hf_energy`` 表示参考行列式期望值，不是弛豫嵌入 SCF 最小值。测试覆盖静态 MM 和 H₂O 适配器。此实现不包含关联 RDM "
-"反馈或可极化 MM。"
+"使用化学家顺序，不再次转置。在嵌入的固定框架中，``hf_energy`` 表示参考行列式期望值，不是弛豫嵌入 SCF 最小值。测试覆盖静态 MM 和 H₂O 适配器。这些固定框架模式不包含关联"
+" RDM 反馈，也不包含可极化 MM。极化嵌入见下文“极化嵌入与蒙特卡洛系综”。"
 
-#: ../../source/user-guide/sqd.rst:147
+#: ../../source/user-guide/sqd.rst:148
 msgid "Reference ladder and result consumers"
 msgstr "参考阶梯与结果使用方"
 
-#: ../../source/user-guide/sqd.rst:149
+#: ../../source/user-guide/sqd.rst:150
 msgid ""
 "``ReferenceConfig`` defaults to 900 seconds and 8192 decimal MB. The reference ladder shares the "
 "remaining budget across attempts:"
 msgstr "``ReferenceConfig`` 默认设置为 900 秒和 8192 十进制 MB。参考阶梯的各次尝试共享剩余预算："
 
-#: ../../source/user-guide/sqd.rst:155
+#: ../../source/user-guide/sqd.rst:156
 msgid "Tier"
 msgstr "层级"
 
-#: ../../source/user-guide/sqd.rst:156
+#: ../../source/user-guide/sqd.rst:157
 msgid "Method"
 msgstr "方法"
 
-#: ../../source/user-guide/sqd.rst:157
+#: ../../source/user-guide/sqd.rst:158
 msgid "Meaning"
 msgstr "含义"
 
-#: ../../source/user-guide/sqd.rst:158
+#: ../../source/user-guide/sqd.rst:159
 msgid "T0"
 msgstr "T0"
 
-#: ../../source/user-guide/sqd.rst:159
+#: ../../source/user-guide/sqd.rst:160
 msgid "``exact_casci``"
 msgstr "``exact_casci``"
 
-#: ../../source/user-guide/sqd.rst:160
+#: ../../source/user-guide/sqd.rst:161
 msgid "Exact within this finite active Hamiltonian"
 msgstr "在该有限活性哈密顿量内精确"
 
-#: ../../source/user-guide/sqd.rst:161
+#: ../../source/user-guide/sqd.rst:162
 msgid "T1"
 msgstr "T1"
 
-#: ../../source/user-guide/sqd.rst:162
+#: ../../source/user-guide/sqd.rst:163
 msgid "Selected CI"
 msgstr "选择 CI"
 
-#: ../../source/user-guide/sqd.rst:163
+#: ../../source/user-guide/sqd.rst:164
 msgid "Tight-cutoff result. Cutoff differences do not bound its error"
 msgstr "严格截断结果。截断差异不能界定其误差"
 
-#: ../../source/user-guide/sqd.rst:164
+#: ../../source/user-guide/sqd.rst:165
 msgid "T1+"
 msgstr "T1+"
 
-#: ../../source/user-guide/sqd.rst:165
+#: ../../source/user-guide/sqd.rst:166
 msgid "Explicitly enabled plugin"
 msgstr "显式启用的插件"
 
-#: ../../source/user-guide/sqd.rst:166
+#: ../../source/user-guide/sqd.rst:167
 msgid "Solver-specific approximation and uncertainty"
 msgstr "求解器特定近似与不确定性"
 
-#: ../../source/user-guide/sqd.rst:167
+#: ../../source/user-guide/sqd.rst:168
 msgid "T2"
 msgstr "T2"
 
-#: ../../source/user-guide/sqd.rst:168
+#: ../../source/user-guide/sqd.rst:169
 msgid "CCSD(T)"
 msgstr "CCSD(T)"
 
-#: ../../source/user-guide/sqd.rst:169
+#: ../../source/user-guide/sqd.rst:170
 msgid "Approximate fallback with diagnostics and trust flags"
 msgstr "带诊断和可信性标记的近似后备计算"
 
-#: ../../source/user-guide/sqd.rst:171
+#: ../../source/user-guide/sqd.rst:172
 msgid ""
 "T0 cannot be disabled to force a downgrade. Only explicit unavailability, budget exhaustion or "
 "controlled timeout permits trying a lower tier. The workflow must report numerical failures. "
@@ -258,7 +259,7 @@ msgstr ""
 "不得通过禁用 T0 强制降级。仅在明确不可用、预算耗尽或受控超时时，才允许尝试较低层级。工作流必须报告数值失败。每个非 T0 结果均包含 "
 "``baseline_downgrade_reason`` 和警告。"
 
-#: ../../source/user-guide/sqd.rst:176
+#: ../../source/user-guide/sqd.rst:177
 msgid ""
 "If uncertainty is unknown, the result records ``None`` and a reason. It must not record zero. T2 "
 "reports the T1 diagnostic, convergence, triples correction and triples/correlation ratio. Flags "
@@ -267,7 +268,7 @@ msgstr ""
 "不确定性未知时，结果记录 ``None`` 及原因，不得记录零。T2 报告 T1 诊断、收敛、三重激发校正及三重激发 / 相关能比值。标记可将它判为不可信。T0 "
 "不确定性为零不包含基组、模型或实验误差。"
 
-#: ../../source/user-guide/sqd.rst:181
+#: ../../source/user-guide/sqd.rst:182
 msgid ""
 "Use ``baseline_energy``, ``baseline_method``, ``baseline_tier``, ``baseline_uncertainty_mHa``, "
 "``baseline_downgrade_reason``, ``warnings`` and ``null_reasons``. Output schema ``sqd.result.v1``"
@@ -280,7 +281,7 @@ msgstr ""
 " 和 ``null_reasons``。输出模式 ``sqd.result.v1`` 有 40 个字段，只写入规范的 ``baseline_*`` 键。旧 ``shci_energy`` "
 "数值本身无法说明它来自 CASCI 还是 SHCI。读取方必须要求显式方法、层级、单位和不确定性含义，并拒绝冲突别名。"
 
-#: ../../source/user-guide/sqd.rst:188
+#: ../../source/user-guide/sqd.rst:189
 msgid ""
 "``delta_mHa = 1000 * (sqd_energy - baseline_energy)`` and ``delta_vs_sci_mHa = 1000 * (sqd_energy"
 " - iso_ndet_sci_energy)``: positive means SQD is worse. ``ratio_sqd_over_sci`` is defined only "
@@ -292,7 +293,7 @@ msgstr ""
 " iso_ndet_sci_energy)``：正值表示 SQD 更差。``ratio_sqd_over_sci`` 仅在 T0 及有效非零 SCI 误差下定义。SCI "
 "和随机分支匹配每种自旋的子空间维数。``subspace_dim`` 是其笛卡尔积。``unique_dets_vs_shots`` 统计采样对，是另一种量。"
 
-#: ../../source/user-guide/sqd.rst:195
+#: ../../source/user-guide/sqd.rst:196
 msgid ""
 "Reference-only outputs have ``None`` and explicit reasons for unexecuted sampling/comparison "
 "fields. ``save_json_results`` from ``q2m3.utils.io`` accepts the complete dataclass and preserves"
@@ -301,29 +302,29 @@ msgstr ""
 "仅参考输出对未执行的采样 / 对照字段记录 ``None`` 和明确原因。``q2m3.utils.io`` 中的 ``save_json_results`` "
 "接受完整数据类，并保留这些字段。它拒绝非有限 JSON 值。"
 
-#: ../../source/user-guide/sqd.rst:201
+#: ../../source/user-guide/sqd.rst:202
 msgid "Resource limits"
 msgstr "资源限制"
 
-#: ../../source/user-guide/sqd.rst:203
+#: ../../source/user-guide/sqd.rst:204
 msgid ""
 "The calibrated Linux model requires serial execution and balanced closed shells. Its domain "
 "permits:"
 msgstr "校准后的 Linux 模型要求串行执行和平衡闭壳层。适用域允许："
 
-#: ../../source/user-guide/sqd.rst:206
+#: ../../source/user-guide/sqd.rst:207
 msgid "2–10 active orbitals."
 msgstr "2–10 个活性轨道。"
 
-#: ../../source/user-guide/sqd.rst:207
+#: ../../source/user-guide/sqd.rst:208
 msgid "At most 252 determinants per spin and 63504 determinant pairs."
 msgstr "每个自旋最多 252 个行列式，总计最多 63504 个行列式对。"
 
-#: ../../source/user-guide/sqd.rst:208
+#: ../../source/user-guide/sqd.rst:209
 msgid "At most 36 UCJ factors, two batches, two iterations, and 100000 shots."
 msgstr "最多 36 个 UCJ 因子、两个批次、两次迭代和 100000 次采样。"
 
-#: ../../source/user-guide/sqd.rst:210
+#: ../../source/user-guide/sqd.rst:211
 msgid ""
 "Other stage-specific input/domain checks still apply. Public diagonalization uses two batches, "
 "two iterations and ``min(300, shots)`` samples per batch. Unknown/out-of-domain bounds raise "
@@ -333,7 +334,7 @@ msgstr ""
 "各阶段的其他输入与适用域检查仍然有效。公开对角化使用两个批次、两次迭代，每批 ``min(300, shots)`` 个样本。未知或域外边界会在分配前抛出 "
 "``ResourceModelDomainError``。``allow_large`` 无法绕过适用域、主机上限或硬上限。"
 
-#: ../../source/user-guide/sqd.rst:215
+#: ../../source/user-guide/sqd.rst:216
 msgid ""
 "The allocation policy warns at 2048 MB and normally rejects at 8192 MB. Its absolute ceiling is "
 "12288 MB. The public executor applies a separate 8192 MB component cap. The effective limit is "
@@ -343,50 +344,50 @@ msgstr ""
 "分配策略在 2048 MB 发出警告，通常在 8192 MB 拒绝。其绝对上限为 12288 MB。公开执行器另设 8192 MB "
 "组件上限。有效限制取组件、主机和用户上限的最小值。预测达到有效限制时，程序在分配前拒绝。``allow_large`` 无法绕过该限制。"
 
-#: ../../source/user-guide/sqd.rst:222
+#: ../../source/user-guide/sqd.rst:223
 msgid "All limits use decimal MB. The historical benchmark criterion is ``peak_bytes < 2_000_000_000``."
 msgstr "所有限制使用十进制 MB。历史基准判据为 ``peak_bytes < 2_000_000_000``。"
 
-#: ../../source/user-guide/sqd.rst:225
+#: ../../source/user-guide/sqd.rst:226
 msgid ""
 "See :doc:`sqd-validation` for measured results and research status. See :doc:`/api-reference/sqd-"
 "results` for all result fields."
 msgstr "实测结果和研究状态见 :doc:`sqd-validation`。全部结果字段见 :doc:`/api-reference/sqd-results`。"
 
-#: ../../source/user-guide/sqd.rst:229
+#: ../../source/user-guide/sqd.rst:230
 msgid "Explicit TIP3P water: static benchmark and Monte Carlo"
 msgstr "显式 TIP3P 水：静态对标与蒙特卡洛"
 
-#: ../../source/user-guide/sqd.rst:231
+#: ../../source/user-guide/sqd.rst:232
 msgid ""
 "This section uses SQD with explicit TIP3P water point charges. A static benchmark compares the "
 "two embedding modes on fixed water configurations. A Monte Carlo driver moves the waters and "
 "calls SQD at every step."
 msgstr "本节使用带显式 TIP3P 水点电荷的 SQD。静态对标在固定的水构型上比较两种嵌入模式。蒙特卡洛驱动器移动水分子，并在每一步调用 SQD。"
 
-#: ../../source/user-guide/sqd.rst:236
+#: ../../source/user-guide/sqd.rst:237
 msgid "Static embedding benchmark"
 msgstr "静态嵌入对标"
 
-#: ../../source/user-guide/sqd.rst:238
+#: ../../source/user-guide/sqd.rst:239
 msgid ""
 "``examples/sqd/mm_tip3p_fixtures.json`` holds six registered TIP3P water fixtures. Before each "
 "fixture runs, a geometry gate checks the TIP3P water model:"
 msgstr "``examples/sqd/mm_tip3p_fixtures.json`` 包含六个已登记的 TIP3P 水夹具。每个夹具运行前，几何门检查 TIP3P 水模型："
 
-#: ../../source/user-guide/sqd.rst:241
+#: ../../source/user-guide/sqd.rst:242
 msgid "Each O–H bond length is within 0.01 Å of the TIP3P value."
 msgstr "每个 O–H 键长与 TIP3P 值之差不超过 0.01 Å。"
 
-#: ../../source/user-guide/sqd.rst:242
+#: ../../source/user-guide/sqd.rst:243
 msgid "Each H–O–H angle is within 0.5° of the TIP3P value."
 msgstr "每个 H–O–H 键角与 TIP3P 值之差不超过 0.5°。"
 
-#: ../../source/user-guide/sqd.rst:243
+#: ../../source/user-guide/sqd.rst:244
 msgid "The minimum QM–MM distance is greater than 1.5 Å."
 msgstr "最小 QM–MM 距离大于 1.5 Å。"
 
-#: ../../source/user-guide/sqd.rst:245
+#: ../../source/user-guide/sqd.rst:246
 msgid ""
 "A fixture that fails the gate stops the run with ``ValueError``. Each fixture runs in the "
 "``\"diagonal\"`` and ``\"full_oneelectron\"`` embedding modes. Run the benchmark from the "
@@ -395,21 +396,21 @@ msgstr ""
 "未通过几何门的夹具以 ``ValueError`` 终止运行。每个夹具分别以 ``\"diagonal\"`` 和 ``\"full_oneelectron\"`` "
 "两种嵌入模式运行。从仓库根目录运行对标："
 
-#: ../../source/user-guide/sqd.rst:254
+#: ../../source/user-guide/sqd.rst:255
 msgid "The run writes ``report.json`` and ``summary.md`` to the new directory."
 msgstr "运行把 ``report.json`` 和 ``summary.md`` 写入新目录。"
 
-#: ../../source/user-guide/sqd.rst:256
+#: ../../source/user-guide/sqd.rst:257
 msgid ""
 "The full-vs-diagonal energy shift reaches 1 mHa or more only for near-contact configurations. A "
 "separate set of typical solvation-shell configurations gave median shifts of 0.31–0.37 mHa."
 msgstr "完整与对角两种模式的能量差只在近接触构型中达到 1 mHa 或更高。另一组典型溶剂化壳构型的能量差中位数为 0.31–0.37 mHa。"
 
-#: ../../source/user-guide/sqd.rst:261
+#: ../../source/user-guide/sqd.rst:262
 msgid "SQD Monte Carlo solvation"
 msgstr "SQD 蒙特卡洛溶剂化"
 
-#: ../../source/user-guide/sqd.rst:263
+#: ../../source/user-guide/sqd.rst:264
 msgid ""
 "``q2m3.solvation.run_sqd_solvation`` runs Metropolis Monte Carlo with TIP3P waters. Every step "
 "calls SQD for the QM region with the current MM point charges. ``SQDSolvationConfig`` holds the "
@@ -421,23 +422,23 @@ msgstr ""
 "SQD。``SQDSolvationConfig`` 保存设置。默认值为 8 个水分子、500 步、300 K 和 "
 "``embedding_mode=\"full_oneelectron\"``。``sqd`` extra 提供求解器。签名见 :doc:`/api-reference/solvation`。"
 
-#: ../../source/user-guide/sqd.rst:269
+#: ../../source/user-guide/sqd.rst:270
 msgid "The acceptance energy is ``E_sqd + E_mm(sol-sol) + E_LJ(QM-MM)``:"
 msgstr "接受能量为 ``E_sqd + E_mm(sol-sol) + E_LJ(QM-MM)``："
 
-#: ../../source/user-guide/sqd.rst:271
+#: ../../source/user-guide/sqd.rst:272
 msgid "``E_sqd`` is the SQD energy of the QM region in the MM point-charge field."
 msgstr "``E_sqd`` 是 QM 区在 MM 点电荷场中的 SQD 能量。"
 
-#: ../../source/user-guide/sqd.rst:272
+#: ../../source/user-guide/sqd.rst:273
 msgid "``E_mm(sol-sol)`` is the MM energy between the waters."
 msgstr "``E_mm(sol-sol)`` 是水分子之间的 MM 能量。"
 
-#: ../../source/user-guide/sqd.rst:273
+#: ../../source/user-guide/sqd.rst:274
 msgid "``E_LJ(QM-MM)`` is a QM–MM Lennard-Jones term with Lorentz–Berthelot rules."
 msgstr "``E_LJ(QM-MM)`` 是采用 Lorentz–Berthelot 组合规则的 QM–MM Lennard-Jones 项。"
 
-#: ../../source/user-guide/sqd.rst:275
+#: ../../source/user-guide/sqd.rst:276
 msgid ""
 "The QM–MM Lennard-Jones term reuses the TIP3P water parameters. A QM oxygen atom gets the TIP3P "
 "oxygen parameters. QM hydrogen atoms have no Lennard-Jones site. These parameters are not fitted "
@@ -447,7 +448,7 @@ msgstr ""
 "QM–MM Lennard-Jones 项沿用 TIP3P 水的参数。QM 氧原子使用 TIP3P 氧参数。QM 氢原子没有 Lennard-Jones "
 "位点。这些参数未针对溶质拟合。因此结构结果只描述此模型。没有 Lennard-Jones 位点的溶质（如 H₂）无法通过 ``SQDSolvationConfig.validate()``。"
 
-#: ../../source/user-guide/sqd.rst:281
+#: ../../source/user-guide/sqd.rst:282
 msgid ""
 "By default, every step must sample the full CI space of the active space. In this domain SQD is "
 "equivalent to exact diagonalization. A step with a smaller subspace raises "
@@ -459,7 +460,7 @@ msgstr ""
 "``allow_partial_subspace=True`` 可接受这类步骤。结果字段 ``provenance[\"domain\"]`` 记录 "
 "``full_subspace_exact_diagonalization`` 或 ``partial_subspace``。"
 
-#: ../../source/user-guide/sqd.rst:288
+#: ../../source/user-guide/sqd.rst:289
 msgid ""
 "SQD Monte Carlo runs only on Linux x86_64. ``SQDSolvationConfig.validate()`` rejects the run "
 "unless ``OMP_NUM_THREADS``, ``MKL_NUM_THREADS`` and ``OPENBLAS_NUM_THREADS`` are all 1. Set them "
@@ -470,7 +471,7 @@ msgstr ""
 " 都为 1，否则 ``SQDSolvationConfig.validate()`` 拒绝运行。在 Python 启动前设置它们。H₃O⁺ 示例使用 (4e, 4o) STO-3G 活性空间，含"
 " 8 个水分子，温度 300 K："
 
-#: ../../source/user-guide/sqd.rst:298
+#: ../../source/user-guide/sqd.rst:299
 msgid ""
 "The default 500 steps take about 20 minutes on a single core. The peak memory of the process tree"
 " was about 1.2 GB. Use ``--steps`` and ``--seed`` to change the run. The run writes "
@@ -479,11 +480,11 @@ msgstr ""
 "默认 500 步在单核上约需 20 分钟。进程树峰值内存约 1.2 GB。用 ``--steps`` 和 ``--seed`` 修改运行设置。运行写出 ``summary.md`` 和 "
 "``result.json``。"
 
-#: ../../source/user-guide/sqd.rst:303
+#: ../../source/user-guide/sqd.rst:304
 msgid "Polarizable embedding and Monte Carlo ensembles"
 msgstr "极化嵌入与蒙特卡洛系综"
 
-#: ../../source/user-guide/sqd.rst:305
+#: ../../source/user-guide/sqd.rst:306
 msgid ""
 "``q2m3.sqd.run_sqd_embedded`` solves the QM active space in an MM environment. It iterates until "
 "the density and the environment response are self-consistent. ``model=\"point_charge\"`` uses "
@@ -497,11 +498,11 @@ msgstr ""
 "``model``、``frame`` 与 ``solvent`` 选项。签名见 :doc:`/api-reference/sqd`、:doc:`/api-"
 "reference/environment` 与 :doc:`/api-reference/solvation`。"
 
-#: ../../source/user-guide/sqd.rst:314
+#: ../../source/user-guide/sqd.rst:315
 msgid "Install the ``pe`` extra together with the ``sqd`` extra:"
 msgstr "把 ``pe`` extra 与 ``sqd`` extra 一起安装："
 
-#: ../../source/user-guide/sqd.rst:320
+#: ../../source/user-guide/sqd.rst:321
 msgid ""
 "The ``pe`` extra installs ``cppe>=0.3.4`` and ``packaging``. ``import q2m3`` and "
 "``q2m3.environment`` work without it. Only ``model=\"pe\"`` needs cppe."
@@ -509,11 +510,11 @@ msgstr ""
 "``pe`` extra 安装 ``cppe>=0.3.4`` 与 ``packaging``。没有它时，``import q2m3`` 与 ``q2m3.environment`` "
 "仍可使用。只有 ``model=\"pe\"`` 需要 cppe。"
 
-#: ../../source/user-guide/sqd.rst:323
+#: ../../source/user-guide/sqd.rst:324
 msgid "Scope:"
 msgstr "适用范围："
 
-#: ../../source/user-guide/sqd.rst:325
+#: ../../source/user-guide/sqd.rst:326
 msgid ""
 "The packaged PE water is ``PE_WATER_PNA6W1`` in ``q2m3.environment``. Its parameters come from a "
 "third-party file under LGPL-3.0. The package data directory holds the source note and the license"
@@ -522,35 +523,48 @@ msgstr ""
 "随包发布的 PE 水模型是 ``q2m3.environment`` 中的 ``PE_WATER_PNA6W1``。它的参数来自一个 LGPL-3.0 "
 "许可的第三方文件。包数据目录保存来源说明与许可证文本。"
 
-#: ../../source/user-guide/sqd.rst:328
+#: ../../source/user-guide/sqd.rst:329
 msgid ""
 "The solvent–solvent term always uses the classical site charges. The PE quantum term subtracts "
 "only the environment-only polarization."
 msgstr "溶剂–溶剂项总是使用经典位点电荷。PE 量子项只扣除仅环境极化。"
 
-#: ../../source/user-guide/sqd.rst:330
+#: ../../source/user-guide/sqd.rst:331
 msgid ""
-"A QM–MM distance below 1.2 times the sum of the covalent radii raises ``ValueError``. Monte Carlo"
-" counts such a trial move as a rejected move."
-msgstr "QM–MM 距离小于共价半径之和的 1.2 倍时，抛出 ``ValueError``。蒙特卡洛把这样的试探移动计为被拒绝的移动。"
+"In ``run_sqd_embedded``, a QM–MM distance below 1.2 times the sum of the covalent radii raises "
+"``ValueError``. Monte Carlo runs check this only when the configuration selects the embedded "
+"route. There, such a trial move counts as a rejected move, and an initial configuration that "
+"fails the check raises ``ValueError``."
+msgstr ""
+"在 ``run_sqd_embedded`` 中，QM–MM 距离小于共价半径之和的 1.2 倍时抛出 "
+"``ValueError``。蒙特卡洛运行只在配置选择嵌入路由时执行此检查。此时，这样的试探移动计为拒绝移动；未通过检查的初始构型抛出 ``ValueError``。"
 
-#: ../../source/user-guide/sqd.rst:333
+#: ../../source/user-guide/sqd.rst:336
+msgid ""
+"On the embedded route, Monte Carlo raises ``ActiveSpaceSwitchError`` after the loop when the "
+"active-space overlap of a step with the last accepted state is below 0.9. An overlap from 0.9 to "
+"below 0.999 emits a ``RuntimeWarning``."
+msgstr ""
+"在嵌入路由上，若某一步与上一个接受状态的活性空间重叠低于 0.9，蒙特卡洛在循环结束后抛出 ``ActiveSpaceSwitchError``。重叠不低于 0.9 且低于 0.999 时发出 "
+"``RuntimeWarning``。"
+
+#: ../../source/user-guide/sqd.rst:340
 msgid "Full subspace status and baselines:"
 msgstr "满子空间状态与基线："
 
-#: ../../source/user-guide/sqd.rst:335
+#: ../../source/user-guide/sqd.rst:342
 msgid ""
 "``EmbeddedSQDResult.full_subspace`` records whether the final determinant set spans the full CI "
 "space of the active space. Only in that case is the SQD energy equal to the exact CASCI energy."
 msgstr "``EmbeddedSQDResult.full_subspace`` 记录最终行列式集合是否覆盖活性空间的完整 CI 空间。只有在这种情况下，SQD 能量才等于精确 CASCI 能量。"
 
-#: ../../source/user-guide/sqd.rst:338
+#: ../../source/user-guide/sqd.rst:345
 msgid ""
 "A smaller set raises ``SubspaceDomainError`` unless ``allow_partial_subspace=True``. The SQD "
 "energy is then a variational estimate, not an exact CASCI energy."
 msgstr "集合更小时抛出 ``SubspaceDomainError``，除非 ``allow_partial_subspace=True``。这时 SQD 能量是变分估计，不是精确 CASCI 能量。"
 
-#: ../../source/user-guide/sqd.rst:341
+#: ../../source/user-guide/sqd.rst:348
 msgid ""
 "For SQD, ``e_t0`` is the exact CASCI energy at the last-step integrals. The field ``residual`` is"
 " ``e_solver - e_t0``. Neither term contains the PE correction. ``total_energy`` contains it. "
@@ -559,7 +573,7 @@ msgstr ""
 "对 SQD，``e_t0`` 是最后一步积分下的精确 CASCI 能量。字段 ``residual`` 等于 ``e_solver - e_t0``。两项都不含 PE "
 "修正，``total_energy`` 含该修正。比较 ``e_solver`` 与 ``e_t0``，不要比较 ``total_energy`` 与 ``e_t0``。"
 
-#: ../../source/user-guide/sqd.rst:345
+#: ../../source/user-guide/sqd.rst:352
 msgid ""
 "For a partial subspace, ``baseline_energy``, ``baseline_tier`` and ``baseline_method`` give the "
 "reference-ladder baseline, for example the selected-CI tier ``T1``. Report it with ``e_t0``, the "
@@ -568,7 +582,7 @@ msgstr ""
 "对非满子空间，``baseline_energy``、``baseline_tier`` 与 ``baseline_method`` 给出参考阶梯基线，例如选择组态 CI 层级 "
 "``T1``。报告该基线时，同时给出 ``e_t0``、残差与种子。"
 
-#: ../../source/user-guide/sqd.rst:349
+#: ../../source/user-guide/sqd.rst:356
 msgid ""
 "Reference ensemble result. The project ran a preregistered study with pyridine (6-31G*, (6e, 6o) "
 "active space, neutral) and 8 ``PE_WATER_PNA6W1`` waters, ``frame=\"relaxed\"``. Each model ran "
@@ -579,33 +593,33 @@ msgstr ""
 "水分子，``frame=\"relaxed\"``。每个模型对 MC 种子 42–46 各运行 500 个蒙特卡洛步，SQD 种子为 0。``ensemble_summary`` 使用 "
 "``n_equil=100``："
 
-#: ../../source/user-guide/sqd.rst:354
+#: ../../source/user-guide/sqd.rst:361
 msgid ""
 "The PE mean minus the point-charge mean was −7.780 mHa. Two combined between-seed standard errors"
 " were 8.720 mHa. The difference is therefore not significant for this ensemble."
 msgstr "PE 均值减去点电荷均值为 −7.780 mHa。两个种子间标准误合并后为 8.720 mHa。因此，对这个系综，该差值不显著。"
 
-#: ../../source/user-guide/sqd.rst:357
+#: ../../source/user-guide/sqd.rst:364
 msgid ""
 "4 of the 10 trajectories drifted monotonically. The 100-step equilibration segment may be too "
 "short. Every per-seed block standard error returned ``series_too_short``."
 msgstr "10 条轨迹中有 4 条单调漂移。100 步的平衡段可能太短。每个种子的分块标准误都返回 ``series_too_short``。"
 
-#: ../../source/user-guide/sqd.rst:360
+#: ../../source/user-guide/sqd.rst:367
 msgid "Every run used a partial subspace for pyridine."
 msgstr "每次运行中，吡啶都使用非满子空间。"
 
-#: ../../source/user-guide/sqd.rst:362
+#: ../../source/user-guide/sqd.rst:369
 msgid ""
 "The result applies only to this system, these seeds and this run length. The study scripts and "
 "trajectories are not published. The study makes no claim of quantum advantage."
 msgstr "该结果只适用于这个体系、这些种子与这个运行长度。研究脚本与轨迹没有公开。本研究不声称量子优势。"
 
-#: ../../source/user-guide/sqd.rst:366
+#: ../../source/user-guide/sqd.rst:373
 msgid "Known limits:"
 msgstr "已知限制："
 
-#: ../../source/user-guide/sqd.rst:368
+#: ../../source/user-guide/sqd.rst:375
 msgid ""
 "One PE Monte Carlo trajectory of 500 steps took about 10 000–11 000 s. The peak memory of the "
 "process tree was about 4.4 GB. The same point-charge run took about 4 400 s and about 1.5 GB. Ten"
@@ -614,17 +628,17 @@ msgstr ""
 "一条 500 步的 PE 蒙特卡洛轨迹用时约 10 000–11 000 s，进程树的峰值内存约 4.4 GB。相同的点电荷运行用时约 4 400 s，内存约 1.5 GB。10 "
 "次运行共用一台机器，所以这些时间包含资源争用。"
 
-#: ../../source/user-guide/sqd.rst:372
+#: ../../source/user-guide/sqd.rst:379
 msgid "The parent process RSS of a long PE trajectory grows by about 2.8 MB per step."
 msgstr "长 PE 轨迹中，父进程的 RSS 每步增长约 2.8 MB。"
 
-#: ../../source/user-guide/sqd.rst:374
+#: ../../source/user-guide/sqd.rst:381
 msgid ""
 "The memory guard for the reference comparison counts the parent process memory about three times."
 " It can therefore reject a run that would fit."
 msgstr "参考对比的内存守卫把父进程内存约计入三次。因此它可能拒绝一次本可容纳的运行。"
 
-#: ../../source/user-guide/sqd.rst:376
+#: ../../source/user-guide/sqd.rst:383
 msgid ""
 "``SQDMCResult.sqd_results`` and ``StepResult.sqd_result`` keep at most 256 points of each "
 "``unique_dets_vs_shots`` curve."
@@ -649,3 +663,27 @@ msgstr ""
 #~ "使用化学家顺序，不再次转置。在嵌入的固定框架中，``hf_energy`` 表示参考行列式期望值，不是弛豫嵌入 SCF 最小值。测试覆盖静态 "
 #~ "MM 和 H₂O 适配器。此实现不包含 SQD MC 集成、关联 RDM 反馈或可极化"
 #~ " MM。"
+
+#~ msgid ""
+#~ "All solver arms share the same active span, "
+#~ "Hamiltonian, frame and core constant. ``e_core`` already"
+#~ " includes the MM nuclear contribution: do not add"
+#~ " it again at the low-level entry. The "
+#~ "low-level ``h2`` is chemist ordered and is not"
+#~ " transposed again. In an embedded fixed frame, "
+#~ "``hf_energy`` is the reference determinant expectation, "
+#~ "not a relaxed embedded SCF minimum. Tests cover "
+#~ "static MM and the H₂O adapter. Correlated RDM "
+#~ "feedback and polarizable MM are outside this "
+#~ "delivery."
+#~ msgstr ""
+#~ "各求解分支共享活性空间、哈密顿量、框架和芯常数。``e_core`` 已包含 MM 核贡献，底层入口不得再次添加。底层 ``h2`` "
+#~ "使用化学家顺序，不再次转置。在嵌入的固定框架中，``hf_energy`` 表示参考行列式期望值，不是弛豫嵌入 SCF 最小值。测试覆盖静态 "
+#~ "MM 和 H₂O 适配器。此实现不包含关联 RDM 反馈或可极化 MM。"
+
+#~ msgid ""
+#~ "A QM–MM distance below 1.2 times the sum of"
+#~ " the covalent radii raises ``ValueError``. Monte Carlo"
+#~ " counts such a trial move as a rejected "
+#~ "move."
+#~ msgstr "QM–MM 距离小于共价半径之和的 1.2 倍时，抛出 ``ValueError``。蒙特卡洛把这样的试探移动计为被拒绝的移动。"

@@ -27,6 +27,8 @@ Add extras for the workflow you need:
      - ``uv sync --frozen --extra dev``
    * - SQD
      - ``uv sync --frozen --extra sqd``
+   * - SQD with polarizable embedding (PE)
+     - ``uv sync --frozen --extra sqd --extra pe``
    * - Catalyst solvation
      - ``uv sync --frozen --extra catalyst --extra solvation``
    * - Documentation

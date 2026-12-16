@@ -8,7 +8,8 @@ dynamic = ["version"]
 description = "Quantum-Classical Hybrid QM/MM Framework POC with QPE for Early Fault-Tolerant Quantum Computers"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+license = "MIT AND LGPL-3.0-only"
+license-files = ["LICENSE", "src/q2m3/data/COPYING", "src/q2m3/data/COPYING.LESSER"]
 authors = [
     {name = "Ye Jun", email = "yjmaxpayne@hotmail.com"},
 ]

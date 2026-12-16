@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
+"Project-Id-Version: q2m3 0.4.2.dev36+g960308225.d20261216\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-15 07:00+0800\n"
-"PO-Revision-Date: 2026-12-14 23:00+0000\n"
+"POT-Creation-Date: 2026-12-16 18:43+0800\n"
+"PO-Revision-Date: 2026-12-16 10:43+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -38,8 +38,9 @@ msgstr "公共工作流"
 msgid "Run SQD from geometry in Angstrom with an explicit closed-shell active space."
 msgstr "从以埃为单位的几何结构运行 SQD，并显式指定闭壳层活性空间。"
 
-#: ../../source/api-reference/sqd.rst of q2m3.sqd.config.CCSDSeed q2m3.sqd.config.IntegralContext
-#: q2m3.sqd.integrals.IntegralData q2m3.sqd.integrals.build_integrals
+#: ../../source/api-reference/sqd.rst of q2m3.interfaces.embedded_frame.ActiveSpaceSpec.avas
+#: q2m3.interfaces.embedded_frame.ActiveSpaceSpec.contiguous q2m3.sqd.config.CCSDSeed
+#: q2m3.sqd.config.IntegralContext q2m3.sqd.integrals.IntegralData q2m3.sqd.integrals.build_integrals
 msgid "Parameters"
 msgstr "参数"
 
@@ -130,7 +131,8 @@ msgstr "内存分配量或观测到的进程 RSS 达到上限。"
 msgid "The total shared deadline expires."
 msgstr "共享的总执行时限到期。"
 
-#: ../../source/api-reference/sqd.rst of q2m3.sqd.config.LUCJConfig.validate
+#: ../../source/api-reference/sqd.rst of q2m3.interfaces.embedded_frame.ActiveSpaceSpec.avas
+#: q2m3.interfaces.embedded_frame.ActiveSpaceSpec.contiguous q2m3.sqd.config.LUCJConfig.validate
 #: q2m3.sqd.config.ReferenceConfig.validate q2m3.sqd.config.SQDConfig.validate
 #: q2m3.sqd.integrals.build_integrals q2m3.sqd.result.ReferenceAttempt.validate
 #: q2m3.sqd.result.ReferenceResult.validate q2m3.sqd.result.T1Residual.validate
@@ -293,6 +295,44 @@ msgstr "cppe 没有使诱导偶极收敛时。"
 #: of q2m3.sqd.embedded.run_sqd_embedded:23
 msgid "``model=\"pe\"`` and the polarizable-embedding backend is missing."
 msgstr "``model=\"pe\"`` 且缺少极化嵌入后端时。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:24
+msgid ""
+"The AO and PE site counts are outside the measured     domain, or the process tree RSS reaches "
+"12288 MB."
+msgstr "AO 数与 PE 位点数超出实测域，或进程树 RSS 达到 12288 MB。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:25
+msgid "The SQD worker exceeds the wall budget."
+msgstr "SQD 工作进程超出墙钟预算。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:26
+msgid "The SQD worker exceeds the memory budget."
+msgstr "SQD 工作进程超出内存预算。"
+
+#: ../../source/api-reference/sqd.rst:30
+msgid "The ``active`` argument takes an ``ActiveSpaceSpec`` from ``q2m3.interfaces.embedded_frame``."
+msgstr "``active`` 参数接受 ``q2m3.interfaces.embedded_frame`` 中的 ``ActiveSpaceSpec``。"
+
+#: of q2m3.interfaces.embedded_frame.ActiveSpaceSpec:1
+msgid "Active-space choice: a contiguous window or AVAS projection."
+msgstr "活性空间选择：连续窗口或 AVAS 投影。"
+
+#: of q2m3.interfaces.embedded_frame.ActiveSpaceSpec:3
+msgid "Use the ``contiguous`` or ``avas`` constructors."
+msgstr "使用 ``contiguous`` 或 ``avas`` 构造函数。"
+
+#: of q2m3.interfaces.embedded_frame.ActiveSpaceSpec:5
+msgid "The method is unknown or its parameters are missing."
+msgstr "方法未知，或缺少该方法的参数。"
+
+#: of q2m3.interfaces.embedded_frame.ActiveSpaceSpec.contiguous:1
+msgid "Select n_orbitals canonical MOs above the doubly occupied core."
+msgstr "选择双占据芯之上的 n_orbitals 个正则 MO。"
+
+#: of q2m3.interfaces.embedded_frame.ActiveSpaceSpec.avas:1
+msgid "Select the AVAS orbitals of PySCF ``mcscf.avas`` for the given AO labels."
+msgstr "按给定 AO 标签选择 PySCF ``mcscf.avas`` 的 AVAS 轨道。"
 
 #: of q2m3.sqd.embedded.EmbeddedSQDResult:1
 msgid "Result of ``run_sqd_embedded``; the fields of the last step of the main stage."
@@ -519,7 +559,7 @@ msgstr "对称正交化 AO 基中的活性轨道 S^(1/2) C_act，形状为 (n_ao
 msgid "numpy.ndarray | None"
 msgstr "numpy.ndarray | None"
 
-#: ../../source/api-reference/sqd.rst:33
+#: ../../source/api-reference/sqd.rst:39
 msgid "Configuration Contracts"
 msgstr "配置契约"
 
@@ -567,11 +607,11 @@ msgstr "描述所提供的固定轨道哈密顿量的不可变元数据。"
 msgid "Copied read-only RCCSD amplitudes and declared solver provenance."
 msgstr "已复制的只读 RCCSD 振幅及所声明的求解器来源记录。"
 
-#: ../../source/api-reference/sqd.rst:51
+#: ../../source/api-reference/sqd.rst:57
 msgid "Result Contracts"
 msgstr "结果契约"
 
-#: ../../source/api-reference/sqd.rst:53
+#: ../../source/api-reference/sqd.rst:59
 msgid "See :doc:`sqd-results` for field units and absence rules."
 msgstr "字段单位与缺失值规则见 :doc:`sqd-results`。"
 
@@ -623,11 +663,11 @@ msgstr "T2 基线的独立耦合簇可靠性标志。"
 msgid "Check each flag against its own diagnostic, returning this record."
 msgstr "逐一根据对应诊断检查各标志，并返回此记录。"
 
-#: ../../source/api-reference/sqd.rst:71
+#: ../../source/api-reference/sqd.rst:77
 msgid "Authenticated Integral Assembly"
 msgstr "经来源验证的积分构建"
 
-#: ../../source/api-reference/sqd.rst:73
+#: ../../source/api-reference/sqd.rst:79
 msgid ""
 "These lower-level producers create the provenance records required by ``run_sqd_from_integrals``."
 " The integral tensor uses real chemist ordering. The solver adds ``e_core`` exactly once."
@@ -821,11 +861,11 @@ msgstr "已收敛的只读振幅，带有 context 的标识。"
 msgid "Integrals disagree with the context Hamiltonian hash."
 msgstr "积分与 context 的哈密顿量哈希不一致。"
 
-#: ../../source/api-reference/sqd.rst:89
+#: ../../source/api-reference/sqd.rst:95
 msgid "Result Transport"
 msgstr "结果传输"
 
-#: ../../source/api-reference/sqd.rst:91
+#: ../../source/api-reference/sqd.rst:97
 msgid ""
 "These functions encode frozen SQD records as tagged tuples that pickle without custom reducers, "
 "and rebuild them in another process."
@@ -887,7 +927,7 @@ msgstr "重建期间 ``cancelled`` 被置位。"
 msgid "If a record type is defined outside ``q2m3.sqd.``."
 msgstr "记录类型定义在 ``q2m3.sqd.`` 之外。"
 
-#: ../../source/api-reference/sqd.rst:99
+#: ../../source/api-reference/sqd.rst:105
 msgid "Resource Policy"
 msgstr "资源策略"
 
@@ -1012,7 +1052,7 @@ msgstr "不可变模型。执行器必须遵守记录的在用数组调度、求
 msgid "Missing artifact, unvalidated model or runtime mismatch."
 msgstr "产物缺失、模型未经验证或运行环境不匹配。"
 
-#: ../../source/api-reference/sqd.rst:108
+#: ../../source/api-reference/sqd.rst:114
 msgid "Exceptions"
 msgstr "异常"
 
@@ -1080,7 +1120,7 @@ msgstr "某个蒙特卡洛步的活性空间与上一个已接受步不同。"
 msgid "The minimum singular value of the active-orbital overlap is below 0.9."
 msgstr "活性轨道重叠矩阵的最小奇异值小于 0.9。"
 
-#: ../../source/api-reference/sqd.rst:114
+#: ../../source/api-reference/sqd.rst:120
 msgid ""
 "``q2m3.sqd`` also exports two exceptions of the polarizable-embedding backend. They are defined "
 "in ``q2m3.interfaces.polarizable_embedding``."

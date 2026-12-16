@@ -16,6 +16,18 @@
 [![Catalyst](https://img.shields.io/badge/Catalyst-%3E%3D0.14.0-01A982)](https://github.com/PennyLaneAI/catalyst)
 [![PySCF](https://img.shields.io/badge/PySCF-%3E%3D2.0.0-blue)](https://pyscf.org/)
 
+> **v0.5.0 更新亮点**
+>
+> - 自洽嵌入 SQD：`q2m3.sqd.run_sqd_embedded` 在 MM 环境中求解 SQD 活性空间，迭代至 QM 密度与环境响应自洽。
+>   `model="point_charge"` 使用固定 MM 电荷，`model="pe"` 经 cppe 使用极化嵌入（PE）。QM 区可以包含多个分子。
+> - SQD 蒙特卡洛支持 PE：`SQDSolvationConfig` 接受 `model`、`frame` 与 `solvent`。
+>   `q2m3.solvation.ensemble` 把独立种子合并为系综统计。
+> - 环境模型：新模块 `q2m3.environment` 描述溶剂物种、放置的分子与 PE 参数。包内附带一组 LGPL-3.0 的 PE 水参数。
+> - 标定示例：吡啶与一个水分子（S66 #18，HF/6-31G\*）中，PE 回收超分子弛豫能的 0.675，点电荷回收 0.118。
+>   见 [`pe_water_calibration.py`](examples/sqd/pe_water_calibration.py)。
+>
+> 全部结果均为经典模拟。已知限制见 [SQD 指南](https://yjmaxpayne.github.io/q2m3/zh_CN/user-guide/sqd.html)。
+
 q2m3 是量子经典混合 QM/MM（量子力学 / 分子力学）研究框架。
 它将 PySCF 分子模型连接到 PennyLane 量子算法和资源估计。
 
@@ -44,6 +56,12 @@ uv sync
 
 各示例指南列出了可选依赖和运行命令。
 
+SQD 工作流的极化嵌入（PE）需要两个可选 extra：
+
+```bash
+uv sync --frozen --extra sqd --extra pe
+```
+
 ## 示例与文档
 
 请从[示例指南](examples/README_CN.md)开始。
@@ -69,3 +87,4 @@ uv sync
 研究工作应引用实际使用的版本。
 [CITATION.cff](CITATION.cff)提供引用元数据。
 q2m3 采用 [MIT 许可证](LICENSE)。
+`src/q2m3/data/` 中的第三方数据保留各自的许可证，详见[该目录的 README](src/q2m3/data/README.md)。

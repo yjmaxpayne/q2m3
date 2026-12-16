@@ -16,6 +16,23 @@
 [![Catalyst](https://img.shields.io/badge/Catalyst-%3E%3D0.14.0-01A982)](https://github.com/PennyLaneAI/catalyst)
 [![PySCF](https://img.shields.io/badge/PySCF-%3E%3D2.0.0-blue)](https://pyscf.org/)
 
+> **v0.5.0 highlights**
+>
+> - Self-consistent embedded SQD: `q2m3.sqd.run_sqd_embedded` solves an SQD active space in an MM
+>   environment until the QM density and the environment response are self-consistent.
+>   `model="point_charge"` uses fixed MM charges. `model="pe"` uses polarizable embedding (PE)
+>   through cppe. QM regions can hold more than one molecule.
+> - PE in SQD Monte Carlo: `SQDSolvationConfig` accepts `model`, `frame` and `solvent`.
+>   `q2m3.solvation.ensemble` combines independent seeds into ensemble statistics.
+> - Environment model: the new `q2m3.environment` module holds solvent species, placed molecules
+>   and PE parameters. It ships one PE water parameter set under LGPL-3.0.
+> - Calibration example: for pyridine with one water (S66 #18, HF/6-31G\*), PE recovers 0.675 of
+>   the supermolecular relaxation energy and point charges recover 0.118. See
+>   [`pe_water_calibration.py`](examples/sqd/pe_water_calibration.py).
+>
+> All results are classical simulations. The
+> [SQD guide](https://yjmaxpayne.github.io/q2m3/user-guide/sqd.html) lists the known limits.
+
 q2m3 is a research framework for hybrid quantum-classical QM/MM
 (quantum mechanics / molecular mechanics). It connects PySCF molecular models
 to PennyLane quantum algorithms and resource estimates.
@@ -76,3 +93,5 @@ Do not commit generated outputs.
 For research use, cite the release that produced your results.
 [CITATION.cff](CITATION.cff) contains the citation metadata.
 q2m3 uses the [MIT License](LICENSE).
+Third-party data in `src/q2m3/data/` keeps its own license. See
+[its README](src/q2m3/data/README.md).

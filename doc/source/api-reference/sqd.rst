@@ -27,6 +27,12 @@ section below lists it.
 
 .. autofunction:: q2m3.sqd.embedded.run_sqd_embedded
 
+The ``active`` argument takes an ``ActiveSpaceSpec`` from
+``q2m3.interfaces.embedded_frame``.
+
+.. autoclass:: q2m3.interfaces.embedded_frame.ActiveSpaceSpec
+   :members: contiguous, avas
+
 .. autoclass:: q2m3.sqd.embedded.EmbeddedSQDResult
 
 Configuration Contracts

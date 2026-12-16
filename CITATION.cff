@@ -23,7 +23,8 @@ abstract: >-
   solvation experiments, fixed-MO one-electron embedding, sample-based
   quantum diagonalization, fragment interaction-energy workflows with
   counterpoise and active-space selection, SQD-driven Monte Carlo
-  solvation in explicit TIP3P water, and EFTQC resource estimation for
+  solvation in explicit TIP3P water, self-consistent polarizable
+  embedding for SQD active spaces, and EFTQC resource estimation for
   active-space Hamiltonians.
 keywords:
   - quantum computing
@@ -35,16 +36,14 @@ keywords:
   - counterpoise
   - explicit solvent
   - Monte Carlo solvation
+  - polarizable embedding
   - PySCF
   - PennyLane
   - EFTQC
 license: MIT
-version: 0.4.1
-date-released: "2026-11-25"
+version: 0.5.0
+date-released: "2026-12-16"
 identifiers:
   - type: doi
     value: 10.5281/zenodo.20114945
     description: Concept DOI for all q2m3 versions on Zenodo
-  - type: doi
-    value: 10.5281/zenodo.24517724
-    description: Version-specific DOI for q2m3 v0.4.1

@@ -50,7 +50,13 @@ export NUMEXPR_NUM_THREADS=1 JAX_PLATFORMS=cpu
    MM point charges in `full_oneelectron` mode. The run writes `summary.md` and
    `result.json`. The default 500 steps take about 20 min. Use `--steps` and `--seed`
    to change the run.
-7. Continue to [fixed-environment glycine](../qmmm/README.md).
+7. **Polarizable embedding calibration**: run
+   `uv run --no-sync python -m examples.sqd.pe_water_calibration` after
+   `uv sync --frozen --extra pe`. For pyridine with one water (S66 #18, HF/6-31G\*), the script
+   compares how much of the supermolecular relaxation energy point charges and polarizable
+   embedding (PE) recover. It prints `passed=True` when the PE recovery exceeds the
+   point-charge recovery by at least 0.25. A run took about 12 s.
+8. Continue to [fixed-environment glycine](../qmmm/README.md).
 
 ## Read the result
 

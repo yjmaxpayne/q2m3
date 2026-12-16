@@ -140,8 +140,9 @@ constant. ``e_core`` already includes the MM nuclear contribution: do not add
 it again at the low-level entry. The low-level ``h2`` is chemist ordered and
 is not transposed again. In an embedded fixed frame, ``hf_energy`` is the
 reference determinant expectation, not a relaxed embedded SCF minimum.
-Tests cover static MM and the H₂O adapter. Correlated RDM feedback and
-polarizable MM are outside this delivery.
+Tests cover static MM and the H₂O adapter. These fixed-frame modes include no
+correlated RDM feedback and no polarizable MM. For polarizable embedding, see
+"Polarizable embedding and Monte Carlo ensembles" below.
 
 Reference ladder and result consumers
 -------------------------------------

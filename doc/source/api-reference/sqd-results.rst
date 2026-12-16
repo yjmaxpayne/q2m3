@@ -124,7 +124,10 @@ tier, downgrade reason and warnings beside the reference energy.
      - Required exact dependency version snapshot
    * - ``diagnostics``
      - mapping
-     - Required additional diagnostics. Retain embedded flags/reasons
+     - Required additional diagnostics. Retain embedded flags/reasons.
+       Completed sampling runs add ``rdm1_active``, the spin-summed active-space
+       1-RDM, and ``sqd_ci_strings``, the alpha and beta determinant strings of the
+       SQD subspace
    * - ``provenance``
      - mapping
      - Required immutable input/frame/Hamiltonian/seed source snapshot

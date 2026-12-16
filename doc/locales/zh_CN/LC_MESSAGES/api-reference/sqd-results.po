@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.2.2.dev39+g9ebd08ba9.d20261025\n"
+"Project-Id-Version: q2m3 0.4.2.dev36+g960308225.d20261216\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-10-25 22:37+0800\n"
-"PO-Revision-Date: 2026-10-25 14:38+0000\n"
+"POT-Creation-Date: 2026-12-16 18:24+0800\n"
+"PO-Revision-Date: 2026-12-16 10:24+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -51,7 +51,7 @@ msgstr "``schema_version``"
 #: ../../source/api-reference/sqd-results.rst:29 ../../source/api-reference/sqd-results.rst:45
 #: ../../source/api-reference/sqd-results.rst:48 ../../source/api-reference/sqd-results.rst:54
 #: ../../source/api-reference/sqd-results.rst:57 ../../source/api-reference/sqd-results.rst:111
-#: ../../source/api-reference/sqd-results.rst:120 ../../source/api-reference/sqd-results.rst:140
+#: ../../source/api-reference/sqd-results.rst:120 ../../source/api-reference/sqd-results.rst:143
 msgid "metadata"
 msgstr "元数据"
 
@@ -373,7 +373,7 @@ msgid "``versions``"
 msgstr "``versions``"
 
 #: ../../source/api-reference/sqd-results.rst:123 ../../source/api-reference/sqd-results.rst:126
-#: ../../source/api-reference/sqd-results.rst:129 ../../source/api-reference/sqd-results.rst:136
+#: ../../source/api-reference/sqd-results.rst:132 ../../source/api-reference/sqd-results.rst:139
 msgid "mapping"
 msgstr "映射"
 
@@ -386,26 +386,31 @@ msgid "``diagnostics``"
 msgstr "``diagnostics``"
 
 #: ../../source/api-reference/sqd-results.rst:127
-msgid "Required additional diagnostics. Retain embedded flags/reasons"
-msgstr "必需，附加诊断。保留内嵌标记和原因"
+msgid ""
+"Required additional diagnostics. Retain embedded flags/reasons. Completed sampling runs add "
+"``rdm1_active``, the spin-summed active-space 1-RDM, and ``sqd_ci_strings``, the alpha and beta "
+"determinant strings of the SQD subspace"
+msgstr ""
+"必需，附加诊断。保留内嵌标记和原因。完成采样的运行另含 ``rdm1_active`` 与 ``sqd_ci_strings``：前者是自旋求和的活性空间 1-RDM，后者是 SQD 子空间的 "
+"alpha 与 beta 行列式字符串"
 
-#: ../../source/api-reference/sqd-results.rst:128
+#: ../../source/api-reference/sqd-results.rst:131
 msgid "``provenance``"
 msgstr "``provenance``"
 
-#: ../../source/api-reference/sqd-results.rst:130
+#: ../../source/api-reference/sqd-results.rst:133
 msgid "Required immutable input/frame/Hamiltonian/seed source snapshot"
 msgstr "必需，不可变的输入 / 轨道框架 / 哈密顿量 / 种子来源快照"
 
-#: ../../source/api-reference/sqd-results.rst:131
+#: ../../source/api-reference/sqd-results.rst:134
 msgid "``timings_s``"
 msgstr "``timings_s``"
 
-#: ../../source/api-reference/sqd-results.rst:132
+#: ../../source/api-reference/sqd-results.rst:135
 msgid "s"
 msgstr "s"
 
-#: ../../source/api-reference/sqd-results.rst:133
+#: ../../source/api-reference/sqd-results.rst:136
 msgid ""
 "Required geometry/integrals/ccsd/prepare/sample/diagonalize/reference/comparison/total keys. "
 "Unexecuted stages are absent with reasons, not fabricated zero timings"
@@ -413,20 +418,23 @@ msgstr ""
 "必需包含 geometry/integrals/ccsd/prepare/sample/diagonalize/reference/comparison/total "
 "键。未执行阶段缺失并附原因，不得伪造零计时"
 
-#: ../../source/api-reference/sqd-results.rst:135
+#: ../../source/api-reference/sqd-results.rst:138
 msgid "``null_reasons``"
 msgstr "``null_reasons``"
 
-#: ../../source/api-reference/sqd-results.rst:137
+#: ../../source/api-reference/sqd-results.rst:140
 msgid ""
 "Required reasons for missing values, including ``reference_only``, ``not_applicable`` or the "
 "actual failure-to-define reason"
 msgstr "必须记录缺失值的原因，包括 ``reference_only``、``not_applicable`` 或无法定义该值的具体原因"
 
-#: ../../source/api-reference/sqd-results.rst:139
+#: ../../source/api-reference/sqd-results.rst:142
 msgid "``warnings``"
 msgstr "``warnings``"
 
-#: ../../source/api-reference/sqd-results.rst:141
+#: ../../source/api-reference/sqd-results.rst:144
 msgid "Required warning collection. Every non-T0 baseline has a visible warning"
 msgstr "必需，警告集合。每个非 T0 基准均有可见警告"
+
+#~ msgid "Required additional diagnostics. Retain embedded flags/reasons"
+#~ msgstr "必需，附加诊断。保留内嵌标记和原因"

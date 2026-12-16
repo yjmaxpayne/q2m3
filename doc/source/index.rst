@@ -50,8 +50,9 @@ It combines PySCF chemistry with PennyLane quantum phase estimation (QPE)
 and sample-based quantum diagonalization (SQD).
 Fragment workflows apply the counterpoise correction to interaction energies from several electronic structure methods.
 
-The project supports fixed point-charge embedding, Monte Carlo solvation,
-and quantum resource estimates. It does not include polarizable MM or an SQD-MC loop.
+The project supports fixed point-charge embedding, Monte Carlo solvation driven by QPE or SQD,
+and quantum resource estimates. The SQD path also supports polarizable embedding (PE)
+through the optional ``pe`` extra.
 The SQD implementation uses a classical simulator.
 
 Start with :doc:`getting-started` and the H2 tutorials.

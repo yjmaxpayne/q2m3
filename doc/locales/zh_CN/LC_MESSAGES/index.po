@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.3.0\n"
+"Project-Id-Version: q2m3 0.4.2.dev36+g960308225.d20261216\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-10-26 13:52+0800\n"
-"PO-Revision-Date: 2026-10-26 05:52+0000\n"
+"POT-Creation-Date: 2026-12-16 18:24+0800\n"
+"PO-Revision-Date: 2026-12-16 10:24+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -17,15 +17,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.17.0\n"
 
-#: ../../source/index.rst:60
+#: ../../source/index.rst:61
 msgid "Learn"
 msgstr "学习"
 
-#: ../../source/index.rst:68
+#: ../../source/index.rst:69
 msgid "Reference"
 msgstr "参考文档"
 
-#: ../../source/index.rst:75
+#: ../../source/index.rst:76
 msgid "Contribute"
 msgstr "贡献"
 
@@ -93,45 +93,47 @@ msgstr ""
 
 #: ../../source/index.rst:53
 msgid ""
-"The project supports fixed point-charge embedding, Monte Carlo solvation, and quantum resource "
-"estimates. It does not include polarizable MM or an SQD-MC loop. The SQD implementation uses a "
-"classical simulator."
-msgstr "项目支持固定点电荷嵌入、Monte Carlo 溶剂化和量子资源估算。它不包含可极化 MM 或 SQD-MC 循环。SQD 实现使用经典模拟器。"
+"The project supports fixed point-charge embedding, Monte Carlo solvation driven by QPE or SQD, "
+"and quantum resource estimates. The SQD path also supports polarizable embedding (PE) through the"
+" optional ``pe`` extra. The SQD implementation uses a classical simulator."
+msgstr ""
+"项目支持固定点电荷嵌入、由 QPE 或 SQD 驱动的 Monte Carlo 溶剂化和量子资源估算。SQD 路径还可通过可选的 ``pe`` extra 使用极化嵌入（PE）。SQD "
+"实现使用经典模拟器。"
 
-#: ../../source/index.rst:57
+#: ../../source/index.rst:58
 msgid ""
 "Start with :doc:`getting-started` and the H2 tutorials. Larger SQD calculations and Catalyst "
 "diagnostics can require more memory and compilation time."
 msgstr "从 :doc:`getting-started` 和 H2 教程开始。较大的 SQD 计算与 Catalyst 诊断可能需要更多内存和编译时间。"
 
-#: ../../source/index.rst:83
+#: ../../source/index.rst:84
 msgid "Project Links"
 msgstr "项目链接"
 
-#: ../../source/index.rst:85
+#: ../../source/index.rst:86
 msgid "Source repository: https://github.com/yjmaxpayne/q2m3"
 msgstr "源码仓库：https://github.com/yjmaxpayne/q2m3"
 
-#: ../../source/index.rst:86
+#: ../../source/index.rst:87
 msgid "Issue tracker: https://github.com/yjmaxpayne/q2m3/issues"
 msgstr "问题跟踪：https://github.com/yjmaxpayne/q2m3/issues"
 
-#: ../../source/index.rst:87
+#: ../../source/index.rst:88
 msgid "Zenodo archive (concept DOI): https://doi.org/10.5281/zenodo.20114945"
 msgstr "Zenodo 归档（概念 DOI）：https://doi.org/10.5281/zenodo.20114945"
 
-#: ../../source/index.rst:90
+#: ../../source/index.rst:91
 msgid "Citation"
 msgstr "引用"
 
-#: ../../source/index.rst:92
+#: ../../source/index.rst:93
 msgid ""
 "Cite the Zenodo archive when you use q2m3 in research. The concept DOI identifies the project "
 "across releases. ``CITATION.cff`` lists the project citation and the concept DOI. The Zenodo "
 "record for each release lists its version DOI."
 msgstr ""
-"在研究中使用 q2m3 时，请引用 Zenodo 归档。概念 DOI 标识跨版本的项目。``CITATION.cff`` "
-"记录项目引用信息及概念 DOI。Zenodo 的每条版本记录会列出该版本的 DOI。"
+"在研究中使用 q2m3 时，请引用 Zenodo 归档。概念 DOI 标识跨版本的项目。``CITATION.cff`` 记录项目引用信息及概念 DOI。Zenodo "
+"的每条版本记录会列出该版本的 DOI。"
 
 #~ msgid ""
 #~ "Cite the Zenodo archive when you use q2m3 in"
@@ -144,3 +146,11 @@ msgstr ""
 #~ "在研究中使用 q2m3 时，请引用 Zenodo 归档。概念 DOI 标识跨版本的项目。版本 DOI"
 #~ " 标识产生结果的确切代码。``CITATION.cff`` 列出项目引用信息及 ``v0.1.1`` 的 DOI "
 #~ "`10.5281/zenodo.20114946 <https://doi.org/10.5281/zenodo.20114946>`_。"
+
+#~ msgid ""
+#~ "The project supports fixed point-charge embedding, "
+#~ "Monte Carlo solvation, and quantum resource estimates. "
+#~ "It does not include polarizable MM or an "
+#~ "SQD-MC loop. The SQD implementation uses a "
+#~ "classical simulator."
+#~ msgstr "项目支持固定点电荷嵌入、Monte Carlo 溶剂化和量子资源估算。它不包含可极化 MM 或 SQD-MC 循环。SQD 实现使用经典模拟器。"

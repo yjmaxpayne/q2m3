@@ -11,7 +11,7 @@ The diagram shows their main computational dependencies.
 
    flowchart TB
        accTitle: q2m3 package architecture
-       accDescr: Fragment interaction workflows call the integral SQD solver and core resource estimates. Solvation retains a separate Catalyst and Monte Carlo path.
+       accDescr: Fragment interaction workflows call the integral SQD solver and core resource estimates. Solvation runs Monte Carlo with Catalyst QPE circuits or with SQD. SQD and solvation share the MM environment model.
 
        user["User scripts"]
        fragments["fragments<br/>counterpoise, AVAS, references, reports"]
@@ -22,6 +22,7 @@ The diagram shows their main computational dependencies.
        sampling["sampling<br/>water geometry, MC moves, MM terms"]
        profiling["profiling<br/>memory, timing, IR diagnostics"]
        utils["utils<br/>I/O and plotting"]
+       environment["environment<br/>solvent species, MM environment, PE parameters"]
 
        user --> fragments
        user --> sqd
@@ -32,11 +33,14 @@ The diagram shows their main computational dependencies.
        fragments --> sqd
        fragments --> core
        sqd --> interfaces
+       sqd --> environment
        core --> interfaces
        solvation --> core
        solvation --> interfaces
        solvation --> sampling
        solvation --> profiling
+       solvation --> sqd
+       solvation --> environment
 
 .. list-table::
    :header-rows: 1
@@ -50,7 +54,10 @@ The diagram shows their main computational dependencies.
    * - ``q2m3.core``
      - QPE circuits, QM/MM orchestration, RDMs, quantum resource estimates, and device selection.
    * - ``q2m3.interfaces``
-     - Chemistry conversion, fixed-MO embedding, and density matrices.
+     - Chemistry conversion, fixed-MO embedding, the cppe polarizable-embedding adapter,
+       embedding frames, and density matrices.
+   * - ``q2m3.environment``
+     - Solvent species, placed molecules, PE parameters, and the MM environment model.
    * - ``q2m3.solvation``
      - Catalyst circuit construction, IR caching, MC execution, and solvation analysis.
    * - ``q2m3.sampling``
@@ -170,7 +177,10 @@ SQD entry points
 The geometry entry constructs a vacuum RHF frame, active-space integrals, and a CCSD seed.
 The integral entry accepts those data with an authenticated ``IntegralContext`` and ``CCSDSeed``.
 Fragments uses the integral entry with its AVAS-selected subsystem Hamiltonians.
-Both entries share the SQD executor.
+The embedded entry ``run_sqd_embedded`` builds a vacuum or relaxed frame in an MM environment.
+It repeats the active-space solve until the QM density and the environment response are self-consistent.
+The geometry and integral entries share the SQD executor.
+With ``solver="sqd"``, the embedded entry calls the same executor.
 
 The executor checks frame and Hamiltonian hashes, tensor shapes, symmetries, constants, energies, and residuals.
 It applies a shared wall deadline and polls process-tree RSS.

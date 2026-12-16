@@ -13,8 +13,9 @@ chemistry side and TIP3P/SPC/E-style point charges for explicit water
 environments. q2m3 stores energies in Hartree internally. The unit kcal/mol
 appears only after an explicit conversion.
 
-The current embedding model is electrostatic point-charge embedding. It does
-not include a polarizable MM force field or advanced solvent response model.
+The default embedding model is electrostatic point-charge embedding. The SQD
+path can also use polarizable embedding (PE) through ``run_sqd_embedded`` and
+SQD Monte Carlo with ``model="pe"``. The QPE path uses point charges only.
 
 QPE Workflow
 ------------

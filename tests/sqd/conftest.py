@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import importlib.util
+from pathlib import Path
 
+import numpy as np
 import pytest
+
+S66_18 = Path(__file__).parents[1] / "data" / "third_party" / "s66_18_water_pyridine.xyz"
 
 
 def pytest_runtest_setup(item):
@@ -28,3 +32,31 @@ def sqd_modules():
 
     _require_sqd_extra()
     return tuple(importlib.import_module(name) for name in ("ffsim", "qiskit_addon_sqd"))
+
+
+def _atoms() -> list[tuple[str, np.ndarray]]:
+    """Atoms of the S66 #18 water-pyridine dimer: water first, then pyridine."""
+    rows = [line.split() for line in S66_18.read_text().splitlines()[2:] if line.strip()]
+    return [(r[0], np.array([float(x) for x in r[1:4]])) for r in rows]
+
+
+@pytest.fixture(scope="module")
+def water_env():
+    """One PE water placed on the S66 #18 water geometry."""
+    from q2m3.environment import PE_WATER_PNA6W1, MMEnvironment, PlacedMolecule
+    from q2m3.environment import _kabsch_rotation as kabsch_rotation
+
+    target = np.array([xyz for _, xyz in _atoms()[:3]])
+    rotation = kabsch_rotation(PE_WATER_PNA6W1.local_coords, target)
+    return MMEnvironment((PlacedMolecule(PE_WATER_PNA6W1, rotation, target[0]),))
+
+
+@pytest.fixture(scope="module")
+def pyridine_631gs():
+    """S66 #18 pyridine in 6-31G*."""
+    from q2m3.molecule import MoleculeConfig
+
+    atoms = _atoms()[3:]
+    return MoleculeConfig(
+        "pyridine", [a for a, _ in atoms], [x.tolist() for _, x in atoms], 0, 6, 6, "6-31g*"
+    )

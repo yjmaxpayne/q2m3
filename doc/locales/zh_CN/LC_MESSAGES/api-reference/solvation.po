@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.3.1.dev4+g562f6c352\n"
+"Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-11-24 05:30+0800\n"
-"PO-Revision-Date: 2026-11-23 21:30+0000\n"
+"POT-Creation-Date: 2026-12-15 07:00+0800\n"
+"PO-Revision-Date: 2026-12-14 23:00+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -45,10 +45,10 @@ msgstr "溶剂化模拟的分子体系配置。"
 #: q2m3.solvation.ir_cache.cache_path_for_config q2m3.solvation.ir_cache.compute_cache_key
 #: q2m3.solvation.ir_cache.is_cache_available q2m3.solvation.mc_loop.MCResult
 #: q2m3.solvation.orchestrator.replay_quantum_trajectory
-#: q2m3.solvation.solvent.SolventModel.get_lj_params
 #: q2m3.solvation.solvent.SolventMolecule.from_state_vector
 #: q2m3.solvation.solvent.molecules_to_state_array q2m3.solvation.solvent.state_array_to_molecules
-#: q2m3.solvation.statistics.TimingData q2m3.solvation.statistics.create_timing_data_from_result
+#: q2m3.solvation.sqd_mc.run_sqd_solvation q2m3.solvation.statistics.TimingData
+#: q2m3.solvation.statistics.create_timing_data_from_result
 #: q2m3.solvation.statistics.create_timing_table
 #: q2m3.solvation.structure_analysis.coordination_by_cutoff
 #: q2m3.solvation.structure_analysis.load_state_trajectory_csv
@@ -73,8 +73,8 @@ msgstr "便于阅读的标识符"
 
 #: of q2m3.solvation.circuit_builder.QPECircuitBundle q2m3.solvation.config.MoleculeConfig
 #: q2m3.solvation.config.QPEConfig q2m3.solvation.config.SolvationConfig
-#: q2m3.solvation.solvent.MMGeometryReport q2m3.solvation.solvent.SolventAtom
-#: q2m3.solvation.solvent.SolventModel q2m3.solvation.solvent.SolventMolecule
+#: q2m3.solvation.ensemble.BlockStandardError q2m3.solvation.ensemble.EnsembleSummary
+#: q2m3.solvation.solvent.MMGeometryReport q2m3.solvation.solvent.SolventMolecule
 #: q2m3.solvation.sqd_mc.SQDMCResult q2m3.solvation.sqd_mc.SQDSolvationConfig
 #: q2m3.solvation.sqd_mc.SQDSolvationConfig.acceptance_uses_hf_reference
 msgid "type"
@@ -82,8 +82,7 @@ msgstr "类型"
 
 #: of q2m3.solvation.circuit_builder.QPECircuitBundle:67
 #: q2m3.solvation.circuit_builder.QPECircuitBundle:79 q2m3.solvation.config.MoleculeConfig:7
-#: q2m3.solvation.config.MoleculeConfig:43 q2m3.solvation.solvent.SolventAtom:7
-#: q2m3.solvation.solvent.SolventModel:10 q2m3.solvation.solvent.SolventModel:22
+#: q2m3.solvation.config.MoleculeConfig:43
 msgid "str"
 msgstr "str"
 
@@ -115,7 +114,8 @@ msgstr "分子总电荷（必填，无默认值）"
 #: q2m3.solvation.config.QPEConfig:7 q2m3.solvation.config.QPEConfig:13
 #: q2m3.solvation.config.QPEConfig:19 q2m3.solvation.config.QPEConfig:43
 #: q2m3.solvation.config.SolvationConfig:41 q2m3.solvation.config.SolvationConfig:47
-#: q2m3.solvation.config.SolvationConfig:77 q2m3.solvation.sqd_mc.SQDSolvationConfig:16
+#: q2m3.solvation.config.SolvationConfig:77 q2m3.solvation.ensemble.EnsembleSummary:20
+#: q2m3.solvation.ensemble.EnsembleSummary:26 q2m3.solvation.sqd_mc.SQDSolvationConfig:16
 #: q2m3.solvation.sqd_mc.SQDSolvationConfig:22 q2m3.solvation.sqd_mc.SQDSolvationConfig:52
 #: q2m3.solvation.sqd_mc.SQDSolvationConfig:64
 msgid "int"
@@ -145,12 +145,11 @@ msgstr "验证配置的一致性。"
 #: q2m3.solvation.config.SolvationConfig.validate q2m3.solvation.ir_cache.cache_path_for_config
 #: q2m3.solvation.ir_cache.compute_cache_key q2m3.solvation.ir_cache.default_cache_dir
 #: q2m3.solvation.ir_cache.is_cache_available q2m3.solvation.orchestrator.replay_quantum_trajectory
-#: q2m3.solvation.solvent.SolventModel.get_lj_params
 #: q2m3.solvation.solvent.SolventMolecule.from_state_vector
 #: q2m3.solvation.solvent.SolventMolecule.get_charges
 #: q2m3.solvation.solvent.SolventMolecule.to_state_vector
 #: q2m3.solvation.solvent.molecules_to_state_array q2m3.solvation.solvent.state_array_to_molecules
-#: q2m3.solvation.statistics.create_timing_data_from_result
+#: q2m3.solvation.sqd_mc.run_sqd_solvation q2m3.solvation.statistics.create_timing_data_from_result
 #: q2m3.solvation.statistics.create_timing_table
 #: q2m3.solvation.structure_analysis.coordination_by_cutoff
 #: q2m3.solvation.structure_analysis.load_state_trajectory_csv
@@ -189,7 +188,8 @@ msgstr "测量次数（0 = 解析计算，>0 = 采样）"
 msgid "Optional seed for shot-based device sampling reproducibility"
 msgstr "用于复现设备采样结果的可选随机种子"
 
-#: of q2m3.solvation.config.QPEConfig:25
+#: of q2m3.solvation.config.QPEConfig:25 q2m3.solvation.ensemble.BlockStandardError:27
+#: q2m3.solvation.ensemble.BlockStandardError:34
 msgid "int | None"
 msgstr "int | None"
 
@@ -201,10 +201,10 @@ msgstr "目标能量分辨率，单位为 Hartree"
 #: q2m3.solvation.circuit_builder.QPECircuitBundle:37 q2m3.solvation.config.QPEConfig:31
 #: q2m3.solvation.config.QPEConfig:37 q2m3.solvation.config.SolvationConfig:53
 #: q2m3.solvation.config.SolvationConfig:59 q2m3.solvation.config.SolvationConfig:65
-#: q2m3.solvation.config.SolvationConfig:71 q2m3.solvation.solvent.MMGeometryReport:8
-#: q2m3.solvation.solvent.MMGeometryReport:15 q2m3.solvation.solvent.MMGeometryReport:22
-#: q2m3.solvation.solvent.SolventAtom:19 q2m3.solvation.solvent.SolventAtom:25
-#: q2m3.solvation.solvent.SolventAtom:31 q2m3.solvation.sqd_mc.SQDSolvationConfig:28
+#: q2m3.solvation.config.SolvationConfig:71 q2m3.solvation.ensemble.BlockStandardError:7
+#: q2m3.solvation.ensemble.EnsembleSummary:7 q2m3.solvation.ensemble.EnsembleSummary:14
+#: q2m3.solvation.solvent.MMGeometryReport:8 q2m3.solvation.solvent.MMGeometryReport:15
+#: q2m3.solvation.solvent.MMGeometryReport:22 q2m3.solvation.sqd_mc.SQDSolvationConfig:28
 #: q2m3.solvation.sqd_mc.SQDSolvationConfig:34 q2m3.solvation.sqd_mc.SQDSolvationConfig:40
 #: q2m3.solvation.sqd_mc.SQDSolvationConfig:46
 msgid "float"
@@ -326,7 +326,7 @@ msgstr "bool"
 msgid "Directory for Catalyst LLVM IR cache, or None for the default cache path"
 msgstr "Catalyst LLVM IR 缓存目录；设为 None 时使用默认缓存路径"
 
-#: of q2m3.solvation.config.SolvationConfig:89
+#: of q2m3.solvation.config.SolvationConfig:89 q2m3.solvation.ensemble.BlockStandardError:41
 msgid "str | None"
 msgstr "str | None"
 
@@ -408,7 +408,7 @@ msgstr "完整的溶剂化模拟配置"
 msgid "Whether to display energy trajectory plots"
 msgstr "是否显示能量轨迹图"
 
-#: ../../source/api-reference/solvation.rst
+#: ../../source/api-reference/solvation.rst of q2m3.solvation.sqd_mc.run_sqd_solvation
 msgid "Returns"
 msgstr "返回值"
 
@@ -463,8 +463,8 @@ msgid "Initial vacuum + shift coefficients"
 msgstr "初始真空系数加平移系数"
 
 #: of q2m3.solvation.circuit_builder.QPECircuitBundle:13 q2m3.solvation.solvent.SolventMolecule:13
-#: q2m3.solvation.solvent.SolventMolecule:19 q2m3.solvation.sqd_mc.SQDMCResult:25
-#: q2m3.solvation.sqd_mc.SQDMCResult:32
+#: q2m3.solvation.solvent.SolventMolecule:19 q2m3.solvation.sqd_mc.SQDMCResult:29
+#: q2m3.solvation.sqd_mc.SQDMCResult:36 q2m3.solvation.sqd_mc.SQDMCResult:73
 msgid "numpy.ndarray"
 msgstr "numpy.ndarray"
 
@@ -869,7 +869,7 @@ msgstr "每次 MC 尝试的能量评估函数。签名：(solvent_states, qm_coo
 msgid "mc_loop(initial_solvents, qm_coords, seed, initial_energy) -> MCResult"
 msgstr "mc_loop(initial_solvents, qm_coords, seed, initial_energy) -> MCResult"
 
-#: ../../source/api-reference/solvation.rst
+#: ../../source/api-reference/solvation.rst of q2m3.solvation.sqd_mc.run_sqd_solvation
 msgid "Raises"
 msgstr "异常"
 
@@ -903,14 +903,6 @@ msgstr "摘要声明，用于每个 SQD 子空间都覆盖完整 CI 空间的运
 msgid "Environment variables that must equal ``\"1\"`` before an SQD run."
 msgstr "SQD 运行前必须等于 ``\"1\"`` 的环境变量。"
 
-#: of q2m3.solvation.sqd_mc.SubspaceDomainError:1
-msgid "Raised when the SQD subspace is smaller than the full CI space."
-msgstr "SQD 子空间小于完整 CI 空间时抛出。"
-
-#: of q2m3.solvation.sqd_mc.SubspaceDomainError:3
-msgid "A Monte Carlo step raises this error unless ``SQDSolvationConfig.allow_partial_subspace`` is True."
-msgstr "除非 ``SQDSolvationConfig.allow_partial_subspace`` 为 True，否则蒙特卡洛步会抛出此错误。"
-
 #: of q2m3.solvation.sqd_mc.SQDSolvationConfig:1
 msgid "Settings for an SQD-driven Monte Carlo solvation run."
 msgstr "由 SQD 驱动的蒙特卡洛溶剂化运行的设置。"
@@ -930,8 +922,8 @@ msgid "q2m3.molecule.MoleculeConfig"
 msgstr "q2m3.molecule.MoleculeConfig"
 
 #: of q2m3.solvation.sqd_mc.SQDSolvationConfig:14
-msgid "Number of TIP3P water molecules."
-msgstr "TIP3P 水分子数。"
+msgid "Number of solvent molecules (the name is kept for the loop protocol)."
+msgstr "溶剂分子数（为兼容循环协议保留该名称）。"
 
 #: of q2m3.solvation.sqd_mc.SQDSolvationConfig:20
 msgid "Number of Monte Carlo steps after the initial evaluation."
@@ -987,6 +979,58 @@ msgid ""
 "``SubspaceDomainError``."
 msgstr "为 False 时，SQD 子空间小于完整 CI 空间的步会抛出 ``SubspaceDomainError``。"
 
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:88
+msgid "Solvent species (``q2m3.environment.SolventSpecies``)."
+msgstr "溶剂物种（``q2m3.environment.SolventSpecies``）。"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:90
+msgid "SolventSpecies"
+msgstr "SolventSpecies"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:94
+msgid "QM-MM model, ``\"point_charge\"`` or ``\"pe\"`` (needs PE parameters)."
+msgstr "QM-MM 模型，取 ``\"point_charge\"`` 或 ``\"pe\"`` （需要 PE 参数）。"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:96
+msgid "Literal['point_charge', 'pe']"
+msgstr "Literal['point_charge', 'pe']"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:100
+msgid "Orbital frame, ``\"vacuum\"`` or ``\"relaxed\"``."
+msgstr "轨道 frame，取 ``\"vacuum\"`` 或 ``\"relaxed\"``。"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:102
+msgid "Literal['vacuum', 'relaxed']"
+msgstr "Literal['vacuum', 'relaxed']"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:106
+msgid "cppe options; only for ``model=\"pe\"``."
+msgstr "cppe 选项，仅用于 ``model=\"pe\"``。"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:108
+msgid "Mapping[str, Any] | None"
+msgstr "Mapping[str, Any] | None"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:112
+msgid "Active space (``ActiveSpaceSpec``), or None for the contiguous window of ``molecule``."
+msgstr "活性空间（``ActiveSpaceSpec``）。为 None 时使用 ``molecule`` 的连续窗口。"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:115
+msgid "ActiveSpaceSpec | None"
+msgstr "ActiveSpaceSpec | None"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig:117
+msgid ""
+"With ``active=None``, ``model=\"point_charge\"`` and ``frame=\"vacuum\"`` each step calls "
+"``q2m3.sqd.run_sqd``. Every other setting calls ``q2m3.sqd.run_sqd_embedded``."
+msgstr ""
+"设置为 ``active=None``、``model=\"point_charge\"`` 与 ``frame=\"vacuum\"`` 时，每步调用 "
+"``q2m3.sqd.run_sqd``。其他设置都调用 ``q2m3.sqd.run_sqd_embedded``。"
+
+#: of q2m3.solvation.sqd_mc.SQDSolvationConfig.uses_run_sqd:1
+msgid "True if each step calls ``run_sqd``; False if it calls ``run_sqd_embedded``."
+msgstr "每步调用 ``run_sqd`` 时为 True，调用 ``run_sqd_embedded`` 时为 False。"
+
 #: of q2m3.solvation.sqd_mc.SQDSolvationConfig.kt:1
 msgid "Thermal energy k_B * T in Hartree."
 msgstr "热能 k_B * T，单位为 Hartree。"
@@ -1009,13 +1053,19 @@ msgstr "本配置对象。"
 
 #: of q2m3.solvation.sqd_mc.SQDSolvationConfig.validate:5
 msgid ""
-"If a count, step, distance or temperature is not positive,     if ``embedding_mode`` is unknown, "
-"if an element has no QM-MM     Lennard-Jones parameters, if no solute atom has epsilon > 0,     "
-"if the platform is not Linux x86_64,     or if a thread variable in ``THREAD_VARIABLES`` is not "
-"``\"1\"``."
+"If a count, step, distance or temperature is not positive,     if ``embedding_mode``, ``model`` "
+"or ``frame`` is unknown, if the     ``(embedding_mode, model, frame)`` row is not legal "
+"(``\"diagonal\"``     needs ``\"point_charge\"`` and ``\"vacuum\"``), if ``active`` is set with"
+"     ``\"diagonal\"``, if ``model=\"pe\"`` and the solvent has no PE parameters,     if "
+"``pe_options`` is set without ``model=\"pe\"``, if an element has no QM-MM     Lennard-Jones "
+"parameters, if no solute atom has epsilon > 0,     if the platform is not Linux x86_64,     or if"
+" a thread variable in ``THREAD_VARIABLES`` is not ``\"1\"``."
 msgstr ""
-"计数、步长、距离或温度不为正时；``embedding_mode`` 未知时；某元素没有 QM-MM Lennard-Jones 参数时；没有溶质原子的 epsilon > 0 时；平台不是 "
-"Linux x86_64 时；或 ``THREAD_VARIABLES`` 中某个线程变量不为 ``\"1\"`` 时。"
+"以下任一情况：计数、步长、距离或温度不为正；``embedding_mode``、``model`` 或 ``frame`` 未知；``(embedding_mode, model, "
+"frame)`` 组合不合法（``\"diagonal\"`` 需要 ``\"point_charge\"`` 与 ``\"vacuum\"``）；``active`` 与 "
+"``\"diagonal\"`` 同时设置；``model=\"pe\"`` 但溶剂没有 PE 参数；设置了 ``pe_options`` 但不是 ``model=\"pe\"``；某个元素没有"
+" QM-MM Lennard-Jones 参数；没有溶质原子的 epsilon > 0；平台不是 Linux x86_64；``THREAD_VARIABLES`` 中某个线程变量不为 "
+"``\"1\"``。"
 
 #: of q2m3.solvation.sqd_mc.SQDMCResult:1
 msgid "Result of ``run_sqd_solvation``."
@@ -1038,40 +1088,77 @@ msgid "q2m3.solvation.energy.StepResult"
 msgstr "q2m3.solvation.energy.StepResult"
 
 #: of q2m3.solvation.sqd_mc.SQDMCResult:17
-msgid "SQD result (``q2m3.sqd.SQDResult``) of every Monte Carlo trial."
-msgstr "每次蒙特卡洛试探的 SQD 结果（``q2m3.sqd.SQDResult``）。"
+msgid ""
+"SQD result (``q2m3.sqd.SQDResult``) of every Monte Carlo trial. None for a trial that the QM-MM "
+"partition check rejected. The ``unique_dets_vs_shots`` curve of each kept result, and of the "
+"inner ``sqd_result`` of an embedded result, holds at most 256 log-spaced points of the solver "
+"curve, first and last point included."
+msgstr ""
+"每个蒙特卡洛试探的 SQD 结果（``q2m3.sqd.SQDResult``）。被 QM-MM 分区检查拒绝的试探为 None。保留结果的 ``unique_dets_vs_shots`` "
+"曲线，以及嵌入结果内层 ``sqd_result`` 的该曲线，最多保留求解器曲线上按对数间隔取的 256 个点，含首点与末点。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:19
+#: of q2m3.solvation.sqd_mc.SQDMCResult:23
 msgid "tuple[Any, ...]"
 msgstr "tuple[Any, ...]"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:23
+#: of q2m3.solvation.sqd_mc.SQDMCResult:27
 msgid "Metropolis decision of every step, shape (n_mc_steps,)."
 msgstr "每一步的 Metropolis 判定，形状为 (n_mc_steps,)。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:29
+#: of q2m3.solvation.sqd_mc.SQDMCResult:33
 msgid ""
 "Nearest QM-MM atom distance in Angstrom of the configuration after each step's decision, shape "
 "(n_mc_steps,)."
 msgstr "每步判定后构型中 QM-MM 原子的最近距离，单位为埃，形状为 (n_mc_steps,)。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:36
+#: of q2m3.solvation.sqd_mc.SQDMCResult:40
 msgid ""
 "One entry per pair of adjacent accepted states whose gap ``sqd_energy - baseline_energy`` changes"
 " by more than kT. Filled only when partial subspaces are allowed."
 msgstr "相邻两个被接受状态的差值 ``sqd_energy - baseline_energy`` 变化超过 kT 时，每对记录一项。只在允许部分子空间时填充。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:40
+#: of q2m3.solvation.sqd_mc.SQDMCResult:44
 msgid "tuple[dict[str, float], ...]"
 msgstr "tuple[dict[str, float], ...]"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:44
+#: of q2m3.solvation.sqd_mc.SQDMCResult:48
 msgid "Domain, energy model, seeds, embedding mode and thread settings."
 msgstr "域、能量模型、种子、嵌入模式与线程设置。"
 
-#: of q2m3.solvation.sqd_mc.SQDMCResult:46
+#: of q2m3.solvation.sqd_mc.SQDMCResult:50
 msgid "dict[str, Any]"
 msgstr "dict[str, Any]"
+
+#: of q2m3.solvation.sqd_mc.SQDMCResult:54
+msgid ""
+"Minimum singular value of the overlap between the active orbitals of each trial and of the last "
+"accepted state before it, shape (n_mc_steps,). None for the ``run_sqd`` route, whose orbitals do "
+"not change."
+msgstr "每个试探的活性轨道与其之前最后一个已接受状态的活性轨道之间重叠矩阵的最小奇异值，形状为 (n_mc_steps,)。``run_sqd`` 路径的轨道不变，该值为 None。"
+
+#: of q2m3.solvation.sqd_mc.SQDMCResult:58 q2m3.solvation.sqd_mc.SQDMCResult:65
+#: q2m3.solvation.sqd_mc.SQDMCResult:80
+msgid "numpy.ndarray | None"
+msgstr "numpy.ndarray | None"
+
+#: of q2m3.solvation.sqd_mc.SQDMCResult:62
+msgid ""
+"Steps of the self-consistent embedding loop of each trial, summed over all stages, shape "
+"(n_mc_steps,). None for the ``run_sqd`` route."
+msgstr "每个试探的自洽嵌入环路步数，对所有阶段求和，形状为 (n_mc_steps,)。``run_sqd`` 路径为 None。"
+
+#: of q2m3.solvation.sqd_mc.SQDMCResult:69
+msgid ""
+"Peak resident set size in MB after each trial, shape (n_mc_steps,): the larger of this process "
+"and its largest waited-for child process. The value is a high-water mark since process start, so "
+"it never decreases."
+msgstr "每个试探之后的峰值驻留集大小（MB），形状为 (n_mc_steps,)：取本进程与已等待的最大子进程中的较大值。该值是自进程启动以来的高水位值，因此不会减小。"
+
+#: of q2m3.solvation.sqd_mc.SQDMCResult:77
+msgid ""
+"True for each trial that the QM-MM partition check rejected before the solver, shape "
+"(n_mc_steps,). None for the ``run_sqd`` route."
+msgstr "在调用求解器之前被 QM-MM 分区检查拒绝的试探为 True，形状为 (n_mc_steps,)。``run_sqd`` 路径为 None。"
 
 #: of q2m3.solvation.sqd_mc.create_sqd_step_callback:1
 msgid "Create a Monte Carlo step callback that evaluates the QM energy with SQD."
@@ -1081,24 +1168,28 @@ msgstr "创建用 SQD 计算 QM 能量的蒙特卡洛步回调。"
 msgid "Run settings."
 msgstr "运行设置。"
 
-#: of q2m3.solvation.sqd_mc.create_sqd_step_callback:4 q2m3.solvation.sqd_mc.run_sqd_solvation:7
+#: of q2m3.solvation.sqd_mc.create_sqd_step_callback:4
 msgid ""
-"Callable with the signature of ``q2m3.sqd.run_sqd``. None loads ``run_sqd`` from the ``sqd`` "
-"extra."
-msgstr "签名与 ``q2m3.sqd.run_sqd`` 相同的可调用对象。设为 None 时从 ``sqd`` extra 加载 ``run_sqd``。"
-
-#: of q2m3.solvation.sqd_mc.create_sqd_step_callback:7
-msgid ""
-"Callback ``(solvent_states, qm_coords) -> StepResult``. ``qm_coords`` can be flat or of shape "
-"(n_qm, 3), in Angstrom. Exceptions from the solver propagate unchanged. The kept SQD result has "
-"its ``unique_dets_vs_shots`` curve reduced to at most 256 log-spaced points, including the first "
-"and last points. All other fields are unchanged."
+"Callable with the signature of the entry that ``config`` selects: ``q2m3.sqd.run_sqd`` if "
+"``config.uses_run_sqd``, else ``q2m3.sqd.run_sqd_embedded``. None loads that entry from the "
+"``sqd`` extra."
 msgstr ""
-"回调 ``(solvent_states, qm_coords) -> StepResult``。``qm_coords`` 可以是一维数组，也可以是形状为 (n_qm, 3) "
-"的数组，单位为埃。求解器抛出的异常原样向上传播。保留的 SQD 结果中，``unique_dets_vs_shots`` "
-"曲线按对数间隔降采样到最多 256 点，保留首点与末点。其他字段不变。"
+"与 ``config`` 所选入口签名相同的可调用对象：``config.uses_run_sqd`` 为真时是 ``q2m3.sqd.run_sqd``，否则是 "
+"``q2m3.sqd.run_sqd_embedded``。为 None 时从 ``sqd`` extra 加载该入口。"
 
-#: of q2m3.solvation.sqd_mc.create_sqd_step_callback:13 q2m3.solvation.sqd_mc.run_sqd_solvation:15
+#: of q2m3.solvation.sqd_mc.create_sqd_step_callback:8
+msgid ""
+"Callback ``(solvent_states, qm_coords) -> StepResult``. The embedded entry always uses the "
+"coordinates of ``config.molecule``. ``qm_coords`` can be flat or of shape (n_qm, 3), in Angstrom."
+" Exceptions from the solver propagate unchanged. The kept SQD result has its "
+"``unique_dets_vs_shots`` curve reduced to at most 256 log-spaced points, including the first and "
+"last points. All other fields are unchanged."
+msgstr ""
+"回调 ``(solvent_states, qm_coords) -> StepResult``。嵌入入口始终使用 ``config.molecule`` 的坐标。``qm_coords`` "
+"可以是一维数组或形状为 (n_qm, 3) 的数组，单位为埃。求解器的异常原样传播。保留的 SQD 结果的 ``unique_dets_vs_shots`` 曲线缩减为最多 256 "
+"个对数间隔的点，包含首点与末点。其他字段不变。"
+
+#: of q2m3.solvation.sqd_mc.create_sqd_step_callback:15 q2m3.solvation.sqd_mc.run_sqd_solvation:20
 msgid "If ``solver`` is None and the ``sqd`` extra is not installed."
 msgstr "``solver`` 为 None 且未安装 ``sqd`` extra 时。"
 
@@ -1112,23 +1203,54 @@ msgid ""
 "Monte Carlo loop uses its own generator."
 msgstr "初始水分子环用 ``config.random_seed`` 重设全局 ``np.random`` 状态的种子。蒙特卡洛循环使用自己的随机数生成器。"
 
+#: of q2m3.solvation.sqd_mc.run_sqd_solvation:7
+msgid ""
+"Callable with the signature of the entry that ``config`` selects (see "
+"``create_sqd_step_callback``). None loads that entry from the ``sqd`` extra."
+msgstr "与 ``config`` 所选入口签名相同的可调用对象（见 ``create_sqd_step_callback``）。为 None 时从 ``sqd`` extra 加载该入口。"
+
 #: of q2m3.solvation.sqd_mc.run_sqd_solvation:10
-msgid "Per-step SQD results, Monte Carlo decisions and run provenance."
-msgstr "每步的 SQD 结果、蒙特卡洛判定与运行来源记录。"
+msgid ""
+"Per-step SQD results, Monte Carlo decisions and run provenance. With ``model=\"pe\"`` the quantum"
+" term of each step is E(QM+PE) minus the environment-only polarization of the same configuration."
+" The solvent-solvent term always uses the classical charges and site LJ of ``config.solvent``. "
+"``provenance[\"parameter_sets\"]`` names the parameters of each term."
+msgstr ""
+"每步的 SQD 结果、蒙特卡洛决策与运行来源记录。``model=\"pe\"`` 时，每步的量子项为 E(QM+PE) 减去同一构型的仅环境极化能。溶剂–溶剂项始终使用 "
+"``config.solvent`` 的经典电荷与位点 LJ。``provenance[\"parameter_sets\"]`` 列出每一项所用的参数。"
 
-#: of q2m3.solvation.sqd_mc.run_sqd_solvation:12
-msgid "If ``config.validate()`` fails."
-msgstr "``config.validate()`` 失败时。"
+#: of q2m3.solvation.sqd_mc.run_sqd_solvation:16
+msgid ""
+"If ``config.validate()`` fails, or if the embedded route has an     initial configuration that "
+"fails the QM-MM partition check."
+msgstr "``config.validate()`` 失败，或嵌入路径的初始构型未通过 QM-MM 分区检查。"
 
-#: of q2m3.solvation.sqd_mc.run_sqd_solvation:13
+#: of q2m3.solvation.sqd_mc.run_sqd_solvation:17
 msgid ""
 "If a step has a partial subspace that is not allowed.     The initial configuration is checked "
 "before the first Monte Carlo step."
 msgstr "某一步出现不被允许的部分子空间时。初始构型在第一个蒙特卡洛步之前检查。"
 
-#: of q2m3.solvation.sqd_mc.run_sqd_solvation:14
+#: of q2m3.solvation.sqd_mc.run_sqd_solvation:18
 msgid "If an SQD step does not complete with a finite energy."
 msgstr "某个 SQD 步没有以有限能量完成时。"
+
+#: of q2m3.solvation.sqd_mc.run_sqd_solvation:19
+msgid ""
+"If the embedded route has a step whose active-space     overlap with the last accepted state is "
+"below 0.9. The check runs after     the Monte Carlo loop. An overlap in [0.9, 0.999) emits a "
+"``RuntimeWarning``."
+msgstr "嵌入路径中某步与上一个已接受状态的活性空间重叠小于 0.9。该检查在蒙特卡洛循环结束后运行。重叠在 [0.9, 0.999) 内时发出 ``RuntimeWarning``。"
+
+#: of q2m3.solvation.sqd_mc.run_sqd_solvation:22
+msgid ""
+"Every exception from the solver, the SCF, the PE loop or the induced dipoles stops the run. A "
+"failed step is never counted as a rejected move. On the embedded route, a trial that fails the "
+"QM-MM partition check is the only exception: the solver is not called and Metropolis rejects the "
+"trial (``guard_rejected``)."
+msgstr ""
+"求解器、SCF、PE 环路或诱导偶极的任何异常都终止运行。失败的步不计为被拒绝的移动。唯一的例外在嵌入路径上：未通过 QM-MM 分区检查的试探不调用求解器，由 Metropolis "
+"拒绝（``guard_rejected``）。"
 
 #: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:1
 msgid "Render a Markdown summary of an SQD Monte Carlo run."
@@ -1137,19 +1259,23 @@ msgstr "渲染 SQD 蒙特卡洛运行的 Markdown 摘要。"
 #: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:3
 msgid ""
 "The summary lists the acceptance rate, the step count, the smallest nearest QM-MM distance of the"
-" configurations kept after each step, and per step the SQD error against the classical baseline "
-"with the baseline tier and method."
-msgstr "摘要列出接受率、步数、每步后保留构型的 QM-MM 最近距离的最小值，以及每一步相对经典基线的 SQD 误差及该基线的层级与方法。"
+" configurations kept after each step, the charge sets, seeds, loop iterations, wall clock, the "
+"``detect_equilibration`` drift of the finite trial energies, and per step the SQD error in mHa "
+"against the classical baseline with the baseline tier and method (\"-\" when the step has no "
+"baseline)."
+msgstr ""
+"摘要列出接受率、步数、每步后保留构型的 QM-MM 最近距离的最小值、两套电荷、seed、环路迭代数、耗时、有限试探能量的 ``detect_equilibration`` "
+"漂移，以及每一步相对经典基线的 SQD 误差（单位 mHa）及该基线的层级与方法（该步没有基线时显示 \"-\"）。"
 
-#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:7
+#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:9
 msgid "Output of ``run_sqd_solvation``."
 msgstr "``run_sqd_solvation`` 的输出。"
 
-#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:9
+#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:11
 msgid "Markdown text."
 msgstr "Markdown 文本。"
 
-#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:11
+#: of q2m3.solvation.sqd_mc.render_sqd_mc_summary:13
 msgid "If the text contains a term from ``q2m3.constants.BANNED_TERMS``     (case-insensitive)."
 msgstr "文本含有 ``q2m3.constants.BANNED_TERMS`` 中的词语（不区分大小写）时。"
 
@@ -1304,68 +1430,6 @@ msgstr ""
 "# Convert to Bohr for PySCF mm_coords_bohr = mm_coords * ANGSTROM_TO_BOHR mf = qmmm.mm_charge(mf,"
 " mm_coords_bohr, mm_charges)"
 
-#: of q2m3.solvation.solvent.SolventAtom:1
-msgid "Single atom in a solvent model."
-msgstr "溶剂模型中的单个原子。"
-
-#: of q2m3.solvation.solvent.SolventAtom:5
-msgid "Atomic symbol (e.g., \"O\", \"H\")"
-msgstr "原子符号（例如 \"O\"、\"H\"）"
-
-#: of q2m3.solvation.solvent.SolventAtom:11
-msgid "Position in molecule-fixed frame (Angstrom)"
-msgstr "分子固定坐标系中的位置（埃）"
-
-#: of q2m3.solvation.solvent.SolventAtom:13
-msgid "tuple[float, float, float]"
-msgstr "tuple[float, float, float]"
-
-#: of q2m3.solvation.solvent.SolventAtom:17
-msgid "Partial charge (elementary charge units)"
-msgstr "部分电荷（以元电荷为单位）"
-
-#: of q2m3.solvation.solvent.SolventAtom:23
-msgid "Lennard-Jones sigma parameter (Angstrom), 0 if no LJ"
-msgstr "Lennard-Jones sigma 参数（埃）；无 LJ 时为 0"
-
-#: of q2m3.solvation.solvent.SolventAtom:29
-msgid "Lennard-Jones epsilon parameter (kcal/mol), 0 if no LJ"
-msgstr "Lennard-Jones epsilon 参数（kcal/mol）；无 LJ 时为 0"
-
-#: of q2m3.solvation.solvent.SolventModel:1
-msgid "Solvent model definition containing geometry, charges, and LJ parameters."
-msgstr "包含几何结构、电荷和 LJ 参数的溶剂模型定义。"
-
-#: of q2m3.solvation.solvent.SolventModel:3
-msgid ""
-"This is an immutable data structure that defines a solvent type. Actual solvent molecule "
-"instances are represented by SolventMolecule."
-msgstr "这是定义溶剂类型的不可变数据结构。实际的溶剂分子实例由 SolventMolecule 表示。"
-
-#: of q2m3.solvation.solvent.SolventModel:8
-msgid "Model identifier (e.g., \"TIP3P\", \"SPC/E\")"
-msgstr "模型标识符（例如 \"TIP3P\"、\"SPC/E\"）"
-
-#: of q2m3.solvation.solvent.SolventModel:14
-msgid "Tuple of SolventAtom defining the molecule structure"
-msgstr "定义分子结构的 SolventAtom 元组"
-
-#: of q2m3.solvation.solvent.SolventModel:16
-msgid "tuple[q2m3.solvation.solvent.SolventAtom, ...]"
-msgstr "tuple[q2m3.solvation.solvent.SolventAtom, ...]"
-
-#: of q2m3.solvation.solvent.SolventModel:20
-msgid "Literature reference for the model parameters"
-msgstr "模型参数的文献引用"
-
-#: of q2m3.solvation.solvent.SolventModel.local_coords:1
-msgid "Local coordinates as (n_atoms, 3) array."
-msgstr "以 (n_atoms, 3) 数组表示的局部坐标。"
-
-#: of q2m3.solvation.solvent.SolventModel.get_lj_params:1
-msgid "Get (sigma, epsilon) for atom at given index."
-msgstr "获取指定索引原子的 (sigma, epsilon)。"
-
 #: of q2m3.solvation.solvent.SolventMolecule:1
 msgid "A solvent molecule instance with position and orientation."
 msgstr "具有位置和取向的溶剂分子实例。"
@@ -1375,8 +1439,8 @@ msgid "The solvent model (defines geometry and parameters)"
 msgstr "溶剂模型（定义几何结构和参数）"
 
 #: of q2m3.solvation.solvent.SolventMolecule:7
-msgid "q2m3.solvation.solvent.SolventModel"
-msgstr "q2m3.solvation.solvent.SolventModel"
+msgid "q2m3.environment.SolventModel"
+msgstr "q2m3.environment.SolventModel"
 
 #: of q2m3.solvation.solvent.SolventMolecule:11
 msgid "Center of mass position in Angstrom"
@@ -1623,6 +1687,34 @@ msgstr "将分子列表转换为形状为 (n_mol, 6) 的状态数组。"
 #: of q2m3.solvation.solvent.state_array_to_molecules:1
 msgid "Convert state array to list of molecules."
 msgstr "将状态数组转换为分子列表。"
+
+#: of q2m3.solvation.solvent.model_from_species:1
+msgid "Return the rigid-body ``SolventModel`` with the classical charges and LJ of a species."
+msgstr "返回带有该物种经典电荷与 LJ 参数的刚体 ``SolventModel``。"
+
+#: of q2m3.solvation.solvent.model_from_species:3
+msgid "Solvent species."
+msgstr "溶剂物种。"
+
+#: of q2m3.solvation.solvent.model_from_species:5
+msgid "Model with the species geometry, classical charges and site LJ parameters."
+msgstr "带有物种几何、经典电荷与位点 LJ 参数的模型。"
+
+#: of q2m3.solvation.solvent.environment_from_states:1
+msgid "Place one species per Monte Carlo state ``[x, y, z, roll, pitch, yaw]``."
+msgstr "按每个蒙特卡洛状态 ``[x, y, z, roll, pitch, yaw]`` 放置一个物种分子。"
+
+#: of q2m3.solvation.solvent.environment_from_states:3
+msgid "Solvent species of every molecule."
+msgstr "每个分子的溶剂物种。"
+
+#: of q2m3.solvation.solvent.environment_from_states:4
+msgid "State array of shape (n_mol, 6); positions in Angstrom, angles in radians."
+msgstr "形状为 (n_mol, 6) 的状态数组。位置单位为埃，角度单位为弧度。"
+
+#: of q2m3.solvation.solvent.environment_from_states:6
+msgid "Environment with the same site coordinates as ``state_array_to_molecules``."
+msgstr "位点坐标与 ``state_array_to_molecules`` 相同的环境。"
 
 #: ../../source/api-reference/solvation.rst:60
 msgid "IR Cache"
@@ -1966,6 +2058,146 @@ msgid "Convert a radial profile to CSV-ready dictionaries."
 msgstr "将径向分布转换为可写入 CSV 的字典。"
 
 #: ../../source/api-reference/solvation.rst:80
+msgid "Ensemble Statistics"
+msgstr "系综统计"
+
+#: ../../source/api-reference/solvation.rst:82
+msgid ""
+"``block_standard_error`` gives the block-averaged standard error of one correlated series. "
+"``ensemble_summary`` combines independent seeds after an equilibration segment. Its main standard"
+" error comes from the spread between seeds."
+msgstr "``block_standard_error`` 给出一条相关序列的分块平均标准误。``ensemble_summary`` 在平衡段之后合并独立种子。它的主标准误来自种子间的离散。"
+
+#: of q2m3.solvation.ensemble:1
+msgid "Block-averaged and between-seed standard errors for MC energy series."
+msgstr "MC 能量序列的分块平均标准误与种子间标准误。"
+
+#: of q2m3.solvation.ensemble:3
+msgid ""
+"The module depends only on NumPy. It does not detect or trim an equilibration segment: the caller"
+" gives the segment length."
+msgstr "本模块只依赖 NumPy。它不检测也不截去平衡段：平衡段长度由调用方给出。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:1
+msgid "Block-averaging result for one series."
+msgstr "一条序列的分块平均结果。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:5
+msgid "Mean of the whole series."
+msgstr "整条序列的均值。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:11
+msgid "Standard error of the mean, or None when ``flag`` is set."
+msgstr "均值的标准误；设置了 ``flag`` 时为 None。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:13 q2m3.solvation.ensemble.BlockStandardError:20
+msgid "float | None"
+msgstr "float | None"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:17
+msgid "Integrated autocorrelation time (floor 0.5), or None for a zero-variance series."
+msgstr "积分自相关时间（下限 0.5）；零方差序列时为 None。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:24
+msgid "Block length ``ceil(10 * tau_int)``, or None for a zero-variance series."
+msgstr "分块长度 ``ceil(10 * tau_int)``；零方差序列时为 None。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:31
+msgid "Number of full blocks ``n // block_len``, or None for a zero-variance series."
+msgstr "完整分块数 ``n // block_len``；零方差序列时为 None。"
+
+#: of q2m3.solvation.ensemble.BlockStandardError:38
+msgid "None, ``\"series_too_short\"`` (fewer than 20 blocks) or ``\"zero_variance\"``."
+msgstr "None、``\"series_too_short\"``（少于 20 个分块）或 ``\"zero_variance\"``。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:1
+msgid "Multi-seed summary after the equilibration segment."
+msgstr "平衡段之后的多种子汇总。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:5
+msgid "Mean of the per-seed means."
+msgstr "各种子均值的均值。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:11
+msgid "Sample standard deviation (ddof=1) of the per-seed means, divided by sqrt(n_seeds)."
+msgstr "各种子均值的样本标准差（ddof=1）除以 sqrt(n_seeds)。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:18
+msgid "Number of seeds."
+msgstr "种子数。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:24
+msgid "Number of leading points removed from each seed."
+msgstr "每个种子去掉的起始点数。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:30
+msgid "Block-averaging result of each seed after ``n_equil``."
+msgstr "每个种子在 ``n_equil`` 之后的分块平均结果。"
+
+#: of q2m3.solvation.ensemble.EnsembleSummary:32
+msgid "tuple[q2m3.solvation.ensemble.BlockStandardError, ...]"
+msgstr "tuple[q2m3.solvation.ensemble.BlockStandardError, ...]"
+
+#: of q2m3.solvation.ensemble.block_standard_error:1
+msgid "Estimate the standard error of the mean by block averaging."
+msgstr "用分块平均估计均值的标准误。"
+
+#: of q2m3.solvation.ensemble.block_standard_error:3
+msgid ""
+"The block length is ``ceil(10 * tau_int)``, where ``tau_int`` is the Sokal self-window integrated"
+" autocorrelation time (c_win = 5, floor 0.5). The trailing ``n mod block_len`` points are "
+"dropped. The standard error is the ddof=1 standard deviation of the block means divided by "
+"sqrt(n_blocks)."
+msgstr ""
+"分块长度为 ``ceil(10 * tau_int)``，其中 ``tau_int`` 是 Sokal 自窗积分自相关时间（c_win = 5，下限 0.5）。末尾的 ``n mod "
+"block_len`` 个点被丢弃。标准误是分块均值的标准差（ddof=1）除以 sqrt(n_blocks)。"
+
+#: of q2m3.solvation.ensemble.block_standard_error:8
+msgid "One-dimensional finite series with at least 2 points."
+msgstr "至少含 2 个点的一维有限值序列。"
+
+#: of q2m3.solvation.ensemble.block_standard_error:10
+msgid ""
+"The estimate. ``flag`` is ``\"series_too_short\"`` when fewer than 20 blocks fit, and "
+"``\"zero_variance\"`` for a constant series. A flagged result has ``se`` None."
+msgstr ""
+"估计结果。容纳不下 20 个分块时 ``flag`` 为 ``\"series_too_short\"``；常数序列时为 ``\"zero_variance\"``。带 flag 的结果中 "
+"``se`` 为 None。"
+
+#: of q2m3.solvation.ensemble.block_standard_error:14
+msgid "If the series is not one-dimensional, has fewer than 2     points or contains a non-finite value."
+msgstr "序列不是一维、少于 2 个点或含非有限值时。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:1
+msgid "Summarize independent seeds after a given equilibration segment."
+msgstr "在给定平衡段之后汇总独立种子。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:3
+msgid ""
+"The between-seed standard error is the main result because it does not depend on the "
+"autocorrelation estimate."
+msgstr "种子间标准误是主结果，因为它不依赖自相关估计。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:6
+msgid "One series per independent seed; at least 2 seeds."
+msgstr "每个独立种子一条序列；至少 2 个种子。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:7
+msgid "Number of leading points to remove from each seed. At least 2 points must remain in every seed."
+msgstr "每个种子要去掉的起始点数。每个种子至少必须剩下 2 个点。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:10
+msgid "The multi-seed summary."
+msgstr "多种子汇总。"
+
+#: of q2m3.solvation.ensemble.ensemble_summary:12
+msgid ""
+"If there are fewer than 2 seeds, ``n_equil`` is not a     non-negative integer, a seed has fewer "
+"than ``n_equil + 2`` points,     or a series is not one-dimensional or contains a non-finite "
+"value."
+msgstr "种子少于 2 个时；``n_equil`` 不是非负整数时；某个种子少于 ``n_equil + 2`` 个点时；或某条序列不是一维或含非有限值时。"
+
+#: ../../source/api-reference/solvation.rst:92
 msgid "Statistics And Plotting"
 msgstr "统计与绘图"
 
@@ -2095,3 +2327,113 @@ msgstr "是否显示"
 #~ msgstr ""
 #~ "回调 ``(solvent_states, qm_coords) -> StepResult``。``qm_coords`` "
 #~ "可以是一维数组，也可以是形状为 (n_qm, 3) 的数组，单位为埃。求解器抛出的异常原样向上传播。"
+
+#~ msgid "Single atom in a solvent model."
+#~ msgstr "溶剂模型中的单个原子。"
+
+#~ msgid "Atomic symbol (e.g., \"O\", \"H\")"
+#~ msgstr "原子符号（例如 \"O\"、\"H\"）"
+
+#~ msgid "Position in molecule-fixed frame (Angstrom)"
+#~ msgstr "分子固定坐标系中的位置（埃）"
+
+#~ msgid "tuple[float, float, float]"
+#~ msgstr "tuple[float, float, float]"
+
+#~ msgid "Partial charge (elementary charge units)"
+#~ msgstr "部分电荷（以元电荷为单位）"
+
+#~ msgid "Lennard-Jones sigma parameter (Angstrom), 0 if no LJ"
+#~ msgstr "Lennard-Jones sigma 参数（埃）；无 LJ 时为 0"
+
+#~ msgid "Lennard-Jones epsilon parameter (kcal/mol), 0 if no LJ"
+#~ msgstr "Lennard-Jones epsilon 参数（kcal/mol）；无 LJ 时为 0"
+
+#~ msgid "Solvent model definition containing geometry, charges, and LJ parameters."
+#~ msgstr "包含几何结构、电荷和 LJ 参数的溶剂模型定义。"
+
+#~ msgid ""
+#~ "This is an immutable data structure that defines "
+#~ "a solvent type. Actual solvent molecule instances "
+#~ "are represented by SolventMolecule."
+#~ msgstr "这是定义溶剂类型的不可变数据结构。实际的溶剂分子实例由 SolventMolecule 表示。"
+
+#~ msgid "Model identifier (e.g., \"TIP3P\", \"SPC/E\")"
+#~ msgstr "模型标识符（例如 \"TIP3P\"、\"SPC/E\"）"
+
+#~ msgid "Tuple of SolventAtom defining the molecule structure"
+#~ msgstr "定义分子结构的 SolventAtom 元组"
+
+#~ msgid "tuple[q2m3.solvation.solvent.SolventAtom, ...]"
+#~ msgstr "tuple[q2m3.solvation.solvent.SolventAtom, ...]"
+
+#~ msgid "Literature reference for the model parameters"
+#~ msgstr "模型参数的文献引用"
+
+#~ msgid "Local coordinates as (n_atoms, 3) array."
+#~ msgstr "以 (n_atoms, 3) 数组表示的局部坐标。"
+
+#~ msgid "Get (sigma, epsilon) for atom at given index."
+#~ msgstr "获取指定索引原子的 (sigma, epsilon)。"
+
+#~ msgid "q2m3.solvation.solvent.SolventModel"
+#~ msgstr "q2m3.solvation.solvent.SolventModel"
+
+#~ msgid "Raised when the SQD subspace is smaller than the full CI space."
+#~ msgstr "SQD 子空间小于完整 CI 空间时抛出。"
+
+#~ msgid ""
+#~ "A Monte Carlo step raises this error unless "
+#~ "``SQDSolvationConfig.allow_partial_subspace`` is True."
+#~ msgstr "除非 ``SQDSolvationConfig.allow_partial_subspace`` 为 True，否则蒙特卡洛步会抛出此错误。"
+
+#~ msgid "Number of TIP3P water molecules."
+#~ msgstr "TIP3P 水分子数。"
+
+#~ msgid ""
+#~ "If a count, step, distance or temperature is "
+#~ "not positive,     if ``embedding_mode`` is unknown, if "
+#~ "an element has no QM-MM     Lennard-Jones "
+#~ "parameters, if no solute atom has epsilon > 0,"
+#~ "     if the platform is not Linux x86_64,     or"
+#~ " if a thread variable in ``THREAD_VARIABLES`` is "
+#~ "not ``\"1\"``."
+#~ msgstr ""
+#~ "计数、步长、距离或温度不为正时；``embedding_mode`` 未知时；某元素没有 QM-MM Lennard-Jones"
+#~ " 参数时；没有溶质原子的 epsilon > 0 时；平台不是 Linux x86_64 时；或"
+#~ " ``THREAD_VARIABLES`` 中某个线程变量不为 ``\"1\"`` 时。"
+
+#~ msgid "SQD result (``q2m3.sqd.SQDResult``) of every Monte Carlo trial."
+#~ msgstr "每次蒙特卡洛试探的 SQD 结果（``q2m3.sqd.SQDResult``）。"
+
+#~ msgid ""
+#~ "Callable with the signature of ``q2m3.sqd.run_sqd``. None"
+#~ " loads ``run_sqd`` from the ``sqd`` extra."
+#~ msgstr "签名与 ``q2m3.sqd.run_sqd`` 相同的可调用对象。设为 None 时从 ``sqd`` extra 加载 ``run_sqd``。"
+
+#~ msgid ""
+#~ "Callback ``(solvent_states, qm_coords) -> StepResult``. "
+#~ "``qm_coords`` can be flat or of shape (n_qm, "
+#~ "3), in Angstrom. Exceptions from the solver "
+#~ "propagate unchanged. The kept SQD result has its "
+#~ "``unique_dets_vs_shots`` curve reduced to at most 256 "
+#~ "log-spaced points, including the first and last "
+#~ "points. All other fields are unchanged."
+#~ msgstr ""
+#~ "回调 ``(solvent_states, qm_coords) -> StepResult``。``qm_coords`` "
+#~ "可以是一维数组，也可以是形状为 (n_qm, 3) 的数组，单位为埃。求解器抛出的异常原样向上传播。保留的 SQD "
+#~ "结果中，``unique_dets_vs_shots`` 曲线按对数间隔降采样到最多 256 点，保留首点与末点。其他字段不变。"
+
+#~ msgid "Per-step SQD results, Monte Carlo decisions and run provenance."
+#~ msgstr "每步的 SQD 结果、蒙特卡洛判定与运行来源记录。"
+
+#~ msgid "If ``config.validate()`` fails."
+#~ msgstr "``config.validate()`` 失败时。"
+
+#~ msgid ""
+#~ "The summary lists the acceptance rate, the step "
+#~ "count, the smallest nearest QM-MM distance of "
+#~ "the configurations kept after each step, and per "
+#~ "step the SQD error against the classical baseline"
+#~ " with the baseline tier and method."
+#~ msgstr "摘要列出接受率、步数、每步后保留构型的 QM-MM 最近距离的最小值，以及每一步相对经典基线的 SQD 误差及该基线的层级与方法。"

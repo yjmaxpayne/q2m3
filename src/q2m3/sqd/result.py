@@ -409,7 +409,12 @@ class SQDResult:
         _integer(self.full_ci_dim, "full_ci_dim")
         if self.full_ci_dim != comb(norb, nelec // 2) ** 2:
             raise ValueError("full_ci_dim differs from active_space")
-        if self.embedding_mode not in ("vacuum", "diagonal", "full_oneelectron"):
+        if self.embedding_mode not in (
+            "vacuum",
+            "diagonal",
+            "full_oneelectron",
+            "polarizable",
+        ):
             raise ValueError("invalid embedding_mode")
         if self.hf_reference_kind not in ("canonical_rhf", "fixed_frame_determinant"):
             raise ValueError("invalid hf_reference_kind")

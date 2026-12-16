@@ -51,6 +51,13 @@ __all__ = [
 _LAZY_EXPORTS = {
     "run_sqd": ("q2m3.sqd.orchestrator", "sqd"),
     "run_sqd_from_integrals": ("q2m3.sqd.orchestrator", "sqd"),
+    "run_sqd_embedded": ("q2m3.sqd.embedded", "sqd"),
+    "EmbeddedSQDResult": ("q2m3.sqd.embedded", "sqd"),
+    # Loop and embedding failures; their modules need no optional backend.
+    "PELoopConvergenceError": ("q2m3.sqd.exceptions", "core"),
+    "SubspaceDomainError": ("q2m3.sqd.exceptions", "core"),
+    "InducedDipoleConvergenceError": ("q2m3.interfaces.polarizable_embedding", "core"),
+    "FrameConvergenceError": ("q2m3.interfaces.polarizable_embedding", "core"),
 }
 __all__ += _available_exports(_LAZY_EXPORTS)
 

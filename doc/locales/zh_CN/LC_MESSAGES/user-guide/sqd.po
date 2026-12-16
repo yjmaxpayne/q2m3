@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.3.1.dev4+g562f6c352\n"
+"Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-11-24 06:32+0800\n"
-"PO-Revision-Date: 2026-11-23 22:32+0000\n"
+"POT-Creation-Date: 2026-12-15 07:00+0800\n"
+"PO-Revision-Date: 2026-12-14 23:00+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -478,6 +478,159 @@ msgid ""
 msgstr ""
 "默认 500 步在单核上约需 20 分钟。进程树峰值内存约 1.2 GB。用 ``--steps`` 和 ``--seed`` 修改运行设置。运行写出 ``summary.md`` 和 "
 "``result.json``。"
+
+#: ../../source/user-guide/sqd.rst:303
+msgid "Polarizable embedding and Monte Carlo ensembles"
+msgstr "极化嵌入与蒙特卡洛系综"
+
+#: ../../source/user-guide/sqd.rst:305
+msgid ""
+"``q2m3.sqd.run_sqd_embedded`` solves the QM active space in an MM environment. It iterates until "
+"the density and the environment response are self-consistent. ``model=\"point_charge\"`` uses "
+"fixed MM charges. ``model=\"pe\"`` uses polarizable embedding through cppe. The induced dipoles "
+"of the environment then respond to the QM density. ``SQDSolvationConfig`` accepts the same "
+"``model``, ``frame`` and ``solvent`` choices for Monte Carlo runs. See :doc:`/api-reference/sqd`,"
+" :doc:`/api-reference/environment` and :doc:`/api-reference/solvation` for signatures."
+msgstr ""
+"``q2m3.sqd.run_sqd_embedded`` 在 MM 环境中求解 QM 活性空间。它迭代到密度与环境响应自洽为止。``model=\"point_charge\"`` 使用固定的"
+" MM 电荷。``model=\"pe\"`` 通过 cppe 使用极化嵌入，这时环境的诱导偶极响应 QM 密度。``SQDSolvationConfig`` 为蒙特卡洛运行接受相同的 "
+"``model``、``frame`` 与 ``solvent`` 选项。签名见 :doc:`/api-reference/sqd`、:doc:`/api-"
+"reference/environment` 与 :doc:`/api-reference/solvation`。"
+
+#: ../../source/user-guide/sqd.rst:314
+msgid "Install the ``pe`` extra together with the ``sqd`` extra:"
+msgstr "把 ``pe`` extra 与 ``sqd`` extra 一起安装："
+
+#: ../../source/user-guide/sqd.rst:320
+msgid ""
+"The ``pe`` extra installs ``cppe>=0.3.4`` and ``packaging``. ``import q2m3`` and "
+"``q2m3.environment`` work without it. Only ``model=\"pe\"`` needs cppe."
+msgstr ""
+"``pe`` extra 安装 ``cppe>=0.3.4`` 与 ``packaging``。没有它时，``import q2m3`` 与 ``q2m3.environment`` "
+"仍可使用。只有 ``model=\"pe\"`` 需要 cppe。"
+
+#: ../../source/user-guide/sqd.rst:323
+msgid "Scope:"
+msgstr "适用范围："
+
+#: ../../source/user-guide/sqd.rst:325
+msgid ""
+"The packaged PE water is ``PE_WATER_PNA6W1`` in ``q2m3.environment``. Its parameters come from a "
+"third-party file under LGPL-3.0. The package data directory holds the source note and the license"
+" text."
+msgstr ""
+"随包发布的 PE 水模型是 ``q2m3.environment`` 中的 ``PE_WATER_PNA6W1``。它的参数来自一个 LGPL-3.0 "
+"许可的第三方文件。包数据目录保存来源说明与许可证文本。"
+
+#: ../../source/user-guide/sqd.rst:328
+msgid ""
+"The solvent–solvent term always uses the classical site charges. The PE quantum term subtracts "
+"only the environment-only polarization."
+msgstr "溶剂–溶剂项总是使用经典位点电荷。PE 量子项只扣除仅环境极化。"
+
+#: ../../source/user-guide/sqd.rst:330
+msgid ""
+"A QM–MM distance below 1.2 times the sum of the covalent radii raises ``ValueError``. Monte Carlo"
+" counts such a trial move as a rejected move."
+msgstr "QM–MM 距离小于共价半径之和的 1.2 倍时，抛出 ``ValueError``。蒙特卡洛把这样的试探移动计为被拒绝的移动。"
+
+#: ../../source/user-guide/sqd.rst:333
+msgid "Full subspace status and baselines:"
+msgstr "满子空间状态与基线："
+
+#: ../../source/user-guide/sqd.rst:335
+msgid ""
+"``EmbeddedSQDResult.full_subspace`` records whether the final determinant set spans the full CI "
+"space of the active space. Only in that case is the SQD energy equal to the exact CASCI energy."
+msgstr "``EmbeddedSQDResult.full_subspace`` 记录最终行列式集合是否覆盖活性空间的完整 CI 空间。只有在这种情况下，SQD 能量才等于精确 CASCI 能量。"
+
+#: ../../source/user-guide/sqd.rst:338
+msgid ""
+"A smaller set raises ``SubspaceDomainError`` unless ``allow_partial_subspace=True``. The SQD "
+"energy is then a variational estimate, not an exact CASCI energy."
+msgstr "集合更小时抛出 ``SubspaceDomainError``，除非 ``allow_partial_subspace=True``。这时 SQD 能量是变分估计，不是精确 CASCI 能量。"
+
+#: ../../source/user-guide/sqd.rst:341
+msgid ""
+"For SQD, ``e_t0`` is the exact CASCI energy at the last-step integrals. The field ``residual`` is"
+" ``e_solver - e_t0``. Neither term contains the PE correction. ``total_energy`` contains it. "
+"Compare ``e_solver`` with ``e_t0``, not ``total_energy`` with ``e_t0``."
+msgstr ""
+"对 SQD，``e_t0`` 是最后一步积分下的精确 CASCI 能量。字段 ``residual`` 等于 ``e_solver - e_t0``。两项都不含 PE "
+"修正，``total_energy`` 含该修正。比较 ``e_solver`` 与 ``e_t0``，不要比较 ``total_energy`` 与 ``e_t0``。"
+
+#: ../../source/user-guide/sqd.rst:345
+msgid ""
+"For a partial subspace, ``baseline_energy``, ``baseline_tier`` and ``baseline_method`` give the "
+"reference-ladder baseline, for example the selected-CI tier ``T1``. Report it with ``e_t0``, the "
+"residual and the seed."
+msgstr ""
+"对非满子空间，``baseline_energy``、``baseline_tier`` 与 ``baseline_method`` 给出参考阶梯基线，例如选择组态 CI 层级 "
+"``T1``。报告该基线时，同时给出 ``e_t0``、残差与种子。"
+
+#: ../../source/user-guide/sqd.rst:349
+msgid ""
+"Reference ensemble result. The project ran a preregistered study with pyridine (6-31G*, (6e, 6o) "
+"active space, neutral) and 8 ``PE_WATER_PNA6W1`` waters, ``frame=\"relaxed\"``. Each model ran "
+"500 Monte Carlo steps for each of the MC seeds 42–46 with SQD seed 0, and ``ensemble_summary`` "
+"used ``n_equil=100``:"
+msgstr ""
+"参考系综结果。本项目运行了一项预先登记的研究：吡啶（6-31G*，(6e, 6o) 活性空间，中性）与 8 个 ``PE_WATER_PNA6W1`` "
+"水分子，``frame=\"relaxed\"``。每个模型对 MC 种子 42–46 各运行 500 个蒙特卡洛步，SQD 种子为 0。``ensemble_summary`` 使用 "
+"``n_equil=100``："
+
+#: ../../source/user-guide/sqd.rst:354
+msgid ""
+"The PE mean minus the point-charge mean was −7.780 mHa. Two combined between-seed standard errors"
+" were 8.720 mHa. The difference is therefore not significant for this ensemble."
+msgstr "PE 均值减去点电荷均值为 −7.780 mHa。两个种子间标准误合并后为 8.720 mHa。因此，对这个系综，该差值不显著。"
+
+#: ../../source/user-guide/sqd.rst:357
+msgid ""
+"4 of the 10 trajectories drifted monotonically. The 100-step equilibration segment may be too "
+"short. Every per-seed block standard error returned ``series_too_short``."
+msgstr "10 条轨迹中有 4 条单调漂移。100 步的平衡段可能太短。每个种子的分块标准误都返回 ``series_too_short``。"
+
+#: ../../source/user-guide/sqd.rst:360
+msgid "Every run used a partial subspace for pyridine."
+msgstr "每次运行中，吡啶都使用非满子空间。"
+
+#: ../../source/user-guide/sqd.rst:362
+msgid ""
+"The result applies only to this system, these seeds and this run length. The study scripts and "
+"trajectories are not published. The study makes no claim of quantum advantage."
+msgstr "该结果只适用于这个体系、这些种子与这个运行长度。研究脚本与轨迹没有公开。本研究不声称量子优势。"
+
+#: ../../source/user-guide/sqd.rst:366
+msgid "Known limits:"
+msgstr "已知限制："
+
+#: ../../source/user-guide/sqd.rst:368
+msgid ""
+"One PE Monte Carlo trajectory of 500 steps took about 10 000–11 000 s. The peak memory of the "
+"process tree was about 4.4 GB. The same point-charge run took about 4 400 s and about 1.5 GB. Ten"
+" runs shared one machine, so these times include contention."
+msgstr ""
+"一条 500 步的 PE 蒙特卡洛轨迹用时约 10 000–11 000 s，进程树的峰值内存约 4.4 GB。相同的点电荷运行用时约 4 400 s，内存约 1.5 GB。10 "
+"次运行共用一台机器，所以这些时间包含资源争用。"
+
+#: ../../source/user-guide/sqd.rst:372
+msgid "The parent process RSS of a long PE trajectory grows by about 2.8 MB per step."
+msgstr "长 PE 轨迹中，父进程的 RSS 每步增长约 2.8 MB。"
+
+#: ../../source/user-guide/sqd.rst:374
+msgid ""
+"The memory guard for the reference comparison counts the parent process memory about three times."
+" It can therefore reject a run that would fit."
+msgstr "参考对比的内存守卫把父进程内存约计入三次。因此它可能拒绝一次本可容纳的运行。"
+
+#: ../../source/user-guide/sqd.rst:376
+msgid ""
+"``SQDMCResult.sqd_results`` and ``StepResult.sqd_result`` keep at most 256 points of each "
+"``unique_dets_vs_shots`` curve."
+msgstr ""
+"``SQDMCResult.sqd_results`` 与 ``StepResult.sqd_result`` 对每条 ``unique_dets_vs_shots`` 曲线最多保留 256 "
+"个点。"
 
 #~ msgid ""
 #~ "All solver arms share the same active span, "

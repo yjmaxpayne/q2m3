@@ -383,6 +383,8 @@ def run_sqd_from_integrals(
         ResourceLimitError: Predicted or actual resources exceed the budget.
         ReferenceTimeoutError: The total shared deadline expires.
     """
+    if isinstance(context, IntegralContext) and context.embedding_mode == "polarizable":
+        raise ValueError("run_sqd_from_integrals does not accept polarizable embedding")
     reference = (reference or ReferenceConfig()).validate()
     return _run(
         _execute,
@@ -646,6 +648,8 @@ def _assemble(
                 "diagonalization_allocations": diagonalized.allocation_audit,
                 "comparison_allocations": comparison.allocation_audit,
                 "comparison_ci_strings": comparison.ci_strings,
+                "rdm1_active": diagonalized.rdm1,
+                "sqd_ci_strings": diagonalized.ci_strings,
             },
         )
     stage_names = (

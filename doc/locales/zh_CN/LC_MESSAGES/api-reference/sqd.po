@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.2.2.dev39+g9ebd08ba9.d20261025\n"
+"Project-Id-Version: q2m3 0.4.2.dev5+g0dc96523d.d20261202\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-10-25 22:37+0800\n"
-"PO-Revision-Date: 2026-10-25 14:38+0000\n"
+"POT-Creation-Date: 2026-12-15 07:00+0800\n"
+"PO-Revision-Date: 2026-12-14 23:00+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -195,6 +195,331 @@ msgid "Predicted or actual resources exceed the budget."
 msgstr "预测或实际资源用量超出预算。"
 
 #: ../../source/api-reference/sqd.rst:17
+msgid "Embedded Active-Space Workflow"
+msgstr "嵌入活性空间工作流"
+
+#: ../../source/api-reference/sqd.rst:19
+msgid ""
+"``run_sqd_embedded`` solves the QM active space in an MM environment until the density and the "
+"environment response are self-consistent. The ``model`` argument selects vacuum (``None``), MM "
+"point charges (``\"point_charge\"``) or polarizable embedding (``\"pe\"``). The ``solver`` "
+"argument selects ``\"hf\"``, ``\"casci\"`` or ``\"sqd\"``. ``model=\"pe\"`` needs the ``pe`` "
+"extra: ``uv sync --frozen --extra sqd --extra pe``. A loop that does not converge raises "
+":class:`~q2m3.sqd.exceptions.PELoopConvergenceError`. The Exceptions section below lists it."
+msgstr ""
+"``run_sqd_embedded`` 在 MM 环境中求解 QM 活性空间，直到密度与环境响应自洽。``model`` 参数选择真空（``None``）、MM "
+"点电荷（``\"point_charge\"``）或极化嵌入（``\"pe\"``）。``solver`` 参数选择 ``\"hf\"``、``\"casci\"`` 或 "
+"``\"sqd\"``。``model=\"pe\"`` 需要 ``pe`` extra：``uv sync --frozen --extra sqd --extra pe``。环路不收敛时抛出"
+" :class:`~q2m3.sqd.exceptions.PELoopConvergenceError`。下面的「异常」一节列出该异常。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:1
+msgid "Run the self-consistent embedded active-space workflow."
+msgstr "运行自洽的嵌入活性空间工作流。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:3
+msgid "QM region; several molecules are joined in input order."
+msgstr "QM 区域；多个分子按输入顺序合并。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:4
+msgid "Active-space choice."
+msgstr "活性空间选择。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:5
+msgid "MM environment, or None for ``model=None``."
+msgstr "MM 环境；``model=None`` 时为 None。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:6
+msgid "``\"point_charge\"``, ``\"pe\"`` or None (vacuum)."
+msgstr "``\"point_charge\"``、``\"pe\"`` 或 None（真空）。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:7
+msgid "Reference frame, ``\"vacuum\"`` or ``\"relaxed\"``."
+msgstr "参考框架，``\"vacuum\"`` 或 ``\"relaxed\"``。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:98 q2m3.sqd.embedded.run_sqd_embedded:8
+msgid "``\"hf\"``, ``\"casci\"`` or ``\"sqd\"``."
+msgstr "``\"hf\"``、``\"casci\"`` 或 ``\"sqd\"``。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:9
+msgid "Also solve the other frame and report E(vacuum) - E(relaxed)."
+msgstr "同时求解另一个框架，并报告 E(vacuum) - E(relaxed)。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:10
+msgid "cppe options for the frame, the loop and the environment polarization."
+msgstr "用于框架、环路与环境极化的 cppe 选项。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:11
+msgid "LUCJ configuration (SQD only)."
+msgstr "LUCJ 配置（仅 SQD）。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:12
+msgid "Reference configuration (SQD only)."
+msgstr "参考配置（仅 SQD）。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:13
+msgid "Sampling seed (SQD only)."
+msgstr "采样种子（仅 SQD）。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:14
+msgid "Accept an SQD set smaller than the full CI space."
+msgstr "接受小于完整 CI 空间的 SQD 集合。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:16
+msgid "The ``EmbeddedSQDResult`` of the main frame."
+msgstr "主框架的 ``EmbeddedSQDResult``。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:18
+msgid ""
+"The arguments are not a legal combination, or     ``report_frame_loss`` is True for "
+"``model=None``."
+msgstr "参数组合不合法时；或 ``model=None`` 时 ``report_frame_loss`` 为 True。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:19
+msgid "The SQD set is not the full CI space and     ``allow_partial_subspace`` is False."
+msgstr "SQD 集合不是完整 CI 空间，且 ``allow_partial_subspace`` 为 False 时。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:20
+msgid "The polarizable loop did not converge."
+msgstr "极化环路没有收敛时。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:21
+msgid "The frame SCF did not converge."
+msgstr "框架 SCF 没有收敛时。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:22
+msgid "cppe did not converge the induced dipoles."
+msgstr "cppe 没有使诱导偶极收敛时。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:23
+msgid "``model=\"pe\"`` and the polarizable-embedding backend is missing."
+msgstr "``model=\"pe\"`` 且缺少极化嵌入后端时。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:1
+msgid "Result of ``run_sqd_embedded``; the fields of the last step of the main stage."
+msgstr "``run_sqd_embedded`` 的结果；字段取自主阶段的最后一步。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:3
+msgid ""
+"Energies are in Hartree, densities are spin-summed AO 1-RDMs. SQD-only fields are None for "
+"``solver=\"hf\"`` and ``solver=\"casci\"``."
+msgstr "能量单位为 Hartree，密度为自旋求和的 AO 1-RDM。``solver=\"hf\"`` 与 ``solver=\"casci\"`` 时，仅 SQD 字段为 None。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:8
+msgid "Total energy E."
+msgstr "总能量 E。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult
+msgid "type"
+msgstr "类型"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:10 q2m3.sqd.embedded.EmbeddedSQDResult:40
+#: q2m3.sqd.embedded.EmbeddedSQDResult:118 q2m3.sqd.embedded.EmbeddedSQDResult:136
+#: q2m3.sqd.embedded.EmbeddedSQDResult:209
+msgid "float"
+msgstr "float"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:14
+msgid "``qm``, ``electrostatic`` and ``induction`` at D_out."
+msgstr "D_out 处的 ``qm``、``electrostatic`` 与 ``induction``。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:16
+msgid "collections.abc.Mapping[str, float]"
+msgstr "collections.abc.Mapping[str, float]"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:20
+msgid "D_in of the last step."
+msgstr "最后一步的 D_in。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:22 q2m3.sqd.embedded.EmbeddedSQDResult:28
+#: q2m3.sqd.embedded.EmbeddedSQDResult:34
+msgid "numpy.ndarray"
+msgstr "numpy.ndarray"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:26
+msgid "D_out of the last step."
+msgstr "最后一步的 D_out。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:32
+msgid "Active-space 1-RDM of the last step."
+msgstr "最后一步的活性空间 1-RDM。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:38
+msgid "E_solver of the last step."
+msgstr "最后一步的 E_solver。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:44
+msgid "Determinant set of the last step (SQD only)."
+msgstr "最后一步的行列式集合（仅 SQD）。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:46
+msgid "tuple[numpy.ndarray, numpy.ndarray] | None"
+msgstr "tuple[numpy.ndarray, numpy.ndarray] | None"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:50
+msgid "1 when phase 2 ran on the first sampled set, else None."
+msgstr "阶段 2 在首个采样集合上运行时为 1，否则为 None。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:52 q2m3.sqd.embedded.EmbeddedSQDResult:70
+msgid "int | None"
+msgstr "int | None"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:56
+msgid "Rerun energy on the last sampled set minus ``total_energy``."
+msgstr "在最后一个采样集合上重算的能量减去 ``total_energy``。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:58 q2m3.sqd.embedded.EmbeddedSQDResult:76
+#: q2m3.sqd.embedded.EmbeddedSQDResult:94 q2m3.sqd.embedded.EmbeddedSQDResult:112
+#: q2m3.sqd.embedded.EmbeddedSQDResult:124 q2m3.sqd.embedded.EmbeddedSQDResult:130
+#: q2m3.sqd.embedded.EmbeddedSQDResult:142 q2m3.sqd.embedded.EmbeddedSQDResult:148
+#: q2m3.sqd.embedded.EmbeddedSQDResult:155
+msgid "float | None"
+msgstr "float | None"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:62
+msgid "Why ``freeze_sensitivity_ha`` is None after phase 2."
+msgstr "阶段 2 之后 ``freeze_sensitivity_ha`` 为 None 的原因。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:64 q2m3.sqd.embedded.EmbeddedSQDResult:161
+#: q2m3.sqd.embedded.EmbeddedSQDResult:167
+msgid "str | None"
+msgstr "str | None"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:68
+msgid "1-based phase-1 step that sampled the final set (SQD only)."
+msgstr "采样得到最终集合的阶段 1 步序号，从 1 开始（仅 SQD）。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:74
+msgid "Environment-only polarization (PE only)."
+msgstr "仅环境极化（仅 PE）。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:80
+msgid "``\"vacuum\"`` or ``\"relaxed\"``."
+msgstr "``\"vacuum\"`` 或 ``\"relaxed\"``。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:82 q2m3.sqd.embedded.EmbeddedSQDResult:88
+#: q2m3.sqd.embedded.EmbeddedSQDResult:100
+msgid "str"
+msgstr "str"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:86
+msgid "Origin of the frame orbitals."
+msgstr "框架轨道的来源。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:92
+msgid "E(vacuum) - E(relaxed) when requested."
+msgstr "要求时给出 E(vacuum) - E(relaxed)。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:104
+msgid "One ``LoopHistory`` per stage: phase 1, then phase 2 if it ran."
+msgstr "每个阶段一个 ``LoopHistory``：先是阶段 1，阶段 2 运行时再加阶段 2。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:106
+msgid "tuple[q2m3.sqd.embedded.LoopHistory, ...]"
+msgstr "tuple[q2m3.sqd.embedded.LoopHistory, ...]"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:110
+msgid "Last total-energy change, or None for one step."
+msgstr "最后一次总能量变化；只有一步时为 None。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:116
+msgid "Last max|D_out - D_in|."
+msgstr "最后一次的 max|D_out - D_in|。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:122
+msgid "Last minus first total energy, or None for one step."
+msgstr "最后一步与第一步总能量之差；只有一步时为 None。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:128
+msgid "max|D_out(last) - D_out(first)|, or None for one step."
+msgstr "max|D_out(last) - D_out(first)|；只有一步时为 None。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:134
+msgid "SCF energy of the frame."
+msgstr "框架的 SCF 能量。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:140
+msgid "Exact CASCI energy at the last-step integrals (SQD only)."
+msgstr "最后一步积分下的精确 CASCI 能量（仅 SQD）。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:146
+msgid "``e_solver - e_t0``; neither term has the PE correction (SQD only)."
+msgstr "``e_solver - e_t0``；两项都不含 PE 修正（仅 SQD）。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:152
+msgid "Reference-ladder energy at the last-step integrals, for a partial subspace only."
+msgstr "最后一步积分下的参考阶梯能量，仅用于非满子空间。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:159
+msgid "Tier of ``baseline_energy``, as in ``SQDResult``."
+msgstr "``baseline_energy`` 的层级，含义同 ``SQDResult``。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:165
+msgid "Method of ``baseline_energy``, as in ``SQDResult``."
+msgstr "``baseline_energy`` 的方法，含义同 ``SQDResult``。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:171
+msgid "(electrons, orbitals, selection method)."
+msgstr "（电子数，轨道数，选择方法）。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:173
+msgid "tuple[int, int, str]"
+msgstr "tuple[int, int, str]"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:177
+msgid "(alpha, beta) dimensions of the final set (SQD only)."
+msgstr "最终集合的 (alpha, beta) 维数（仅 SQD）。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:179
+msgid "tuple[int, int] | None"
+msgstr "tuple[int, int] | None"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:183
+msgid "True when ``subspace_dims`` spans the full CI space (SQD only)."
+msgstr "``subspace_dims`` 覆盖完整 CI 空间时为 True（仅 SQD）。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:185
+msgid "bool | None"
+msgstr "bool | None"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:189
+msgid "``SQDResult`` of the step that sampled the final set (SQD only)."
+msgstr "仅 SQD：采样得到最终集合的那一步的 ``SQDResult``。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:191
+msgid "Any"
+msgstr "Any"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:195
+msgid "Species name -> (parameter source, PE parameter source)."
+msgstr "物种名 -> (参数来源, PE 参数来源)。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:197
+msgid "collections.abc.Mapping[str, tuple[str, str | None]]"
+msgstr "collections.abc.Mapping[str, tuple[str, str | None]]"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:201
+msgid "cppe options."
+msgstr "cppe 选项。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:203
+msgid "collections.abc.Mapping[str, Any] | None"
+msgstr "collections.abc.Mapping[str, Any] | None"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:207
+msgid "Wall-clock time of the call (s)."
+msgstr "本次调用的墙钟时间（s）。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:213
+msgid ""
+"Active orbitals in the symmetrically orthogonalized AO basis, S^(1/2) C_act, shape (n_ao, "
+"n_active)."
+msgstr "对称正交化 AO 基中的活性轨道 S^(1/2) C_act，形状为 (n_ao, n_active)。"
+
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:216
+msgid "numpy.ndarray | None"
+msgstr "numpy.ndarray | None"
+
+#: ../../source/api-reference/sqd.rst:33
 msgid "Configuration Contracts"
 msgstr "配置契约"
 
@@ -242,11 +567,11 @@ msgstr "描述所提供的固定轨道哈密顿量的不可变元数据。"
 msgid "Copied read-only RCCSD amplitudes and declared solver provenance."
 msgstr "已复制的只读 RCCSD 振幅及所声明的求解器来源记录。"
 
-#: ../../source/api-reference/sqd.rst:35
+#: ../../source/api-reference/sqd.rst:51
 msgid "Result Contracts"
 msgstr "结果契约"
 
-#: ../../source/api-reference/sqd.rst:37
+#: ../../source/api-reference/sqd.rst:53
 msgid "See :doc:`sqd-results` for field units and absence rules."
 msgstr "字段单位与缺失值规则见 :doc:`sqd-results`。"
 
@@ -298,11 +623,11 @@ msgstr "T2 基线的独立耦合簇可靠性标志。"
 msgid "Check each flag against its own diagnostic, returning this record."
 msgstr "逐一根据对应诊断检查各标志，并返回此记录。"
 
-#: ../../source/api-reference/sqd.rst:55
+#: ../../source/api-reference/sqd.rst:71
 msgid "Authenticated Integral Assembly"
 msgstr "经来源验证的积分构建"
 
-#: ../../source/api-reference/sqd.rst:57
+#: ../../source/api-reference/sqd.rst:73
 msgid ""
 "These lower-level producers create the provenance records required by ``run_sqd_from_integrals``."
 " The integral tensor uses real chemist ordering. The solver adds ``e_core`` exactly once."
@@ -496,11 +821,11 @@ msgstr "已收敛的只读振幅，带有 context 的标识。"
 msgid "Integrals disagree with the context Hamiltonian hash."
 msgstr "积分与 context 的哈密顿量哈希不一致。"
 
-#: ../../source/api-reference/sqd.rst:73
+#: ../../source/api-reference/sqd.rst:89
 msgid "Result Transport"
 msgstr "结果传输"
 
-#: ../../source/api-reference/sqd.rst:75
+#: ../../source/api-reference/sqd.rst:91
 msgid ""
 "These functions encode frozen SQD records as tagged tuples that pickle without custom reducers, "
 "and rebuild them in another process."
@@ -562,7 +887,7 @@ msgstr "重建期间 ``cancelled`` 被置位。"
 msgid "If a record type is defined outside ``q2m3.sqd.``."
 msgstr "记录类型定义在 ``q2m3.sqd.`` 之外。"
 
-#: ../../source/api-reference/sqd.rst:83
+#: ../../source/api-reference/sqd.rst:99
 msgid "Resource Policy"
 msgstr "资源策略"
 
@@ -687,7 +1012,7 @@ msgstr "不可变模型。执行器必须遵守记录的在用数组调度、求
 msgid "Missing artifact, unvalidated model or runtime mismatch."
 msgstr "产物缺失、模型未经验证或运行环境不匹配。"
 
-#: ../../source/api-reference/sqd.rst:92
+#: ../../source/api-reference/sqd.rst:108
 msgid "Exceptions"
 msgstr "异常"
 
@@ -734,3 +1059,37 @@ msgstr "无法生成所需的匹配比较。"
 #: of q2m3.sqd.exceptions.ProvenanceMismatchError:1
 msgid "Inputs refer to different orbital frames or Hamiltonians."
 msgstr "输入对应不同的轨道参考系或哈密顿量。"
+
+#: of q2m3.sqd.exceptions.SubspaceDomainError:1
+msgid "Raised when the SQD subspace is smaller than the full CI space."
+msgstr "SQD 子空间小于完整 CI 空间时抛出。"
+
+#: of q2m3.sqd.exceptions.SubspaceDomainError:3
+msgid "A Monte Carlo step raises this error unless ``SQDSolvationConfig.allow_partial_subspace`` is True."
+msgstr "除非 ``SQDSolvationConfig.allow_partial_subspace`` 为 True，否则蒙特卡洛步会抛出此错误。"
+
+#: of q2m3.sqd.exceptions.PELoopConvergenceError:1
+msgid "The polarizable-embedding self-consistent loop did not converge."
+msgstr "极化嵌入自洽环路没有收敛。"
+
+#: of q2m3.sqd.exceptions.ActiveSpaceSwitchError:1
+msgid "The active space of a Monte Carlo step differs from the last accepted step."
+msgstr "某个蒙特卡洛步的活性空间与上一个已接受步不同。"
+
+#: of q2m3.sqd.exceptions.ActiveSpaceSwitchError:3
+msgid "The minimum singular value of the active-orbital overlap is below 0.9."
+msgstr "活性轨道重叠矩阵的最小奇异值小于 0.9。"
+
+#: ../../source/api-reference/sqd.rst:114
+msgid ""
+"``q2m3.sqd`` also exports two exceptions of the polarizable-embedding backend. They are defined "
+"in ``q2m3.interfaces.polarizable_embedding``."
+msgstr "``q2m3.sqd`` 还导出极化嵌入后端的两个异常。它们定义在 ``q2m3.interfaces.polarizable_embedding`` 中。"
+
+#: of q2m3.interfaces.polarizable_embedding.FrameConvergenceError:1
+msgid "The SCF that defines an orbital frame did not converge."
+msgstr "定义轨道框架的 SCF 没有收敛。"
+
+#: of q2m3.interfaces.polarizable_embedding.InducedDipoleConvergenceError:1
+msgid "cppe did not converge the induced dipole moments of the environment."
+msgstr "cppe 没有使环境的诱导偶极矩收敛。"

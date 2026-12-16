@@ -35,84 +35,27 @@ import numpy as np
 from q2m3.constants import (
     ANGSTROM_TO_BOHR,
     COULOMB_CONSTANT,
+    GAFF_CA_EPSILON,
+    GAFF_CA_RMIN_HALF,
+    GAFF_NB_EPSILON,
+    GAFF_NB_RMIN_HALF,
     KCAL_TO_HARTREE,
     TIP3P_EPSILON_OO,
     TIP3P_HOH_ANGLE,
+    TIP3P_HYDROGEN_CHARGE,
     TIP3P_OH_BOND_LENGTH,
+    TIP3P_OXYGEN_CHARGE,
     TIP3P_SIGMA_OO,
+)
+from q2m3.environment import (
+    MMEnvironment,
+    PlacedMolecule,
+    SolventAtom,
+    SolventModel,
+    SolventSpecies,
 )
 
 _MIN_MM_DISTANCE_ANGSTROM = 1e-12
-
-# =============================================================================
-# Solvent Model Definition (Data-Driven)
-# =============================================================================
-
-
-@dataclass(frozen=True)
-class SolventAtom:
-    """
-    Single atom in a solvent model.
-
-    Attributes:
-        symbol: Atomic symbol (e.g., "O", "H")
-        local_coord: Position in molecule-fixed frame (Angstrom)
-        charge: Partial charge (elementary charge units)
-        lj_sigma: Lennard-Jones sigma parameter (Angstrom), 0 if no LJ
-        lj_epsilon: Lennard-Jones epsilon parameter (kcal/mol), 0 if no LJ
-    """
-
-    symbol: str
-    local_coord: tuple[float, float, float]
-    charge: float
-    lj_sigma: float = 0.0
-    lj_epsilon: float = 0.0
-
-    @property
-    def local_coord_array(self) -> np.ndarray:
-        return np.array(self.local_coord)
-
-
-@dataclass(frozen=True)
-class SolventModel:
-    """
-    Solvent model definition containing geometry, charges, and LJ parameters.
-
-    This is an immutable data structure that defines a solvent type.
-    Actual solvent molecule instances are represented by SolventMolecule.
-
-    Attributes:
-        name: Model identifier (e.g., "TIP3P", "SPC/E")
-        atoms: Tuple of SolventAtom defining the molecule structure
-        reference: Literature reference for the model parameters
-    """
-
-    name: str
-    atoms: tuple[SolventAtom, ...]
-    reference: str = ""
-
-    @property
-    def n_atoms(self) -> int:
-        return len(self.atoms)
-
-    @property
-    def symbols(self) -> list[str]:
-        return [atom.symbol for atom in self.atoms]
-
-    @property
-    def charges(self) -> np.ndarray:
-        return np.array([atom.charge for atom in self.atoms])
-
-    @property
-    def local_coords(self) -> np.ndarray:
-        """Local coordinates as (n_atoms, 3) array."""
-        return np.array([atom.local_coord for atom in self.atoms])
-
-    def get_lj_params(self, atom_idx: int) -> tuple[float, float]:
-        """Get (sigma, epsilon) for atom at given index."""
-        atom = self.atoms[atom_idx]
-        return (atom.lj_sigma, atom.lj_epsilon)
-
 
 # =============================================================================
 # Predefined Solvent Models
@@ -120,13 +63,19 @@ class SolventModel:
 
 # TIP3P Water Model
 # Reference: Jorgensen et al., J. Chem. Phys. 79, 926 (1983)
-_TIP3P_HALF_ANGLE = np.radians(104.52 / 2)
-_TIP3P_OH_LENGTH = 0.9572
+_TIP3P_HALF_ANGLE = np.radians(TIP3P_HOH_ANGLE / 2)
+_TIP3P_OH_LENGTH = TIP3P_OH_BOND_LENGTH
 
 TIP3P_WATER = SolventModel(
     name="TIP3P",
     atoms=(
-        SolventAtom("O", (0.0, 0.0, 0.0), -0.834, lj_sigma=3.15061, lj_epsilon=0.152),
+        SolventAtom(
+            "O",
+            (0.0, 0.0, 0.0),
+            TIP3P_OXYGEN_CHARGE,
+            lj_sigma=TIP3P_SIGMA_OO,
+            lj_epsilon=TIP3P_EPSILON_OO,
+        ),
         SolventAtom(
             "H",
             (
@@ -134,7 +83,7 @@ TIP3P_WATER = SolventModel(
                 _TIP3P_OH_LENGTH * np.sin(_TIP3P_HALF_ANGLE),
                 0.0,
             ),
-            0.417,
+            TIP3P_HYDROGEN_CHARGE,
         ),
         SolventAtom(
             "H",
@@ -143,7 +92,7 @@ TIP3P_WATER = SolventModel(
                 -_TIP3P_OH_LENGTH * np.sin(_TIP3P_HALF_ANGLE),
                 0.0,
             ),
-            0.417,
+            TIP3P_HYDROGEN_CHARGE,
         ),
     ),
     reference="Jorgensen et al., J. Chem. Phys. 79, 926 (1983)",
@@ -511,10 +460,18 @@ def check_mm_geometry(
     )
 
 
+def _sigma_from_rmin_half(r_min_half: float) -> float:
+    """Convert R_min/2 (AMBER R*) to the LJ sigma: sigma = 2 R* / 2^(1/6)."""
+    return 2.0 * r_min_half / 2.0 ** (1.0 / 6.0)
+
+
 # Element -> (sigma in Angstrom, epsilon in kcal/mol) for QM atoms in QM-MM LJ.
+# O uses TIP3P, H has no LJ term, C and N use GAFF "ca" and "nb".
 QM_MM_LJ_PARAMETERS: dict[str, tuple[float, float]] = {
     "O": (TIP3P_SIGMA_OO, TIP3P_EPSILON_OO),
     "H": (0.0, 0.0),
+    "C": (_sigma_from_rmin_half(GAFF_CA_RMIN_HALF), GAFF_CA_EPSILON),
+    "N": (_sigma_from_rmin_half(GAFF_NB_RMIN_HALF), GAFF_NB_EPSILON),
 }
 
 
@@ -651,3 +608,73 @@ def molecules_to_state_array(molecules: Sequence[SolventMolecule]) -> np.ndarray
 def state_array_to_molecules(model: SolventModel, states: np.ndarray) -> list[SolventMolecule]:
     """Convert state array to list of molecules."""
     return [SolventMolecule.from_state_vector(model, state) for state in states]
+
+
+# =============================================================================
+# Solvent Species (classical charges, site LJ, optional PE parameters)
+# =============================================================================
+
+
+def _species_from_model(model: SolventModel) -> SolventSpecies:
+    """Register a neutral ``SolventModel`` as a ``SolventSpecies`` without PE parameters."""
+    return SolventSpecies(
+        name=model.name,
+        symbols=tuple(model.symbols),
+        local_coords=model.local_coords,
+        charges=model.charges,
+        lj_sigma=np.array([atom.lj_sigma for atom in model.atoms]),
+        lj_epsilon=np.array([atom.lj_epsilon for atom in model.atoms]),
+        net_charge=0.0,
+        source=model.reference,
+    )
+
+
+TIP3P_SPECIES = _species_from_model(TIP3P_WATER)
+SPC_E_SPECIES = _species_from_model(SPC_E_WATER)
+
+
+def model_from_species(species: SolventSpecies) -> SolventModel:
+    """Return the rigid-body ``SolventModel`` with the classical charges and LJ of a species.
+
+    Args:
+        species: Solvent species.
+
+    Returns:
+        Model with the species geometry, classical charges and site LJ parameters.
+    """
+    atoms = tuple(
+        SolventAtom(
+            symbol,
+            (float(coord[0]), float(coord[1]), float(coord[2])),
+            float(charge),
+            lj_sigma=float(sigma),
+            lj_epsilon=float(epsilon),
+        )
+        for symbol, coord, charge, sigma, epsilon in zip(
+            species.symbols,
+            species.local_coords,
+            species.charges,
+            species.lj_sigma,
+            species.lj_epsilon,
+            strict=True,
+        )
+    )
+    return SolventModel(name=species.name, atoms=atoms, reference=species.source)
+
+
+def environment_from_states(species: SolventSpecies, states: np.ndarray) -> MMEnvironment:
+    """Place one species per Monte Carlo state ``[x, y, z, roll, pitch, yaw]``.
+
+    Args:
+        species: Solvent species of every molecule.
+        states: State array of shape (n_mol, 6); positions in Angstrom, angles in radians.
+
+    Returns:
+        Environment with the same site coordinates as ``state_array_to_molecules``.
+    """
+    return MMEnvironment(
+        tuple(
+            PlacedMolecule(species, _euler_to_rotation_matrix(state[3:]), state[:3])
+            for state in np.asarray(states, dtype=np.float64)
+        )
+    )

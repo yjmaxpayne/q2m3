@@ -216,7 +216,12 @@ def _embedded_integrals(
         raise ValueError("Fixed-MO helper must supply the complete mo_coeff matrix")
     if result.active_indices != active or result.n_core_orbitals != n_core:
         raise ValueError("Fixed-MO helper active space does not match the requested frame")
-    delta = result.delta_h_diag if mode == "diagonal" else result.delta_h_active
+    if mode == "diagonal":
+        delta = result.delta_h_diag
+    elif mode == "full_oneelectron":
+        delta = result.delta_h_active
+    else:
+        raise ValueError(f"Unsupported embedded integral mode: {mode!r}")
     return (
         result.one_electron_vacuum + delta,
         result.two_electron.transpose(0, 3, 1, 2),

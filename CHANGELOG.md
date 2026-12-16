@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Feat
+
+- **sqd**: add `run_sqd_embedded` with point-charge and polarizable embedding (PE), and `EmbeddedSQDResult`
+- **environment**: add `q2m3.environment`; `SolventModel` and `SolventAtom` move there and stay importable from `q2m3.solvation.solvent`
+- **solvation**: run SQD Monte Carlo with `model="pe"` and add ensemble statistics in `q2m3.solvation.ensemble`
+- **build**: add the optional `pe` extra (`cppe>=0.3.4`, `packaging`)
+
+### Fix
+
+- **solvation**: keep at most 256 points of each `unique_dets_vs_shots` curve in `SQDMCResult.sqd_results` and `StepResult.sqd_result`
+
+### Docs
+
+- document polarizable embedding, ensemble statistics, baselines, and known limits
+
 ## v0.4.1 (2026-11-25)
 
 ### Fix

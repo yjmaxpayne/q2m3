@@ -1,0 +1,219 @@
+{
+ "config": {
+  "molecule": {
+   "name": "H3O+",
+   "symbols": [
+    "O",
+    "H",
+    "H",
+    "H"
+   ],
+   "coords": [
+    [
+     "0x0.0p+0",
+     "0x0.0p+0",
+     "0x1.e075f6fd21ff3p-4"
+    ],
+    [
+     "0x0.0p+0",
+     "0x1.ea161e4f765fep-1",
+     "-0x1.e075f6fd21ff3p-2"
+    ],
+    [
+     "0x1.a83e425aee632p-1",
+     "-0x1.ea161e4f765fep-2",
+     "-0x1.e075f6fd21ff3p-2"
+    ],
+    [
+     "-0x1.a83e425aee632p-1",
+     "-0x1.ea161e4f765fep-2",
+     "-0x1.e075f6fd21ff3p-2"
+    ]
+   ],
+   "charge": 1,
+   "active_electrons": 4,
+   "active_orbitals": 4,
+   "basis": "sto-3g"
+  },
+  "n_waters": 8,
+  "n_mc_steps": 20,
+  "temperature": "0x1.2c00000000000p+8",
+  "translation_step": "0x1.3333333333333p-2",
+  "rotation_step": "0x1.0c154c985f06fp-2",
+  "initial_water_distance": "0x1.c000000000000p+1",
+  "random_seed": 42,
+  "embedding_mode": "full_oneelectron",
+  "sqd_seed": 0,
+  "lucj": null,
+  "reference": null,
+  "allow_partial_subspace": false
+ },
+ "versions": {
+  "python": "3.12.15",
+  "q2m3": "0.3.1.dev4+g562f6c352",
+  "numpy": "2.4.1",
+  "scipy": "1.16.3",
+  "pyscf": "2.14.0",
+  "pennylane": "0.44.0",
+  "jax": "0.7.1",
+  "ffsim": "0.0.84",
+  "qiskit": "2.5.2",
+  "qiskit-addon-sqd": "0.13.1"
+ },
+ "accepted": [
+  false,
+  false,
+  false,
+  true,
+  false,
+  true,
+  true,
+  false,
+  false,
+  true,
+  false,
+  true,
+  true,
+  true,
+  false,
+  false,
+  false,
+  true,
+  true,
+  true
+ ],
+ "energies": {
+  "e_qpe": [
+   "-0x1.2d2dfd4a2717ep+6",
+   "-0x1.2d28e098738afp+6",
+   "-0x1.2d24da52e4cf8p+6",
+   "-0x1.2d296a1860ec0p+6",
+   "-0x1.2d2c848b18e21p+6",
+   "-0x1.2d260fece51b6p+6",
+   "-0x1.2d2284e6abbf1p+6",
+   "-0x1.2d188e72ad015p+6",
+   "-0x1.2d227dcc4c8bap+6",
+   "-0x1.2d20a493eb373p+6",
+   "-0x1.2d20ae75c43b2p+6",
+   "-0x1.2d263f104b62ep+6",
+   "-0x1.2d2591a3fed0ep+6",
+   "-0x1.2d2bf5f1c05f9p+6",
+   "-0x1.2d2b4a52bd650p+6",
+   "-0x1.2d29baa3dd1aep+6",
+   "-0x1.2d2f48b107834p+6",
+   "-0x1.2d2e024161b42p+6",
+   "-0x1.2d2f8f33661f2p+6",
+   "-0x1.2d3275924be2bp+6"
+  ],
+  "e_mm_sol_sol": [
+   "0x1.00cc555371773p-4",
+   "0x1.24732b12b096ep-4",
+   "0x1.eb19e9d477222p-5",
+   "0x1.8b641ad09896ep-5",
+   "0x1.fc4a954876b99p-5",
+   "0x1.621b1c5fd40d0p-5",
+   "0x1.41850a6168939p-5",
+   "0x1.b2b363b52124bp-5",
+   "0x1.5dce450bee768p-5",
+   "0x1.380299c4f7f1fp-5",
+   "0x1.a02a00820e259p-5",
+   "0x1.0828d58e12fddp-5",
+   "0x1.b385d96691937p-6",
+   "0x1.c40f0d36e7ffbp-6",
+   "0x1.d688c2f769e65p-6",
+   "0x1.283380739cb9fp-5",
+   "0x1.44ded5a1b8d3bp-5",
+   "0x1.7d3f7fb8e5540p-6",
+   "0x1.99865cb29e389p-6",
+   "0x1.72cc06e867ef5p-6"
+  ],
+  "e_qmmm_vdw": [
+   "-0x1.fb585df3b94ecp-10",
+   "-0x1.fba3a54b84a60p-10",
+   "-0x1.ebe6fc8d12b79p-10",
+   "-0x1.f269d92fdc3f6p-10",
+   "-0x1.d5841247e856fp-10",
+   "-0x1.f0b9d5fd25adbp-10",
+   "-0x1.eba37482e5d77p-10",
+   "-0x1.c7a81f138e91fp-10",
+   "-0x1.e68a990d0cbc2p-10",
+   "-0x1.eb8b3fa3da334p-10",
+   "-0x1.ea29e2447dbe9p-10",
+   "-0x1.eb676675ef7dbp-10",
+   "-0x1.e52cb1a23e641p-10",
+   "-0x1.e0529fdff678ep-10",
+   "-0x1.ddab9428e09f1p-10",
+   "-0x1.dfdd05fc6736fp-10",
+   "-0x1.cd3059e464aadp-10",
+   "-0x1.e6bf972381e1cp-10",
+   "-0x1.e1eb077eeb00dp-10",
+   "-0x1.d60b7c68f5ecfp-10"
+  ]
+ },
+ "final_solvent_states": [
+  [
+   "0x1.fcbc226d79ce3p+1",
+   "0x1.60bfb84a7f05cp-3",
+   "-0x1.c379a180f9b1ap-3",
+   "-0x1.1e1b246e2a045p+0",
+   "0x1.75d2a199b5b6fp+1",
+   "0x1.43a09ceaa3d48p+0"
+  ],
+  [
+   "0x1.3b0f94c7ae2fcp+1",
+   "0x1.4bb29c6763826p+1",
+   "-0x1.8fc811598eea0p-1",
+   "0x1.32d9d76d5b31ap-1",
+   "-0x1.3e9faaae8734ep+1",
+   "-0x1.43a8e17a1b966p+1"
+  ],
+  [
+   "0x1.ee2c2d963a10cp-53",
+   "0x1.c000000000000p+1",
+   "-0x1.4a5119ce075f7p-2",
+   "-0x1.636905f342baap+1",
+   "0x1.267f0f7d70108p+1",
+   "0x1.45493be7c6f78p-1"
+  ],
+  [
+   "-0x1.3cc8a99af5452p+1",
+   "0x1.3cc8a99af5453p+1",
+   "-0x1.4a5119ce075f7p-2",
+   "0x1.4eaf0d02f5510p+0",
+   "-0x1.81919ea699670p+1",
+   "0x1.79ec8678f2ba6p+1"
+  ],
+  [
+   "-0x1.bbe2960bee2dfp+1",
+   "0x1.2303d96e89f76p-5",
+   "-0x1.c2c51587522dcp-2",
+   "0x1.d7d7b0e917a57p+0",
+   "-0x1.d72f08fa71f60p+0",
+   "-0x1.130532e82b607p+1"
+  ],
+  [
+   "-0x1.410e60eaa6546p+1",
+   "-0x1.7a4cae193fd58p+1",
+   "0x1.cd067f1d25bf4p-4",
+   "-0x1.06a9774b424e9p+1",
+   "-0x1.5a14a3ae60b36p+0",
+   "0x1.ba5d786d66104p-4"
+  ],
+  [
+   "0x1.36205e39da012p-4",
+   "-0x1.e1342d4ff64dfp+1",
+   "-0x1.117b45a8edacap-3",
+   "-0x1.916ba61fd047ep-1",
+   "-0x1.7577e38d0a555p+0",
+   "0x1.d6fcdb90870c2p-2"
+  ],
+  [
+   "0x1.3cc8a99af5452p+1",
+   "-0x1.3cc8a99af5454p+1",
+   "-0x1.4a5119ce075f7p-2",
+   "-0x1.21efad72ef04ep+1",
+   "-0x1.4e559a3ccd4cfp+0",
+   "-0x1.ade9a8bccddd8p-1"
+  ]
+ ]
+}

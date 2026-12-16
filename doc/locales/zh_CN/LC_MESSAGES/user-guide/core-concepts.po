@@ -264,9 +264,10 @@ msgstr "RDM 测量"
 #: ../../source/user-guide/core-concepts.rst:138
 msgid ""
 "The one-particle reduced density matrix (1-RDM) connects quantum states to classical observables."
-" q2m3 estimates 1-RDMs for Mulliken populations and charge checks. Correlated RDM feedback into "
-"SQD/MM is not implemented."
-msgstr "单粒子约化密度矩阵（1-RDM）连接量子态与经典可观测量。q2m3 估算 1-RDM，用于 Mulliken 布居和电荷检查。SQD/MM 尚未实现关联 RDM 反馈。"
+" q2m3 estimates 1-RDMs for Mulliken populations and charge checks. With polarizable embedding "
+"(``model=\"pe\"``), the solver 1-RDM sets the polarization of the environment. Point-charge "
+"embedding receives no RDM feedback."
+msgstr "单粒子约化密度矩阵（1-RDM）连接量子态与经典可观测量。q2m3 估算 1-RDM，用于 Mulliken 布居和电荷检查。使用可极化嵌入 ``model=\"pe\"`` 时，求解器的 1-RDM 决定环境的极化。点电荷嵌入不接收 RDM 反馈。"
 
 #: ../../source/user-guide/core-concepts.rst:142
 msgid ""

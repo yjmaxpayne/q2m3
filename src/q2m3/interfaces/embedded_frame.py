@@ -1,0 +1,221 @@
+# Copyright (c) 2026 Ye Jun <yjmaxpayne@hotmail.com>
+# SPDX-License-Identifier: MIT
+
+"""Reference frames for embedded active-space calculations.
+
+A frame is the orbital set of a reference SCF: the vacuum RHF, or a relaxed
+RHF in the field of the environment (QM/MM point charges or polarizable
+embedding). The active space is selected on that orbital set.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Literal
+
+import numpy as np
+
+from q2m3.interfaces.fixed_mo_embedding import _canonicalize_mo_signs, resolve_active_space
+from q2m3.interfaces.polarizable_embedding import SCF_CONV_TOL, FrameConvergenceError, pe_rhf
+
+if TYPE_CHECKING:
+    from q2m3.environment import MMEnvironment
+
+FRAME_SOURCES = {None: "vacuum_rhf", "point_charge": "qmmm_rhf", "pe": "pe_rhf"}
+
+
+@dataclass(frozen=True)
+class ActiveSpaceSpec:
+    """Active-space choice: a contiguous window or AVAS projection.
+
+    Use the ``contiguous`` or ``avas`` constructors.
+
+    Raises:
+        ValueError: The method is unknown or its parameters are missing.
+    """
+
+    method: Literal["contiguous", "avas"]
+    n_electrons: int | None = None
+    n_orbitals: int | None = None
+    ao_labels: tuple[str, ...] = ()
+    threshold: float = 0.2
+
+    def __post_init__(self) -> None:
+        if self.method == "contiguous":
+            if self.n_electrons is None or self.n_orbitals is None:
+                raise ValueError("contiguous active space needs n_electrons and n_orbitals")
+        elif self.method == "avas":
+            if not self.ao_labels:
+                raise ValueError("avas active space needs at least one AO label")
+        else:
+            raise ValueError(f"unknown active-space method {self.method!r}")
+
+    @classmethod
+    def contiguous(cls, n_electrons: int, n_orbitals: int) -> ActiveSpaceSpec:
+        """Select n_orbitals canonical MOs above the doubly occupied core."""
+        return cls("contiguous", n_electrons=n_electrons, n_orbitals=n_orbitals)
+
+    @classmethod
+    def avas(cls, ao_labels: tuple[str, ...], threshold: float = 0.2) -> ActiveSpaceSpec:
+        """Select the AVAS orbitals of PySCF ``mcscf.avas`` for the given AO labels."""
+        return cls("avas", ao_labels=tuple(ao_labels), threshold=threshold)
+
+
+@dataclass(frozen=True)
+class FrameData:
+    """Orbitals of a reference frame after the active-space choice.
+
+    The core orbitals are columns ``0 .. n_core - 1`` of ``mo_coeff``.
+    """
+
+    mo_coeff: np.ndarray
+    active_indices: tuple[int, ...]
+    n_core: int
+    frame_source: str
+    scf_energy: float
+
+    @property
+    def active_coeff(self) -> np.ndarray:
+        """Active orbital coefficients C_act, shape ``(n_ao, n_active)``."""
+        return self.mo_coeff[:, list(self.active_indices)]
+
+    @property
+    def core_density(self) -> np.ndarray:
+        """Doubly occupied core density D_core in the AO basis."""
+        core = self.mo_coeff[:, : self.n_core]
+        return 2.0 * core @ core.T
+
+
+def _reference_scf(
+    mol: Any,
+    model: str | None,
+    environment: MMEnvironment | None,
+    pe_options: Mapping[str, Any] | None,
+) -> Any:
+    from pyscf import qmmm, scf
+
+    if model == "pe":
+        return pe_rhf(mol, environment.pe_potential(), pe_options)
+    mf = scf.RHF(mol)
+    if model == "point_charge":
+        coords, charges = environment.qmmm_charges()
+        mf = qmmm.mm_charge(mf, coords, charges, unit="Angstrom")
+    mf.conv_tol = SCF_CONV_TOL
+    mf.kernel()
+    if not mf.converged:
+        raise FrameConvergenceError(f"reference RHF did not converge in {mf.max_cycle} cycles")
+    return mf
+
+
+def _select_active(mf: Any, active: ActiveSpaceSpec) -> tuple[np.ndarray, tuple[int, ...], int]:
+    mol = mf.mol
+    if active.method == "contiguous":
+        indices, n_core = resolve_active_space(
+            n_electrons=mol.nelectron,
+            n_orbitals=mf.mo_coeff.shape[1],
+            active_electrons=active.n_electrons,
+            active_orbitals=active.n_orbitals,
+        )
+        return mf.mo_coeff, indices, n_core
+
+    from pyscf.mcscf import avas
+
+    n_active, n_active_electrons, mo = avas.avas(
+        mf, list(active.ao_labels), threshold=active.threshold, verbose=0
+    )
+    n_core = (mol.nelectron - n_active_electrons) // 2
+    return mo, tuple(range(n_core, n_core + n_active)), n_core
+
+
+def build_frame(
+    mol: Any,
+    frame: Literal["vacuum", "relaxed"],
+    model: Literal["point_charge", "pe"] | None,
+    environment: MMEnvironment | None,
+    active: ActiveSpaceSpec,
+    pe_options: Mapping[str, Any] | None,
+) -> FrameData:
+    """Build the reference orbitals of a frame and select the active space.
+
+    Args:
+        mol: PySCF ``Mole`` of the QM region (Angstrom).
+        frame: ``"vacuum"`` uses the vacuum RHF. ``"relaxed"`` uses the RHF in the
+            field of the environment.
+        model: ``"point_charge"`` (QM/MM-RHF), ``"pe"`` (PE-RHF) or ``None``.
+            Only the relaxed frame uses it.
+        environment: Environment of the relaxed frame.
+        active: Active-space choice on the reference orbitals.
+        pe_options: cppe options for the PE-RHF, passed through unchanged.
+
+    Returns:
+        The full sign-fixed orbitals after the active-space choice, the active
+        indices, the core count, the frame source and the reference SCF energy.
+
+    Raises:
+        ValueError: The frame or model is unknown, the relaxed frame has no model
+            or environment, or the active space is invalid.
+        FrameConvergenceError: The reference SCF did not converge.
+        InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
+    """
+    if frame not in ("vacuum", "relaxed"):
+        raise ValueError(f"frame must be 'vacuum' or 'relaxed', got {frame!r}")
+    if model not in FRAME_SOURCES:
+        raise ValueError(f"model must be 'point_charge', 'pe' or None, got {model!r}")
+    if frame == "relaxed" and (model is None or environment is None):
+        raise ValueError("the relaxed frame needs a model and an environment")
+
+    reference_model = model if frame == "relaxed" else None
+    mf = _reference_scf(mol, reference_model, environment, pe_options)
+    mo, indices, n_core = _select_active(mf, active)
+    return FrameData(
+        mo_coeff=_canonicalize_mo_signs(np.asarray(mo)),
+        active_indices=tuple(int(i) for i in indices),
+        n_core=int(n_core),
+        frame_source=FRAME_SOURCES[reference_model],
+        scf_energy=float(mf.e_tot),
+    )
+
+
+def active_integrals(
+    mol: Any, frame_data: FrameData, v_ao: np.ndarray, delta_nuclear: float
+) -> tuple[np.ndarray, np.ndarray, float, float]:
+    """Build the active-space integrals of a frame in a fixed environment operator.
+
+    Args:
+        mol: PySCF ``Mole`` of the QM region.
+        frame_data: Frame orbitals from ``build_frame``.
+        v_ao: Environment operator V in the AO basis. Use zeros without environment.
+        delta_nuclear: Nuclear-environment energy. Polarizable embedding passes 0.
+
+    Returns:
+        ``(h1, h2, vacuum_core, delta_core)``. h1 contains the core field and V.
+        h2 is in chemist order (pq|rs). ``vacuum_core`` is the nuclear repulsion
+        plus the core energy without environment. ``delta_core`` is
+        Tr(V D_core) + ``delta_nuclear``. The core energy e_core is their sum.
+
+    Raises:
+        ValueError: V does not have the AO shape of the frame, or V or
+            ``delta_nuclear`` is not finite.
+    """
+    from pyscf import ao2mo, scf
+
+    n_ao = frame_data.mo_coeff.shape[0]
+    v = np.asarray(v_ao, dtype=float)
+    if mol.nao != n_ao or v.shape != (n_ao, n_ao):
+        raise ValueError(f"v_ao must have shape ({n_ao}, {n_ao}), got {v.shape}")
+    if not (np.all(np.isfinite(v)) and np.isfinite(delta_nuclear)):
+        raise ValueError("v_ao and delta_nuclear must be finite")
+
+    c_act = frame_data.active_coeff
+    n_act = c_act.shape[1]
+    d_core = frame_data.core_density
+    h_vacuum = scf.hf.get_hcore(mol)
+    j_core, k_core = scf.hf.get_jk(mol, d_core)
+    g_core = j_core - 0.5 * k_core
+
+    h1 = c_act.T @ (h_vacuum + g_core + v) @ c_act
+    h2 = ao2mo.full(mol, c_act, compact=False).reshape(n_act, n_act, n_act, n_act)
+    vacuum_core = mol.energy_nuc() + np.einsum("ij,ji->", d_core, h_vacuum + 0.5 * g_core)
+    delta_core = np.einsum("ij,ji->", v, d_core) + float(delta_nuclear)
+    return h1, h2, float(vacuum_core), float(delta_core)

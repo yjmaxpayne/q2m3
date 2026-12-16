@@ -298,3 +298,80 @@ example uses a (4e, 4o) STO-3G active space with 8 waters at 300 K:
 The default 500 steps take about 20 minutes on a single core. The peak memory
 of the process tree was about 1.2 GB. Use ``--steps`` and ``--seed`` to change
 the run. The run writes ``summary.md`` and ``result.json``.
+
+Polarizable embedding and Monte Carlo ensembles
+-----------------------------------------------
+
+``q2m3.sqd.run_sqd_embedded`` solves the QM active space in an MM environment.
+It iterates until the density and the environment response are
+self-consistent. ``model="point_charge"`` uses fixed MM charges.
+``model="pe"`` uses polarizable embedding through cppe. The induced dipoles of
+the environment then respond to the QM density. ``SQDSolvationConfig`` accepts
+the same ``model``, ``frame`` and ``solvent`` choices for Monte Carlo runs.
+See :doc:`/api-reference/sqd`, :doc:`/api-reference/environment` and
+:doc:`/api-reference/solvation` for signatures.
+
+Install the ``pe`` extra together with the ``sqd`` extra:
+
+.. code-block:: bash
+
+   uv sync --frozen --extra sqd --extra pe
+
+The ``pe`` extra installs ``cppe>=0.3.4`` and ``packaging``. ``import q2m3``
+and ``q2m3.environment`` work without it. Only ``model="pe"`` needs cppe.
+
+Scope:
+
+- The packaged PE water is ``PE_WATER_PNA6W1`` in ``q2m3.environment``. Its
+  parameters come from a third-party file under LGPL-3.0. The package data
+  directory holds the source note and the license text.
+- The solvent–solvent term always uses the classical site charges. The PE
+  quantum term subtracts only the environment-only polarization.
+- A QM–MM distance below 1.2 times the sum of the covalent radii raises
+  ``ValueError``. Monte Carlo counts such a trial move as a rejected move.
+
+Full subspace status and baselines:
+
+- ``EmbeddedSQDResult.full_subspace`` records whether the final determinant
+  set spans the full CI space of the active space. Only in that case is the
+  SQD energy equal to the exact CASCI energy.
+- A smaller set raises ``SubspaceDomainError`` unless
+  ``allow_partial_subspace=True``. The SQD energy is then a variational
+  estimate, not an exact CASCI energy.
+- For SQD, ``e_t0`` is the exact CASCI energy at the last-step integrals. The
+  field ``residual`` is ``e_solver - e_t0``. Neither term contains the PE
+  correction. ``total_energy`` contains it. Compare ``e_solver`` with
+  ``e_t0``, not ``total_energy`` with ``e_t0``.
+- For a partial subspace, ``baseline_energy``, ``baseline_tier`` and
+  ``baseline_method`` give the reference-ladder baseline, for example the
+  selected-CI tier ``T1``. Report it with ``e_t0``, the residual and the seed.
+
+Reference ensemble result. The project ran a preregistered study with pyridine
+(6-31G*, (6e, 6o) active space, neutral) and 8 ``PE_WATER_PNA6W1`` waters,
+``frame="relaxed"``. Each model ran 500 Monte Carlo steps for each of the MC
+seeds 42–46 with SQD seed 0, and ``ensemble_summary`` used ``n_equil=100``:
+
+- The PE mean minus the point-charge mean was −7.780 mHa. Two combined
+  between-seed standard errors were 8.720 mHa. The difference is therefore
+  not significant for this ensemble.
+- 4 of the 10 trajectories drifted monotonically. The 100-step equilibration
+  segment may be too short. Every per-seed block standard error returned
+  ``series_too_short``.
+- Every run used a partial subspace for pyridine.
+
+The result applies only to this system, these seeds and this run length. The
+study scripts and trajectories are not published. The study makes no claim of
+quantum advantage.
+
+Known limits:
+
+- One PE Monte Carlo trajectory of 500 steps took about 10 000–11 000 s. The
+  peak memory of the process tree was about 4.4 GB. The same point-charge run
+  took about 4 400 s and about 1.5 GB. Ten runs shared one machine, so these
+  times include contention.
+- The parent process RSS of a long PE trajectory grows by about 2.8 MB per
+  step.
+- The memory guard for the reference comparison counts the parent process
+  memory about three times. It can therefore reject a run that would fit.
+- ``SQDMCResult.sqd_results`` and ``StepResult.sqd_result`` keep at most 256
+  points of each ``unique_dets_vs_shots`` curve.

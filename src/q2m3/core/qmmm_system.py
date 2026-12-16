@@ -10,7 +10,12 @@ from typing import Any
 
 import numpy as np
 
-from q2m3.constants import TIP3P_HOH_ANGLE, TIP3P_OH_BOND_LENGTH
+from q2m3.constants import (
+    TIP3P_HOH_ANGLE,
+    TIP3P_HYDROGEN_CHARGE,
+    TIP3P_OH_BOND_LENGTH,
+    TIP3P_OXYGEN_CHARGE,
+)
 
 
 @dataclass
@@ -100,10 +105,6 @@ class QMMMSystem:
         Returns:
             List of three atoms (O, H, H)
         """
-        # TIP3P partial charges
-        OXYGEN_CHARGE = -0.834
-        HYDROGEN_CHARGE = 0.417
-
         # Calculate spherical position
         theta = np.pi * (index + 0.5) / self.num_waters
         phi = 2 * np.pi * index / self.num_waters
@@ -120,12 +121,12 @@ class QMMMSystem:
         p_hat = perp / np.linalg.norm(perp)
         half = np.radians(TIP3P_HOH_ANGLE / 2)
 
-        o_atom = Atom("O", o_pos, charge=OXYGEN_CHARGE, is_qm=False)
+        o_atom = Atom("O", o_pos, charge=TIP3P_OXYGEN_CHARGE, is_qm=False)
         h1_pos = o_pos + bond_length * (np.cos(half) * r_hat + np.sin(half) * p_hat)
         h2_pos = o_pos + bond_length * (np.cos(half) * r_hat - np.sin(half) * p_hat)
 
-        h1_atom = Atom("H", h1_pos, charge=HYDROGEN_CHARGE, is_qm=False)
-        h2_atom = Atom("H", h2_pos, charge=HYDROGEN_CHARGE, is_qm=False)
+        h1_atom = Atom("H", h1_pos, charge=TIP3P_HYDROGEN_CHARGE, is_qm=False)
+        h2_atom = Atom("H", h2_pos, charge=TIP3P_HYDROGEN_CHARGE, is_qm=False)
 
         return [o_atom, h1_atom, h2_atom]
 

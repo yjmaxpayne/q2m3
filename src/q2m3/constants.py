@@ -30,6 +30,18 @@ TIP3P_SIGMA_OO = 3.15061  # Angstrom (Lennard-Jones sigma)
 TIP3P_EPSILON_OO = 0.152  # kcal/mol (Lennard-Jones epsilon)
 
 # =============================================================================
+# GAFF Lennard-Jones Parameters (aromatic C "ca", aromatic N "nb")
+# Reference: Wang et al., J. Comput. Chem. 25, 1157 (2004)
+# Source: gaff-1.81.dat (GAFF 1.81, May 2017), openmm/openmmforcefields commit
+# 0edd3bb8111b400db01f0a9666091bf8a9247baf, MOD4 RE section: line 7143 (ca),
+# line 7169 (nb). R* = R_min/2 in Angstrom, epsilon in kcal/mol.
+# =============================================================================
+GAFF_CA_RMIN_HALF = 1.9080  # Angstrom
+GAFF_CA_EPSILON = 0.0860  # kcal/mol
+GAFF_NB_RMIN_HALF = 1.8240  # Angstrom
+GAFF_NB_EPSILON = 0.1700  # kcal/mol
+
+# =============================================================================
 # Accuracy Thresholds
 # =============================================================================
 CHEMICAL_ACCURACY_HA = 0.0016  # ~1 kcal/mol

@@ -999,6 +999,10 @@ def run_sqd_embedded(
         FrameConvergenceError: The frame SCF did not converge.
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
         ImportError: ``model="pe"`` and the polarizable-embedding backend is missing.
+        ResourceModelDomainError: The AO and PE site counts are outside the measured
+            domain, or the process tree RSS reaches 12288 MB.
+        ReferenceTimeoutError: The SQD worker exceeds the wall budget.
+        ResourceLimitError: The SQD worker exceeds the memory budget.
     """
     start = time.perf_counter()
     if model == "pe":

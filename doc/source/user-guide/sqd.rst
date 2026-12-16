@@ -328,8 +328,14 @@ Scope:
   directory holds the source note and the license text.
 - The solvent–solvent term always uses the classical site charges. The PE
   quantum term subtracts only the environment-only polarization.
-- A QM–MM distance below 1.2 times the sum of the covalent radii raises
-  ``ValueError``. Monte Carlo counts such a trial move as a rejected move.
+- In ``run_sqd_embedded``, a QM–MM distance below 1.2 times the sum of the
+  covalent radii raises ``ValueError``. Monte Carlo runs check this only when
+  the configuration selects the embedded route. There, such a trial move counts
+  as a rejected move, and an initial configuration that fails the check raises
+  ``ValueError``.
+- On the embedded route, Monte Carlo raises ``ActiveSpaceSwitchError`` after
+  the loop when the active-space overlap of a step with the last accepted state
+  is below 0.9. An overlap from 0.9 to below 0.999 emits a ``RuntimeWarning``.
 
 Full subspace status and baselines:
 

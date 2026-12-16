@@ -17,6 +17,7 @@
     "_modules/q2m3/fragments/report.html",
     "_modules/q2m3/fragments/result.html",
     "_modules/q2m3/fragments/workflow.html",
+    "_modules/q2m3/interfaces/embedded_frame.html",
     "_modules/q2m3/interfaces/polarizable_embedding.html",
     "_modules/q2m3/interfaces/pyscf_pennylane.html",
     "_modules/q2m3/molecule.html",

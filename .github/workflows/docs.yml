@@ -38,17 +38,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Resolve documentation version
-        run: |
-          docs_tag="$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || true)"
-          if [[ -n "${docs_tag}" ]]; then
-            docs_version="${docs_tag#v}"
-          else
-            docs_version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          fi
-          echo "Q2M3_DOCS_VERSION=${docs_version}" >> "${GITHUB_ENV}"
-          echo "Resolved documentation version: ${docs_version}"
-
       - name: Install uv
         uses: astral-sh/setup-uv@v4
         with:
@@ -61,8 +50,36 @@ jobs:
       - name: Install documentation dependencies
         run: uv sync --frozen --extra docs --extra sqd --extra catalyst --extra solvation --extra viz
 
+      # The release PR updates CITATION.cff before the tag exists on main.
+      - name: Resolve documentation version
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          import yaml
+
+          version = yaml.safe_load(Path("CITATION.cff").read_text())["version"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+([+-][\w.-]+)?", version):
+              raise SystemExit(f"Invalid version in CITATION.cff: {version!r}")
+          ref = os.environ["GITHUB_REF"]
+          if re.fullmatch(r"refs/tags/v\d+\.\d+\.\d+", ref) and ref != f"refs/tags/v{version}":
+              raise SystemExit(f"{ref} does not match version {version} in CITATION.cff")
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              print(f"Q2M3_DOCS_VERSION={version}", file=env)
+          print(f"Resolved documentation version: {version}")
+          PY
+
       - name: Build and check both documentation languages
-        run: make docs
+        run: |
+          make docs
+          for page in doc/build/html/{,zh_CN/}index.html; do
+            grep -Fq ">q2m3 · v${Q2M3_DOCS_VERSION}</span>" "$page" || {
+              echo "::error file=$page::Expected q2m3 v${Q2M3_DOCS_VERSION} in the sidebar"
+              exit 1
+            }
+          done
 
       - name: Check documentation examples in both languages
         run: make docs-doctest

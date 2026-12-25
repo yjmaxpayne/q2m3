@@ -16,6 +16,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from scipy.spatial.transform import Rotation
 
 from q2m3.environment import MMEnvironment, PEParams, PlacedMolecule, SolventSpecies
 from q2m3.interfaces import embedded_frame, polarizable_embedding
@@ -372,22 +373,104 @@ def test_input_record_is_independent_of_the_caller(water_env) -> None:
 
 
 def _polarizable_ions() -> MMEnvironment:
-    """Two ion pairs with PE parameters, one on each side of the origin."""
-    (placed,) = _sodium_chloride().molecules
-    pe = PEParams({0: np.array([1.0, -1.0])}, np.array([[1.0, 0, 0, 1.0, 0, 1.0]] * 2), "test")
-    species = dataclasses.replace(placed.species, pe=pe)
+    """Two different ion pairs with PE parameters, one on each side of the origin.
+
+    A record that loses a field, or takes it from the other molecule, must differ from
+    this environment. So no field holds a default value, and no value occurs twice. The
+    numbers are test values, not fitted parameters.
+    """
+    sodium_chloride = SolventSpecies(
+        name="nacl",
+        symbols=("Na", "Cl"),
+        local_coords=[[0.1, -0.2, 0.3], [2.4, 0.15, -0.25]],
+        charges=[0.9, -0.9],
+        lj_sigma=[2.35, 4.4],
+        lj_epsilon=[0.13, 0.11],
+        net_charge=0.0,
+        source="first test species",
+        pe=PEParams(
+            {
+                0: np.array([1.0, -1.0]),
+                1: np.array([[0.02, -0.03, 0.05], [0.07, 0.11, -0.13]]),
+                2: np.array(
+                    [[0.1, 0.02, -0.03, 0.2, 0.04, -0.3], [-0.15, 0.05, 0.06, 0.25, -0.07, -0.1]]
+                ),
+            },
+            np.array([[1.1, 0.12, -0.08, 1.3, 0.05, 0.9], [2.1, -0.2, 0.15, 1.9, 0.1, 2.3]]),
+            "first test multipoles",
+        ),
+    )
+    magnesium_fluoride = SolventSpecies(
+        name="mgf",
+        symbols=("Mg", "F"),
+        local_coords=[[-0.12, 0.22, 0.35], [0.4, 1.8, -0.45]],
+        charges=[1.8, -0.8],
+        lj_sigma=[2.1, 3.1],
+        lj_epsilon=[0.015, 0.06],
+        net_charge=1.0,
+        source="second test species",
+        pe=PEParams(
+            {
+                0: np.array([1.7, -0.7]),
+                1: np.array([[-0.04, 0.06, 0.08], [0.09, -0.12, 0.14]]),
+                2: np.array(
+                    [[0.3, -0.01, 0.07, -0.1, 0.08, -0.2], [0.35, 0.09, -0.11, -0.4, 0.13, 0.05]]
+                ),
+            },
+            np.array([[0.6, 0.03, 0.04, 0.7, -0.02, 0.8], [1.2, 0.06, -0.09, 1.4, 0.07, 1.6]]),
+            "second test multipoles",
+        ),
+    )
+    turns = Rotation.from_rotvec([[0.3, 0.5, 0.7], [-0.8, 0.4, 0.2]]).as_matrix()
     return MMEnvironment(
-        tuple(PlacedMolecule(species, np.eye(3), np.array([0.0, 0.0, z])) for z in (4.0, -5.0))
+        (
+            PlacedMolecule(sodium_chloride, turns[0], np.array([0.3, -0.4, 4.0])),
+            PlacedMolecule(magnesium_fluoride, turns[1], np.array([-0.6, 0.5, -5.0])),
+        )
     )
 
 
-def test_record_and_document_ignore_later_changes() -> None:
-    pytest.importorskip("cppe")
-    environment, options = _polarizable_ions(), {"induced_thresh": 1e-9}
-    result = _run(model="pe", environment=environment, pe_options=options)
+def _field_values(value, path: str = "") -> dict[str, object]:
+    """Values of nested dataclasses and mappings, by dotted path."""
+    if dataclasses.is_dataclass(value):
+        value = {f.name: getattr(value, f.name) for f in dataclasses.fields(value)}
+    if not isinstance(value, Mapping):
+        return {path: value}
+    nested = (_field_values(v, f"{path}.{name}".lstrip(".")) for name, v in value.items())
+    return {k: v for group in nested for k, v in group.items()}
+
+
+def test_ion_fixture_has_no_default_or_repeated_value() -> None:
+    """The record tests need this fixture: a value equal to a default hides a lost field."""
+    first, second = (_field_values(m) for m in _polarizable_ions().molecules)
+    assert set(first) == set(second)
+    assert {f"species.pe.multipoles.{order}" for order in (0, 1, 2)} <= set(first)
+    for path in first:
+        assert not np.array_equal(first[path], second[path]), path
+        for value in (first[path], second[path]):
+            if value is first[path] and path == "species.net_charge":
+                continue  # The other net charge is not 0.
+            assert value is not None and np.all(np.asarray(value).astype(bool)), path
+            if np.ndim(value):
+                assert len(np.unique(value, axis=0)) == len(value), path
+    for values in (first, second):
+        assert np.abs(values["rotation"] - values["rotation"].T).max() > 0.1
+        assert not np.array_equal(values["species.charges"], values["species.pe.multipoles.0"])
+        assert not np.array_equal(values["species.lj_sigma"], values["species.lj_epsilon"])
+
+
+@pytest.mark.parametrize("model", ["pe", "point_charge"])
+def test_record_and_document_ignore_later_changes(model) -> None:
+    environment, options = _polarizable_ions(), None
+    if model == "pe":
+        pytest.importorskip("cppe")
+        options = {"induced_thresh": 1e-9}
+    result = _run(model=model, environment=environment, pe_options=options)
     before = embedded_document(result)
-    environment.molecules[0].species.pe.multipoles[0] = np.array([0.5, -0.5])
-    options["induced_thresh"] = 1.0
+    for placed in environment.molecules:
+        placed.species.pe.multipoles[0] = np.array([0.5, -0.5])
+    if options:
+        options["induced_thresh"] = 1.0
     assert embedded_document(result) == before
     pe = before["input"]["environment"]["molecules"][0]["species"]["pe"]
     assert pe["multipoles"]["0"] == [1.0, -1.0]
@@ -423,9 +506,10 @@ def test_record_copies_nested_containers() -> None:
     assert record.active.ao_labels == ["C 2p"]
     assert record.pe_options == {"nested": [1]}
     assert (record.lucj.shots, record.reference.rss_budget_mb) == (10, 5000.0)
-    for placed in record.environment.molecules:
+    m0 = ([1.0, -1.0], [1.7, -0.7])
+    for placed, expected in zip(record.environment.molecules, m0, strict=True):
         pe = placed.species.pe
-        assert pe.multipoles[0].tolist() == [1.0, -1.0]
+        assert pe.multipoles[0].tolist() == expected
         for array in (placed.origin, placed.species.charges, pe.multipoles[0], pe.polarizability):
             with pytest.raises(ValueError, match="read-only"):
                 array[...] = 0.0

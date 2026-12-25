@@ -116,7 +116,9 @@ _NOT_ESTIMATED = "not estimated in this run"
 class EmbeddedInput:
     """Inputs of one ``run_sqd_embedded`` call, with the values that took effect.
 
-    The record holds copies, so later changes to the arguments do not change it.
+    The record holds copies, so later changes to the arguments do not change it. Do not
+    change the arguments while the call runs, for example from another thread. The
+    calculation uses the arguments themselves, so the record can then differ from it.
 
     Attributes:
         qm: Merged QM region, coordinates in Angstrom.

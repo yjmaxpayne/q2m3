@@ -1,0 +1,39 @@
+{
+ "description": "PySCF exact RHF/6-31G* energies in Hartree. A and B use the basis functions of the full dimer.",
+ "geometry": {
+  "source": "Model geometry built from the PubChem conformers of CID 5281605 (A) and CID 936 (B). It is not a crystal structure.",
+  "sha256": "8e28945afc792a6bde537222cb2ac975389ac1aa10c6447b881d9b6dd865292b"
+ },
+ "basis": "6-31g*",
+ "nao": 438,
+ "conv_tol": 1e-10,
+ "versions": {
+  "python": "3.12.15",
+  "numpy": "2.4.1",
+  "scipy": "1.16.3",
+  "pyscf": "2.14.0"
+ },
+ "runs": {
+  "AB": {
+   "energy": "-0x1.54a6a23e06c56p+10",
+   "energy_decimal": "-1362.6036524836",
+   "electrons": 204,
+   "cycles": 15,
+   "threads": 4
+  },
+  "A": {
+   "energy": "-0x1.da13dcc32ea1ap+9",
+   "energy_decimal": "-948.1551746347",
+   "electrons": 140,
+   "cycles": 15,
+   "threads": 4
+  },
+  "B": {
+   "energy": "-0x1.9e78234c445f1p+8",
+   "energy_decimal": "-414.4692886035",
+   "electrons": 64,
+   "cycles": 14,
+   "threads": 4
+  }
+ }
+}

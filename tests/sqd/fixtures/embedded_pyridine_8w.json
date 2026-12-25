@@ -1,0 +1,884 @@
+{
+ "head": "9adada4e13afba58a4d64240bb088f7199827b80",
+ "versions": {
+  "python": "3.12.15",
+  "q2m3": "0.4.2.dev36+g960308225.d20261216",
+  "numpy": "2.4.1",
+  "scipy": "1.16.3",
+  "pyscf": "2.14.0",
+  "cppe": "0.3.4",
+  "ffsim": "0.0.84",
+  "qiskit-addon-sqd": "0.13.1"
+ },
+ "threads": 1,
+ "waters": [
+  {
+   "origin": [
+    "0x1.0ef4d8b9c3e74p+3",
+    "0x1.3aab5374a4034p-6",
+    "0x1.cf823b9b7d174p-15"
+   ],
+   "rotation": [
+    [
+     "-0x1.b86b5c5de0d1ep-4",
+     "-0x1.732cbc59db81ep-1",
+     "-0x1.5c57b1c458b8bp-1"
+    ],
+    [
+     "-0x1.e4875300e5510p-1",
+     "-0x1.14bf49c4e24f1p-3",
+     "0x1.2c981ab19723cp-2"
+    ],
+    [
+     "-0x1.380f305c23df6p-2",
+     "0x1.59d0139318c05p-1",
+     "-0x1.57d1f12aa023ap-1"
+    ]
+   ]
+  },
+  {
+   "origin": [
+    "0x1.c98f430e00e8bp+2",
+    "0x1.99c079dbdb7c6p+1",
+    "0x1.cf823b9b7d174p-15"
+   ],
+   "rotation": [
+    [
+     "0x1.3d839109dc825p-2",
+     "0x1.e3bb0815c7421p-1",
+     "-0x1.b2236efe4094bp-4"
+    ],
+    [
+     "0x1.d98bbd2718295p-2",
+     "-0x1.ade5f00cae60fp-5",
+     "0x1.c52ad82ce843cp-1"
+    ],
+    [
+     "0x1.a94c69ea7a6cep-1",
+     "-0x1.4b3880cef1dbbp-2",
+     "-0x1.d00fe44815433p-2"
+    ]
+   ]
+  },
+  {
+   "origin": [
+    "0x1.fbd362e70f9d0p+1",
+    "0x1.213aab5374a40p+2",
+    "0x1.cf823b9b7d174p-15"
+   ],
+   "rotation": [
+    [
+     "-0x1.12cd654a0f27fp-1",
+     "0x1.5c73e47ffa2acp-2",
+     "-0x1.8b50497cdcfddp-1"
+    ],
+    [
+     "-0x1.95396b0527413p-2",
+     "-0x1.d1c4e0077bd26p-1",
+     "-0x1.01baa43bfa9eap-3"
+    ],
+    [
+     "-0x1.7d8b52b535f0ap-1",
+     "0x1.e76a6849f62dep-3",
+     "0x1.3eef655b63212p-1"
+    ]
+   ]
+  },
+  {
+   "origin": [
+    "0x1.9220fec875a24p-1",
+    "0x1.99c079dbdb7c7p+1",
+    "0x1.cf823b9b7d174p-15"
+   ],
+   "rotation": [
+    [
+     "0x1.f2ad2e469e0eep-1",
+     "0x1.2c84174e74860p-4",
+     "0x1.b72ccf1bb2f95p-3"
+    ],
+    [
+     "-0x1.7dae7c40a2401p-3",
+     "-0x1.1ddd40e94414fp-2",
+     "0x1.e24bc1497b0d1p-1"
+    ],
+    [
+     "0x1.0824854599252p-3",
+     "-0x1.ea35195f6840bp-1",
+     "-0x1.086c79e904b22p-2"
+    ]
+   ]
+  },
+  {
+   "origin": [
+    "-0x1.10b27463c18c4p-1",
+    "0x1.3aab5374a40d3p-6",
+    "0x1.cf823b9b7d174p-15"
+   ],
+   "rotation": [
+    [
+     "0x1.8eda09eb1ce40p-4",
+     "-0x1.97e3e51bdae26p-4",
+     "-0x1.fb0275051fc9ep-1"
+    ],
+    [
+     "0x1.b4bb220761310p-3",
+     "0x1.f2ab0a43c49c7p-1",
+     "-0x1.3b49c4cf87cc0p-4"
+    ],
+    [
+     "0x1.f1bb79372e6f7p-1",
+     "-0x1.a11f9cf677ccep-3",
+     "0x1.db729af386581p-4"
+    ]
+   ]
+  },
+  {
+   "origin": [
+    "0x1.9220fec875a1cp-1",
+    "-0x1.94d5cc8e08ec6p+1",
+    "0x1.cf823b9b7d174p-15"
+   ],
+   "rotation": [
+    [
+     "0x1.5224e416205c8p-2",
+     "0x1.d3d3b172775e3p-1",
+     "0x1.e4eb13aa342edp-3"
+    ],
+    [
+     "0x1.a8361c0d861ccp-5",
+     "-0x1.127074fb97e94p-2",
+     "0x1.ec8e710adccc3p-1"
+    ],
+    [
+     "0x1.e28d1d7c18d6ep-1",
+     "-0x1.38bf56b3a89c1p-2",
+     "-0x1.1627335e5d823p-3"
+    ]
+   ]
+  },
+  {
+   "origin": [
+    "0x1.fbd362e70f9cdp+1",
+    "-0x1.1ec554ac8b5c0p+2",
+    "0x1.cf823b9b7d174p-15"
+   ],
+   "rotation": [
+    [
+     "0x1.904e9c5418e8ep-3",
+     "-0x1.21102353b9946p-2",
+     "-0x1.e0df9ac9b7f63p-1"
+    ],
+    [
+     "0x1.5316e321d15dbp-3",
+     "0x1.e827fe5e564d7p-1",
+     "-0x1.0227f8ee0527ep-2"
+    ],
+    [
+     "0x1.eeea9c3c9a949p-1",
+     "-0x1.b31c3a72c30abp-4",
+     "0x1.dd62bf866b4c4p-3"
+    ]
+   ]
+  },
+  {
+   "origin": [
+    "0x1.c98f430e00e8ap+2",
+    "-0x1.94d5cc8e08ec8p+1",
+    "0x1.cf823b9b7d174p-15"
+   ],
+   "rotation": [
+    [
+     "0x1.65e3f80337875p-3",
+     "0x1.35a3e8c20ac92p-6",
+     "0x1.f8075ea895e38p-1"
+    ],
+    [
+     "-0x1.8f0309fd27629p-3",
+     "-0x1.f571b05c19b42p-1",
+     "0x1.b559331c2d27dp-5"
+    ],
+    [
+     "0x1.ee2760899643dp-1",
+     "-0x1.9be812f55a8a8p-3",
+     "-0x1.56f891b3043f5p-3"
+    ]
+   ]
+  }
+ ],
+ "cases": {
+  "point_charge-casci": {
+   "total_energy": "-0x1.ed7545b8f4607p+7",
+   "components": {
+    "qm": "-0x1.ed753ad87dae2p+7",
+    "electrostatic": "-0x1.5c0ed64af4000p-14",
+    "induction": "0x0.0p+0"
+   },
+   "e_solver": "-0x1.ed7545b8f4607p+7",
+   "reference_scf_energy": "-0x1.ed62cdd9b1cf5p+7",
+   "frame_loss_ha": "0x1.3a7a76fd80000p-11",
+   "e_t0": null,
+   "residual": null,
+   "baseline_energy": null,
+   "step_energies": [
+    [
+     "-0x1.ed7545b8f4607p+7"
+    ]
+   ],
+   "gamma": [
+    [
+     "0x1.ffd3496b6e80ep+0",
+     "0x1.6b033cb3b2401p-10",
+     "-0x1.0de9f0bc5491cp-14",
+     "0x1.8164e35f24b04p-14",
+     "0x1.66c13944362dfp-17",
+     "0x1.c49f796eae0ccp-9"
+    ],
+    [
+     "0x1.6b033cb3b2401p-10",
+     "0x1.f26c6b532edecp+0",
+     "0x1.13b19e2c3a91ep-12",
+     "-0x1.3d2a0ebdf4386p-6",
+     "0x1.dfcdf639d2d93p-10",
+     "0x1.a5e8bedfa3caap-13"
+    ],
+    [
+     "-0x1.0de9f0bc5491cp-14",
+     "0x1.13b19e2c3a91ep-12",
+     "0x1.f1b299c6daddap+0",
+     "0x1.de2f4858693a6p-11",
+     "0x1.4e2b90918c4fep-6",
+     "0x1.d5eb57880d293p-15"
+    ],
+    [
+     "0x1.8164e35f24b04p-14",
+     "-0x1.3d2a0ebdf4386p-6",
+     "0x1.de2f4858693a6p-11",
+     "0x1.d21955e28cc82p-5",
+     "0x1.0fecb762974a2p-13",
+     "0x1.b3d5dcd332cd0p-13"
+    ],
+    [
+     "0x1.66c13944362dfp-17",
+     "0x1.dfcdf639d2d93p-10",
+     "0x1.4e2b90918c4fep-6",
+     "0x1.0fecb762974a2p-13",
+     "0x1.adef80a92fbb8p-5",
+     "-0x1.2c8488c8588fap-15"
+    ],
+    [
+     "0x1.c49f796eae0ccp-9",
+     "0x1.a5e8bedfa3caap-13",
+     "0x1.d5eb57880d293p-15",
+     "0x1.b3d5dcd332cd0p-13",
+     "-0x1.2c8488c8588fap-15",
+     "0x1.ad58c53be6f4cp-13"
+    ]
+   ],
+   "density_out_diagonal": [
+    "0x1.09a0be7fc3916p+1",
+    "0x1.9c29822d3619fp-2",
+    "0x1.216be084038c4p-1",
+    "0x1.4bded223ba190p-1",
+    "0x1.7da9b6ae6d138p-2",
+    "0x1.c482910e58cdbp-2",
+    "0x1.680842820bf16p-2",
+    "0x1.c51b91acf645ep-3",
+    "0x1.713f02c979adcp-4",
+    "0x1.1e1bacfc6013fp-9",
+    "0x1.bab174ded6bb2p-11",
+    "0x1.96fda3c2f75efp-11",
+    "0x1.9b1aa8768ebe3p-9",
+    "0x1.b1dd9e58779b2p-10",
+    "0x1.07eefd1a73ba3p+1",
+    "0x1.3e84ed7b82668p-2",
+    "0x1.7c5b65f34eb40p-3",
+    "0x1.a52eb2ccadbc1p-2",
+    "0x1.1e9c4ccaba904p-2",
+    "0x1.93c3beecbab45p-2",
+    "0x1.3fbfabc8c80dfp-5",
+    "0x1.7109a0b9edca6p-3",
+    "0x1.50466f28b084cp-4",
+    "0x1.1b18d763bdf81p-10",
+    "0x1.0023446032976p-10",
+    "0x1.79ee399bd06a0p-9",
+    "0x1.e149cdd1880c4p-9",
+    "0x1.07025b7afb6efp-10",
+    "0x1.b51c7354b00a0p-3",
+    "0x1.9e580675a459bp-4",
+    "0x1.080ee98f16c3cp+1",
+    "0x1.314cdc2a87a26p-2",
+    "0x1.bbbc065a3c728p-3",
+    "0x1.9c51111d20d82p-2",
+    "0x1.2c61d8aa5f314p-2",
+    "0x1.97edcfd95117dp-2",
+    "0x1.569f5a0b33f08p-4",
+    "0x1.aea759ecc995cp-3",
+    "0x1.ac864118beac5p-4",
+    "0x1.8ab4c1c4a5533p-11",
+    "0x1.3b74230bbf317p-11",
+    "0x1.f6681eadd7be9p-10",
+    "0x1.1476028fe19b0p-9",
+    "0x1.b6b34c0f397f6p-11",
+    "0x1.aaccdfc65c699p-3",
+    "0x1.7bd72718789e0p-4",
+    "0x1.080fb6b9bef17p+1",
+    "0x1.3de8010a8d247p-2",
+    "0x1.6b291a61fe76ep-3",
+    "0x1.a2a64218c582fp-2",
+    "0x1.1231127d1a92dp-2",
+    "0x1.a7f6136e8986cp-2",
+    "0x1.d69dbc88eabe1p-4",
+    "0x1.57011b7918b43p-3",
+    "0x1.ad7b1f9f6fdd9p-5",
+    "0x1.2f38aa61cb002p-11",
+    "0x1.08852ebb18da4p-10",
+    "0x1.c9086af68cb86p-10",
+    "0x1.c69af742de967p-10",
+    "0x1.a633efd39e506p-10",
+    "0x1.adc33b22e05cdp-3",
+    "0x1.553ee355b9d62p-4",
+    "0x1.080e3c183590bp+1",
+    "0x1.34b27a24d9ad1p-2",
+    "0x1.ad85e752eb351p-3",
+    "0x1.9ebec9eb9b7c4p-2",
+    "0x1.272d04c4664c1p-2",
+    "0x1.9bbfc9046eed9p-2",
+    "0x1.36bba9c7be66cp-4",
+    "0x1.8c9efb6b1bbb3p-3",
+    "0x1.babf6538cebd7p-4",
+    "0x1.806c803ec50c6p-11",
+    "0x1.47c310d4084ffp-11",
+    "0x1.f5c412fe0cc2fp-10",
+    "0x1.15e9c5f7f8418p-9",
+    "0x1.c3c71cc597dc4p-11",
+    "0x1.a895ac11ee99cp-3",
+    "0x1.48e6f7ffba861p-4",
+    "0x1.07f1b33ed4937p+1",
+    "0x1.40c6e68747729p-2",
+    "0x1.7ebcec9d5ce8bp-3",
+    "0x1.a85d35bf22424p-2",
+    "0x1.1849acaaa702ep-2",
+    "0x1.972fe15851684p-2",
+    "0x1.267e840710e2dp-5",
+    "0x1.55f15eae651d2p-3",
+    "0x1.728c2db44231cp-4",
+    "0x1.15e0f7caed596p-10",
+    "0x1.06c663ed72774p-10",
+    "0x1.7b502c3696050p-9",
+    "0x1.e2a4f9e79ff6bp-9",
+    "0x1.0f530dc4fc48dp-10",
+    "0x1.b0503c28c6d29p-3",
+    "0x1.4fd0dd2a5c193p-4"
+   ],
+   "subspace_dims": null
+  },
+  "point_charge-sqd": {
+   "total_energy": "-0x1.ed752c03f30bfp+7",
+   "components": {
+    "qm": "-0x1.ed7520e39c498p+7",
+    "electrostatic": "-0x1.640ad84df1000p-14",
+    "induction": "0x0.0p+0"
+   },
+   "e_solver": "-0x1.ed752c03f30bfp+7",
+   "reference_scf_energy": "-0x1.ed62cdd9b1cf5p+7",
+   "frame_loss_ha": "0x1.e2cd5ce300000p-12",
+   "e_t0": "-0x1.ed7545b8f4607p+7",
+   "residual": "0x1.9b50154800000p-13",
+   "baseline_energy": "-0x1.ed7545b8f4607p+7",
+   "step_energies": [
+    [
+     "-0x1.ed752c03f30bfp+7"
+    ]
+   ],
+   "gamma": [
+    [
+     "0x1.fff4be1049af8p+0",
+     "0x1.324c54db45a15p-12",
+     "-0x1.c203be8893becp-16",
+     "-0x1.2e0bb867dbeebp-11",
+     "0x0.0p+0",
+     "0x1.aca8847b20b4cp-9"
+    ],
+    [
+     "0x1.324c54db45a15p-12",
+     "0x1.f264ba0601656p+0",
+     "0x1.1ae17eb447b74p-12",
+     "-0x1.321d0c10fee58p-6",
+     "0x1.e73e53e0de1f9p-10",
+     "-0x1.ff0d90959483bp-23"
+    ],
+    [
+     "-0x1.c203be8893becp-16",
+     "0x1.1ae17eb447b74p-12",
+     "0x1.f1b37dbfa8392p+0",
+     "0x1.e371c296ace70p-11",
+     "0x1.49a14576f2bf4p-6",
+     "0x0.0p+0"
+    ],
+    [
+     "-0x1.2e0bb867dbeebp-11",
+     "-0x1.321d0c10fee58p-6",
+     "0x1.e371c296ace70p-11",
+     "0x1.cf60e7b18bb29p-5",
+     "0x1.084fe6a78fd4dp-13",
+     "0x1.cb7645cec4e59p-17"
+    ],
+    [
+     "0x0.0p+0",
+     "0x1.e73e53e0de1f9p-10",
+     "0x1.49a14576f2bf4p-6",
+     "0x1.084fe6a78fd4dp-13",
+     "0x1.ada61c6b7aea4p-5",
+     "0x0.0p+0"
+    ],
+    [
+     "0x1.aca8847b20b4cp-9",
+     "-0x1.ff0d90959483bp-23",
+     "0x0.0p+0",
+     "0x1.cb7645cec4e59p-17",
+     "0x0.0p+0",
+     "0x1.5a41248fb1c92p-13"
+    ]
+   ],
+   "density_out_diagonal": [
+    "0x1.09a0cbd10f285p+1",
+    "0x1.9c2b5bfdea85fp-2",
+    "0x1.216f084a25ba4p-1",
+    "0x1.4bea3b12e14dcp-1",
+    "0x1.7dcb8abcf2c6ap-2",
+    "0x1.c482910c57c55p-2",
+    "0x1.6819437015a1cp-2",
+    "0x1.c55a2925abd5ap-3",
+    "0x1.713f16988a246p-4",
+    "0x1.1e24b6e18c491p-9",
+    "0x1.ba7f99d818e35p-11",
+    "0x1.96fc6aea771a7p-11",
+    "0x1.9b1aa07961a18p-9",
+    "0x1.b1e23aa9bd5d2p-10",
+    "0x1.07ef007e7e420p+1",
+    "0x1.3e857093e9025p-2",
+    "0x1.7c5bb51c5f022p-3",
+    "0x1.a533b31bdb3b4p-2",
+    "0x1.1e86bb11abd9bp-2",
+    "0x1.93c3853d27eb5p-2",
+    "0x1.3fbebdda8b3adp-5",
+    "0x1.70c24a23ac3dbp-3",
+    "0x1.5044b990f29abp-4",
+    "0x1.1b40532b8cb43p-10",
+    "0x1.0039b909986c6p-10",
+    "0x1.79f954caa605ap-9",
+    "0x1.e147c13cf52a6p-9",
+    "0x1.0701c9f24c62ep-10",
+    "0x1.b51dbf3b11672p-3",
+    "0x1.9e20f4888d768p-4",
+    "0x1.080ee77906d5dp+1",
+    "0x1.314cca1180d12p-2",
+    "0x1.bb9f9392bacd4p-3",
+    "0x1.9c579e13787b8p-2",
+    "0x1.2c725ad736c14p-2",
+    "0x1.97edc158d765dp-2",
+    "0x1.56b2b8738a7f9p-4",
+    "0x1.aed933b1a0400p-3",
+    "0x1.ac7b6c2760b64p-4",
+    "0x1.8a519310d6e53p-11",
+    "0x1.3b34a4149c369p-11",
+    "0x1.f6683016054bcp-10",
+    "0x1.14752f1cf2d79p-9",
+    "0x1.b6b28c791711cp-11",
+    "0x1.aacd563fd49b0p-3",
+    "0x1.7b83e8c6fd974p-4",
+    "0x1.080fb69e4cbd7p+1",
+    "0x1.3de808c58a477p-2",
+    "0x1.6b180cf0ee288p-3",
+    "0x1.a2a509055aaa4p-2",
+    "0x1.12006a5cc46c0p-2",
+    "0x1.a7f61320de2aep-2",
+    "0x1.d68e8da08ee00p-4",
+    "0x1.565a1a99888b3p-3",
+    "0x1.ad7b4655341fep-5",
+    "0x1.2f466cf0682e8p-11",
+    "0x1.089e1fe777a17p-10",
+    "0x1.c90ff3bbebdfep-10",
+    "0x1.c69af99545902p-10",
+    "0x1.a6390a46bcddep-10",
+    "0x1.adc48f1a62c2cp-3",
+    "0x1.552d0ea19bc43p-4",
+    "0x1.080e3b2ceb9c8p+1",
+    "0x1.34b28ffdd330dp-2",
+    "0x1.ad7856c66e8f5p-3",
+    "0x1.9ec56d8feea40p-2",
+    "0x1.273e5ed55e6eap-2",
+    "0x1.9bbfd46f202c5p-2",
+    "0x1.36c9db93ae4d9p-4",
+    "0x1.8ccb9a4f5fce2p-3",
+    "0x1.baba8f8d3cd5cp-4",
+    "0x1.800d9dc26b8a0p-11",
+    "0x1.4787d7dd299a4p-11",
+    "0x1.f5c3309e35399p-10",
+    "0x1.15e92e8d07cbcp-9",
+    "0x1.c3c71b71bb256p-11",
+    "0x1.a895fbdc739dep-3",
+    "0x1.48be0be379d0fp-4",
+    "0x1.07f1b63285f67p+1",
+    "0x1.40c75fe31789ep-2",
+    "0x1.7ebc991c16a5ap-3",
+    "0x1.a8621c87fc7a1p-2",
+    "0x1.1834a14de5c35p-2",
+    "0x1.972ffb197f80bp-2",
+    "0x1.267fdcdd489cfp-5",
+    "0x1.55b35801ebfc3p-3",
+    "0x1.728d9df195d2ep-4",
+    "0x1.1606bfb45aad3p-10",
+    "0x1.06dc6b84bd3d0p-10",
+    "0x1.7b5b1ee0509dbp-9",
+    "0x1.e2a36295025a8p-9",
+    "0x1.0f52adacf1737p-10",
+    "0x1.b051aeecad618p-3",
+    "0x1.4fb9d83c499b9p-4"
+   ],
+   "subspace_dims": [
+    10,
+    8
+   ]
+  },
+  "pe-casci": {
+   "total_energy": "-0x1.ed757f0f61f15p+7",
+   "components": {
+    "qm": "-0x1.ed75337d0b964p+7",
+    "electrostatic": "0x1.3e07635b51800p-11",
+    "induction": "-0x1.36285e63c37c8p-10"
+   },
+   "e_solver": "-0x1.ee12c25d48aa6p+7",
+   "reference_scf_energy": "-0x1.ed63055a31cc4p+7",
+   "frame_loss_ha": "0x1.79fd698fc0000p-11",
+   "e_t0": null,
+   "residual": null,
+   "baseline_energy": null,
+   "step_energies": [
+    [
+     "-0x1.ed757f0f614fep+7",
+     "-0x1.ed757f0f61f15p+7",
+     "-0x1.ed757f0f61f15p+7"
+    ]
+   ],
+   "gamma": [
+    [
+     "0x1.ffd22c02d1f51p+0",
+     "0x1.87d57307e5778p-10",
+     "-0x1.3bac1966860f8p-14",
+     "0x1.c3d0139d3a433p-14",
+     "0x1.3ae50c1557ea8p-16",
+     "0x1.d1a723acad6dep-9"
+    ],
+    [
+     "0x1.87d57307e5778p-10",
+     "0x1.f26112b18a942p+0",
+     "0x1.3dbca83bbf0fep-12",
+     "-0x1.3b88d093d0f15p-6",
+     "0x1.c8c2654b571d2p-10",
+     "0x1.c3c46a288cb0bp-13"
+    ],
+    [
+     "-0x1.3bac1966860f8p-14",
+     "0x1.3dbca83bbf0fep-12",
+     "0x1.f1bcc0c6a6b4fp+0",
+     "0x1.c602f43be1ed0p-11",
+     "0x1.4b5ff5fb7a704p-6",
+     "0x1.d424bc09bc663p-15"
+    ],
+    [
+     "0x1.c3d0139d3a433p-14",
+     "-0x1.3b88d093d0f15p-6",
+     "0x1.c602f43be1ed0p-11",
+     "0x1.d250e1c6ddea5p-5",
+     "0x1.3646503654faap-13",
+     "0x1.d02b3e0e2e532p-13"
+    ],
+    [
+     "0x1.3ae50c1557ea8p-16",
+     "0x1.c8c2654b571d2p-10",
+     "0x1.4b5ff5fb7a704p-6",
+     "0x1.3646503654faap-13",
+     "0x1.adf63e4762194p-5",
+     "-0x1.1377ac6b45d58p-15"
+    ],
+    [
+     "0x1.d1a723acad6dep-9",
+     "0x1.c3c46a288cb0bp-13",
+     "0x1.d424bc09bc663p-15",
+     "0x1.d02b3e0e2e532p-13",
+     "-0x1.1377ac6b45d58p-15",
+     "0x1.b8f091582ad16p-13"
+    ]
+   ],
+   "density_out_diagonal": [
+    "0x1.09a27fc684fa3p+1",
+    "0x1.9cbdf0f55a1bap-2",
+    "0x1.23198ea9495a0p-1",
+    "0x1.4cab7e4b9944bp-1",
+    "0x1.7c6e92e216094p-2",
+    "0x1.c44e975f77990p-2",
+    "0x1.6201297e83792p-2",
+    "0x1.c0c92354e51d2p-3",
+    "0x1.6d46e8bedf1eep-4",
+    "0x1.20d4e99ad7ab3p-9",
+    "0x1.b733fc67cc6e2p-11",
+    "0x1.9b0da0a0bd5d5p-11",
+    "0x1.9cdccd95d9851p-9",
+    "0x1.b750b0b6ae600p-10",
+    "0x1.07ef6ddfeff9ap+1",
+    "0x1.3e61db77345e0p-2",
+    "0x1.80081b16153e7p-3",
+    "0x1.a5372dd62a80ap-2",
+    "0x1.1e698b55ac412p-2",
+    "0x1.94036622dd2d2p-2",
+    "0x1.3bec951b63832p-5",
+    "0x1.70ff959c7e408p-3",
+    "0x1.53c8687f1c833p-4",
+    "0x1.1a616330ab4ecp-10",
+    "0x1.00c84d32b92c1p-10",
+    "0x1.7bd7f0c16743ep-9",
+    "0x1.e10538f6e38b4p-9",
+    "0x1.06ff265e1517cp-10",
+    "0x1.b50c2e1dc3a7ap-3",
+    "0x1.9f73233c16505p-4",
+    "0x1.0810118614e2bp+1",
+    "0x1.3100394b55813p-2",
+    "0x1.c3546c24fc176p-3",
+    "0x1.9c82644677a53p-2",
+    "0x1.2c1f08c50cf28p-2",
+    "0x1.97e37c3e474bep-2",
+    "0x1.5a362b650c082p-4",
+    "0x1.b0929ed17d46ep-3",
+    "0x1.ad00f1fa83384p-4",
+    "0x1.8b3dc12d84575p-11",
+    "0x1.3b3da97c74408p-11",
+    "0x1.f762e942d6289p-10",
+    "0x1.1477432d004fep-9",
+    "0x1.b617f905bad24p-11",
+    "0x1.aad42beaa764fp-3",
+    "0x1.7ccb25d8d1026p-4",
+    "0x1.081135b87c12bp+1",
+    "0x1.3da6a996c59acp-2",
+    "0x1.6de2d35bb67bdp-3",
+    "0x1.a45bec7bf27d7p-2",
+    "0x1.11762e8b19b18p-2",
+    "0x1.a76e70fbc397cp-2",
+    "0x1.d71fe80415bdfp-4",
+    "0x1.56d00bb33718fp-3",
+    "0x1.aa03998e0df87p-5",
+    "0x1.317059104b4ddp-11",
+    "0x1.0732cc5b21480p-10",
+    "0x1.c852bf0d0d06ep-10",
+    "0x1.c813140f8e7a7p-10",
+    "0x1.a7454081749ecp-10",
+    "0x1.ab0bbe3ebb101p-3",
+    "0x1.4d52d0ef0c43ep-4",
+    "0x1.080f3f1cfcd70p+1",
+    "0x1.3462b95a78e2ep-2",
+    "0x1.b3779d5f44cb2p-3",
+    "0x1.9edc07966b75ap-2",
+    "0x1.26e53f44d98b1p-2",
+    "0x1.9bc80cc50d4e6p-2",
+    "0x1.364cf256acf44p-4",
+    "0x1.8e32732cd86bdp-3",
+    "0x1.bc4707f714958p-4",
+    "0x1.80c76834b33e2p-11",
+    "0x1.4771381ec40f9p-11",
+    "0x1.f6c1af6798ab8p-10",
+    "0x1.15cac768b0d40p-9",
+    "0x1.c33a10641cf5ep-11",
+    "0x1.a88ceb9eeb0c9p-3",
+    "0x1.48eed63b5c47ap-4",
+    "0x1.07f28bd27d429p+1",
+    "0x1.4036563eb14f5p-2",
+    "0x1.84c7863279cd2p-3",
+    "0x1.a83a5e9ef5ebcp-2",
+    "0x1.1881a00ac0494p-2",
+    "0x1.97120d0d3ca19p-2",
+    "0x1.280471c4f3660p-5",
+    "0x1.5a3633d9326aap-3",
+    "0x1.735ea23953260p-4",
+    "0x1.1624a6db75b33p-10",
+    "0x1.0780f35d3faa4p-10",
+    "0x1.7cde464122b82p-9",
+    "0x1.e2a52d6670c24p-9",
+    "0x1.0ec7d500c1c0cp-10",
+    "0x1.b056620020524p-3",
+    "0x1.541dcf59e0ddfp-4"
+   ],
+   "subspace_dims": null
+  },
+  "pe-sqd": {
+   "total_energy": "-0x1.ed756257e7bdfp+7",
+   "components": {
+    "qm": "-0x1.ed7516ddf57a0p+7",
+    "electrostatic": "0x1.3f07abf0faa00p-11",
+    "induction": "-0x1.3677ba805f967p-10"
+   },
+   "e_solver": "-0x1.ee12a8167992bp+7",
+   "reference_scf_energy": "-0x1.ed63055a31cc4p+7",
+   "frame_loss_ha": "0x1.6e964b6840000p-11",
+   "e_t0": "-0x1.ee12c4cdeb5e8p+7",
+   "residual": "0x1.cb771cbd00000p-13",
+   "baseline_energy": "-0x1.ee12c4cdeb5e8p+7",
+   "step_energies": [
+    [
+     "-0x1.ed756257e7621p+7",
+     "-0x1.ed756257e7be0p+7",
+     "-0x1.ed756257e7bdfp+7"
+    ]
+   ],
+   "gamma": [
+    [
+     "0x1.fff5e9b13adc8p+0",
+     "0x1.904cc7a4c7bbfp-13",
+     "0x0.0p+0",
+     "0x1.248010246914bp-15",
+     "-0x1.e61c4361f4bdep-21",
+     "0x1.96bac6b88af28p-9"
+    ],
+    [
+     "0x1.904cc7a4c7bbfp-13",
+     "0x1.f25a0c02fc036p+0",
+     "0x1.45737aff4c998p-12",
+     "-0x1.31794a7005ed4p-6",
+     "0x1.d14d434512111p-10",
+     "-0x1.2d653abd09d46p-22"
+    ],
+    [
+     "0x0.0p+0",
+     "0x1.45737aff4c998p-12",
+     "0x1.f1bc5751c9815p+0",
+     "0x1.cab129edc0e56p-11",
+     "0x1.4724afa14c7e6p-6",
+     "0x0.0p+0"
+    ],
+    [
+     "0x1.248010246914bp-15",
+     "-0x1.31794a7005ed4p-6",
+     "0x1.cab129edc0e56p-11",
+     "0x1.cf6f078a9bb10p-5",
+     "0x1.2b09bbc528ed6p-13",
+     "0x1.5a9dd173fa584p-19"
+    ],
+    [
+     "-0x1.e61c4361f4bdep-21",
+     "0x1.d14d434512111p-10",
+     "0x1.4724afa14c7e6p-6",
+     "0x1.2b09bbc528ed6p-13",
+     "0x1.add26f54b8604p-5",
+     "0x0.0p+0"
+    ],
+    [
+     "0x1.96bac6b88af28p-9",
+     "-0x1.2d653abd09d46p-22",
+     "0x0.0p+0",
+     "0x1.5a9dd173fa584p-19",
+     "0x0.0p+0",
+     "0x1.34e8609fbebc7p-13"
+    ]
+   ],
+   "density_out_diagonal": [
+    "0x1.09a28c5ac2c7cp+1",
+    "0x1.9cbf8667c1012p-2",
+    "0x1.231cd2a4027dap-1",
+    "0x1.4cba250975ecep-1",
+    "0x1.7c8b0c4f4ae52p-2",
+    "0x1.c44e979289636p-2",
+    "0x1.621c5e0289cb5p-2",
+    "0x1.c0f6bcc57af8ep-3",
+    "0x1.6d472c790ce13p-4",
+    "0x1.20ddbbcdc2c84p-9",
+    "0x1.b706e4f56f991p-11",
+    "0x1.9b0b285f7b4c5p-11",
+    "0x1.9cdcbf8a002eap-9",
+    "0x1.b7530e153e1cdp-10",
+    "0x1.07ef747483ef1p+1",
+    "0x1.3e62b68dbae82p-2",
+    "0x1.800def86c0038p-3",
+    "0x1.a53e58eee700bp-2",
+    "0x1.1e54a3167e08cp-2",
+    "0x1.9402499dd8a58p-2",
+    "0x1.3bec8fe4b76c3p-5",
+    "0x1.70bced681769ep-3",
+    "0x1.53c6875fa9462p-4",
+    "0x1.1a82574ad5b60p-10",
+    "0x1.00dad82ff2216p-10",
+    "0x1.7be3a6b93a538p-9",
+    "0x1.e1002adc6345dp-9",
+    "0x1.0700d7dbcf708p-10",
+    "0x1.b50cf764db322p-3",
+    "0x1.9f0093a77532ep-4",
+    "0x1.08100b3798e75p+1",
+    "0x1.30fff1b2095adp-2",
+    "0x1.c3120d88a4efcp-3",
+    "0x1.9c8b516542b56p-2",
+    "0x1.2c2e0c748c26ep-2",
+    "0x1.97e3825c38bdcp-2",
+    "0x1.5a58be98ac848p-4",
+    "0x1.b0c0f29b4227ep-3",
+    "0x1.acee49d53f4f1p-4",
+    "0x1.8ae0fe89c9c1dp-11",
+    "0x1.3b0422e6d2613p-11",
+    "0x1.f75f89ef8c486p-10",
+    "0x1.14751fe001befp-9",
+    "0x1.b6136bb11cb78p-11",
+    "0x1.aad41abd9ff0bp-3",
+    "0x1.7c28baddc3e24p-4",
+    "0x1.081135ee0e947p+1",
+    "0x1.3da6c2b54103cp-2",
+    "0x1.6dc3657f83891p-3",
+    "0x1.a4585a3ef4627p-2",
+    "0x1.114abef9ae7d4p-2",
+    "0x1.a76e705fd9f41p-2",
+    "0x1.d6f638c960466p-4",
+    "0x1.563418892f577p-3",
+    "0x1.aa044b9f85eb7p-5",
+    "0x1.317cbda9e9312p-11",
+    "0x1.074a7017cb413p-10",
+    "0x1.c860b38d332ddp-10",
+    "0x1.c81312635ee60p-10",
+    "0x1.a74cb7a5166e6p-10",
+    "0x1.ab0d97b7f5bb1p-3",
+    "0x1.4d47bc8afd884p-4",
+    "0x1.080f3b5f04836p+1",
+    "0x1.3462999786932p-2",
+    "0x1.b35802118ccbcp-3",
+    "0x1.9ee4487b7f361p-2",
+    "0x1.26f4f3fbe3fe4p-2",
+    "0x1.9bc834b82901dp-2",
+    "0x1.365dc44b6d6d1p-4",
+    "0x1.8e5b82f284952p-3",
+    "0x1.bc3e5c9ca079bp-4",
+    "0x1.807019e85b685p-11",
+    "0x1.473b91e817b69p-11",
+    "0x1.f6bc90f7219b7p-10",
+    "0x1.15c93c6e4eb55p-9",
+    "0x1.c3368949d4c93p-11",
+    "0x1.a88cb194f3361p-3",
+    "0x1.489bc905715dap-4",
+    "0x1.07f291593cc1ap+1",
+    "0x1.403733b2e7fa7p-2",
+    "0x1.84c8a9d968b39p-3",
+    "0x1.a84091ca80993p-2",
+    "0x1.186d69606829bp-2",
+    "0x1.9711be6426cedp-2",
+    "0x1.2807fb6809024p-5",
+    "0x1.59fc06a8b735ep-3",
+    "0x1.736198ad1ecefp-4",
+    "0x1.16443df65e9a6p-10",
+    "0x1.079338a9330a2p-10",
+    "0x1.7ce984d86c332p-9",
+    "0x1.e2a11bf688d4dp-9",
+    "0x1.0ec9ab01f4b17p-10",
+    "0x1.b0576fc20d82ap-3",
+    "0x1.53e8954b6f9f4p-4"
+   ],
+   "subspace_dims": [
+    9,
+    10
+   ]
+  }
+ }
+}

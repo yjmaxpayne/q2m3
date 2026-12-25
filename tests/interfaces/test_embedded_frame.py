@@ -6,18 +6,20 @@
 from __future__ import annotations
 
 import ast
+import sys
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
-from pyscf import fci, gto, lib, mcscf, qmmm, scf
+from pyscf import df, fci, gto, lib, mcscf, qmmm, scf
 
 from q2m3.environment import PE_WATER_PNA6W1, MMEnvironment, PEPotential, PlacedMolecule
 from q2m3.environment import _kabsch_rotation as kabsch_rotation
 from q2m3.interfaces.embedded_frame import (
     ActiveSpaceSpec,
     FrameData,
+    IntegralSpec,
     active_integrals,
     build_frame,
 )
@@ -436,6 +438,114 @@ def test_shared_frame_arrays_are_read_only(pyridine, active) -> None:
     for array in (frame.mo_coeff, frame.vacuum.mo_coeff, frame.vacuum.f_core, frame.vacuum.h2, h2):
         with pytest.raises(ValueError, match="read-only"):
             array[(0,) * array.ndim] = 1.0
+
+
+@pytest.mark.parametrize(
+    "make, message",
+    [
+        (lambda: IntegralSpec("cholesky"), "unknown integral method"),
+        (lambda: IntegralSpec("exact", "weigend"), "exact integrals"),
+        (lambda: IntegralSpec("density_fitting"), "auxiliary basis"),
+        (lambda: IntegralSpec.density_fitting(" "), "auxiliary basis"),
+    ],
+    ids=["unknown-method", "exact-with-auxbasis", "no-auxbasis", "blank-auxbasis"],
+)
+def test_integral_spec_rejects_invalid_values(make, message) -> None:
+    assert IntegralSpec.exact().auxbasis is None
+    assert IntegralSpec.density_fitting().auxbasis == "def2-universal-jkfit"
+    with pytest.raises(ValueError, match=message):
+        make()
+
+
+@pytest.mark.parametrize("n_core", [18, 0], ids=["core", "no-core"])
+def test_fitted_core_density_is_tagged(pyridine, monkeypatch, n_core) -> None:
+    """The fitted exchange is fast only for a density with ``mo_coeff`` and ``mo_occ``.
+
+    The energy does not depend on the tags, so the test reads them. The SCF of
+    PySCF also calls ``get_jk``. Only the calls from q2m3 code count.
+    """
+    mol, active = pyridine, ActiveSpaceSpec.contiguous(6, 6)
+    if n_core == 0:
+        mol = gto.M(atom=_s66_atoms()[:3], basis="sto-3g", verbose=0)
+        active = ActiveSpaceSpec.contiguous(10, 7)
+    densities = []
+    get_jk = df.DF.get_jk
+
+    def recording_get_jk(self, dm, *args, **kwargs):
+        if sys._getframe(1).f_globals["__name__"].startswith("q2m3."):
+            densities.append(dm)
+        return get_jk(self, dm, *args, **kwargs)
+
+    monkeypatch.setattr(df.DF, "get_jk", recording_get_jk)
+    frame = build_frame(mol, "vacuum", None, None, active, None, IntegralSpec.density_fitting())
+
+    assert frame.n_core == n_core
+    assert len(densities) == 1
+    (density,) = densities
+    assert np.array_equal(density.mo_coeff, frame.mo_coeff)
+    assert density.mo_occ.tolist() == [2.0] * n_core + [0.0] * (mol.nao - n_core)
+    assert np.array_equal(np.asarray(density), frame.core_density)
+    if n_core == 0:
+        assert np.max(np.abs(frame.vacuum.f_core - scf.hf.get_hcore(mol))) <= 1e-12
+        assert abs(frame.vacuum.core_energy - mol.energy_nuc()) <= 1e-12
+
+
+def test_fitted_frame_needs_vacuum_integrals(pyridine) -> None:
+    """The fitted tensor is gone after ``build_frame``: a rebuild would be exact."""
+    fitted = build_frame(
+        pyridine,
+        "vacuum",
+        None,
+        None,
+        ActiveSpaceSpec.contiguous(6, 6),
+        None,
+        IntegralSpec.density_fitting(),
+    )
+    zero = np.zeros((pyridine.nao, pyridine.nao))
+    active_integrals(pyridine, fitted, zero, 0.0)
+    with pytest.raises(ValueError, match="fitted frame.*vacuum integrals"):
+        active_integrals(pyridine, replace(fitted, vacuum=None), zero, 0.0)
+
+
+def test_frame_data_rejects_vacuum_of_other_integrals(vacuum_frame) -> None:
+    """The integral method and the auxiliary basis both identify the vacuum integrals."""
+    fitted, other = IntegralSpec.density_fitting(), IntegralSpec.density_fitting("weigend")
+    assert vacuum_frame.integrals == IntegralSpec.exact()
+    with pytest.raises(ValueError, match="vacuum integrals.*integrals="):
+        replace(vacuum_frame, integrals=fitted)
+
+    vacuum = replace(vacuum_frame.vacuum, integrals=fitted)
+    assert replace(vacuum_frame, integrals=fitted, vacuum=vacuum).vacuum is vacuum
+    with pytest.raises(ValueError, match="vacuum integrals.*integrals="):
+        replace(vacuum_frame, integrals=other, vacuum=vacuum)
+
+
+@pytest.mark.parametrize(
+    "frame_kind, model", [("vacuum", None), ("relaxed", "point_charge"), ("relaxed", "pe")]
+)
+def test_invalid_auxbasis_stops_before_scf(water_env, monkeypatch, frame_kind, model) -> None:
+    """An unknown name and a missing element (Li) both stop the run before the SCF."""
+    if model == "pe":
+        pytest.importorskip("cppe")
+    mol = gto.M(atom="Li 0 0 0; H 0 0 1.6", basis="sto-3g", verbose=0)
+    runs = []
+    kernel = scf.hf.kernel
+    monkeypatch.setattr(scf.hf, "kernel", lambda *a, **k: runs.append(1) or kernel(*a, **k))
+
+    def build(auxbasis):
+        spec = IntegralSpec.density_fitting(auxbasis)
+        active = ActiveSpaceSpec.contiguous(2, 2)
+        return build_frame(mol, frame_kind, model, water_env, active, None, spec)
+
+    # PySCF raises FileNotFoundError for the second name.
+    for auxbasis in ("not-a-basis", "6-31g(zz)", "cc-pvdz-jkfit"):
+        with pytest.raises(ValueError, match="auxiliary basis") as info:
+            build(auxbasis)
+        assert auxbasis in str(info.value)
+        assert info.value.__cause__ is not None
+    assert runs == []
+    build("def2-universal-jkfit")
+    assert runs == [1]
 
 
 INTERFACES = Path(__file__).parents[2] / "src" / "q2m3" / "interfaces"

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import subprocess
 import sys
+import weakref
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 
@@ -13,7 +15,7 @@ import numpy as np
 import pytest
 
 from q2m3.interfaces import embedded_frame
-from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData
+from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData, IntegralSpec
 from q2m3.interfaces.polarizable_embedding import (
     FrameConvergenceError,
     InducedDipoleConvergenceError,
@@ -1859,3 +1861,399 @@ def test_worker_stage_boundaries(monkeypatch) -> None:
     print(dict(times))
     assert all(times[name] >= seconds for name, seconds in waits.items())
     assert 0 <= _unreported(times, times["total"]) <= MAX_UNREPORTED
+
+
+FITTED = IntegralSpec.density_fitting()
+MODEL_FRAMES = [(None, "vacuum"), ("point_charge", "relaxed"), ("pe", "relaxed")]
+MODEL_IDS = ["none", "point_charge", "pe"]
+
+
+def _pyscf_reference(problem, environment, auxbasis, tmp_path) -> tuple[float, float]:
+    """PySCF RHF and CASCI energies in the environment of ``problem``.
+
+    With ``auxbasis``, PySCF builds its own fitted integrals. CASCI uses the frame
+    orbitals of ``problem``.
+    """
+    from pyscf import mcscf, qmmm, scf
+    from pyscf.solvent import pol_embed
+
+    from q2m3.interfaces.polarizable_embedding import _write_potfile
+
+    def rhf():
+        mf = scf.RHF(problem.mol)
+        if auxbasis is not None:
+            mf = mf.density_fit(auxbasis=auxbasis)
+        if problem.model == "point_charge":
+            coords, charges = environment.qmmm_charges()
+            mf = qmmm.mm_charge(mf, coords, charges, unit="Angstrom")
+        return mf
+
+    reference, fd = rhf(), problem.frame_data
+    mc = mcscf.CASCI(rhf(), len(fd.active_indices), problem.nelec)
+    if problem.model == "pe":
+        path = tmp_path / "environment.pot"
+        _write_potfile(problem.pe_potential, path)
+        reference = pol_embed.pe_for_scf(reference, {"potfile": str(path)})
+        reference.with_solvent.conv_tol = 1e-12
+        mc = pol_embed.pe_for_casci(mc, {"potfile": str(path)})
+        mc.with_solvent.conv_tol = 1e-12
+        mc.with_solvent.max_cycle = 200
+    reference.conv_tol, reference.verbose = 1e-12, 0
+    reference.kernel()
+    assert reference.converged
+    mc.verbose, mc.fcisolver.conv_tol = 0, 1e-12
+    mc.kernel(fd.mo_coeff)
+    return float(reference.e_tot), float(mc.e_tot)
+
+
+@pytest.mark.parametrize(("model", "frame"), MODEL_FRAMES, ids=MODEL_IDS)
+def test_fitted_run_matches_pyscf(
+    monkeypatch, tmp_path, pyridine_631gs, water_env, model, frame
+) -> None:
+    """The reference SCF, the core field and h2 all use the fitted integrals.
+
+    The SCF energy does not show an exact core field or h2. The CASCI energy on
+    the frame orbitals does not show an exact SCF. The test needs both.
+    """
+    if model == "pe":
+        pytest.importorskip("cppe")
+    environment = None if model is None else water_env
+    result, problem = _entry_with_problem(
+        monkeypatch,
+        pyridine_631gs,
+        active=ActiveSpaceSpec.contiguous(6, 6),
+        environment=environment,
+        model=model,
+        frame=frame,
+        solver="casci",
+        integrals=FITTED,
+    )
+    fitted = _pyscf_reference(problem, environment, "def2-universal-jkfit", tmp_path)
+    exact = _pyscf_reference(problem, environment, None, tmp_path)
+    assert min(abs(f - e) for f, e in zip(fitted, exact, strict=True)) > 1e-6
+
+    scf_error = result.reference_scf_energy - fitted[0]
+    casci_error = result.total_energy - fitted[1]
+    print(f"SCF error = {scf_error:.1e} Ha, CASCI error = {casci_error:.1e} Ha")
+    assert abs(scf_error) <= REF_TOL_HA
+    assert abs(casci_error) <= REF_TOL_HA
+
+
+def _run_h3o_water(model, frame, integrals, **kw):
+    """Run H3O+ (4e, 4o) in STO-3G with one water, unless ``model`` is None."""
+    qm, environment = _h3o_contact()
+    options = dict(
+        active=ActiveSpaceSpec.contiguous(4, 4),
+        environment=None if model is None else environment,
+        solver="casci",
+    )
+    return embedded.run_sqd_embedded(
+        qm, model=model, frame=frame, integrals=integrals, **(options | kw)
+    )
+
+
+@pytest.mark.parametrize(("model", "frame"), MODEL_FRAMES, ids=MODEL_IDS)
+def test_fitted_run_builds_no_exact_integrals(monkeypatch, model, frame) -> None:
+    """A fitted run never builds four-center integrals. An exact run uses every counter."""
+    from pyscf.ao2mo import _ao2mo
+    from pyscf.gto import moleintor
+    from pyscf.scf import _vhf
+
+    if model == "pe":
+        pytest.importorskip("cppe")
+    counts = {}
+
+    def count(module, name, applies=lambda args: True):
+        original = getattr(module, name)
+
+        def wrapped(*args, **kw):
+            counts[name] += applies(args)
+            return original(*args, **kw)
+
+        counts[name] = 0
+        monkeypatch.setattr(module, name, wrapped)
+
+    count(moleintor, "getints", lambda args: "int2e" in args[0])
+    count(_vhf, "direct")
+    count(_vhf, "incore")
+    count(_ao2mo, "nr_e1fill")
+
+    _run_h3o_water(model, frame, FITTED)
+    fitted = dict(counts)
+    _run_h3o_water(model, frame, IntegralSpec.exact())
+    exact = {name: counts[name] - fitted[name] for name in counts}
+    print(f"fitted: {fitted}, exact: {exact}")
+    assert set(fitted.values()) == {0}
+    assert min(exact.values()) > 0
+
+
+@pytest.mark.parametrize(
+    ("model", "frame", "frame_loss", "n_frames"),
+    [
+        (None, "vacuum", False, 1),
+        ("point_charge", "relaxed", False, 1),
+        ("pe", "relaxed", False, 1),
+        ("point_charge", "relaxed", True, 2),
+        ("pe", "vacuum", True, 2),
+    ],
+)
+def test_fitted_tensor_built_once_per_frame(
+    monkeypatch, model, frame, frame_loss, n_frames
+) -> None:
+    """The SCF, the core field and h2 of a frame share one three-center tensor."""
+    from pyscf.df import incore
+
+    if model == "pe":
+        pytest.importorskip("cppe")
+    stages = []
+    cholesky_eri = incore.cholesky_eri
+
+    def recording(*args, **kw):
+        stages.append(embedded_frame._CLOCK.get().running)
+        return cholesky_eri(*args, **kw)
+
+    monkeypatch.setattr(incore, "cholesky_eri", recording)
+    _run_h3o_water(model, frame, FITTED, report_frame_loss=frame_loss)
+    assert stages == ["reference_scf"] * n_frames
+
+
+@pytest.mark.sqd
+def test_fitted_full_subspace_residual(monkeypatch) -> None:
+    """On the full CI space, SQD and the last-step report solve the same integrals."""
+    pytest.importorskip("cppe")
+    _single_blas_thread(monkeypatch)
+    result = _run_h3o_water("pe", "vacuum", FITTED, solver="sqd", seed=1)
+    print(f"residual = {result.residual:.1e} Ha")
+    assert result.full_subspace is True
+    assert abs(result.residual) <= REF_TOL_HA
+
+
+@pytest.mark.sqd
+def test_fitted_baseline_matches_pyscf(monkeypatch, tmp_path, pyridine_631gs, water_env) -> None:
+    """The baseline of a partial subspace is the CASCI energy with the fitted integrals."""
+    _single_blas_thread(monkeypatch)
+    result, problem = _entry_with_problem(
+        monkeypatch,
+        pyridine_631gs,
+        active=ActiveSpaceSpec.contiguous(6, 6),
+        environment=water_env,
+        model="point_charge",
+        frame="relaxed",
+        solver="sqd",
+        seed=0,
+        allow_partial_subspace=True,
+        integrals=FITTED,
+    )
+    assert result.full_subspace is False and result.baseline_energy is not None
+    expected = _pyscf_reference(problem, water_env, "def2-universal-jkfit", tmp_path)[1]
+    exact = _pyscf_reference(problem, water_env, None, tmp_path)[1]
+    assert abs(expected - exact) > 1e-6
+    print(f"baseline error = {result.baseline_energy - expected:.1e} Ha")
+    assert abs(result.baseline_energy - expected) <= REF_TOL_HA
+    assert abs(result.e_t0 - expected) <= REF_TOL_HA
+
+
+OTHER_AUXBASIS = "weigend"
+INTEGRAL_CHOICES = {
+    "exact": IntegralSpec.exact(),
+    "fitted": FITTED,
+    "other auxbasis": IntegralSpec.density_fitting(OTHER_AUXBASIS),
+}
+FRESH_INTEGRALS_RUN = """
+import sys
+from tests.sqd import test_embedded as t
+spec = t.INTEGRAL_CHOICES[sys.argv[1]]
+result = t._run_h3o_water("point_charge", "vacuum", spec)
+print(t.embedded.__file__, result.total_energy.hex(), sep="\\n")
+"""
+
+
+def test_changed_integrals_match_fresh_process() -> None:
+    """No run may reuse integrals of an earlier run with another method or auxiliary basis."""
+    env = {**os.environ, "OMP_NUM_THREADS": "1"}
+    pipes = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    root = Path(__file__).parents[2]
+    command = [sys.executable, "-c", FRESH_INTEGRALS_RUN]
+    processes = {
+        name: subprocess.Popen([*command, name], cwd=root, env=env, **pipes)
+        for name in INTEGRAL_CHOICES
+    }
+    fresh = {}
+    try:
+        for name, process in processes.items():
+            out, err = process.communicate(timeout=120)
+            assert process.returncode == 0, err
+            package, energy = out.splitlines()[-2:]
+            assert package == embedded.__file__
+            fresh[name] = float.fromhex(energy)
+    finally:
+        for process in processes.values():
+            process.kill()
+            process.wait()
+    assert np.min(np.diff(sorted(fresh.values()))) > 1e-6
+
+    errors = []
+    for name in ("exact", "fitted", "other auxbasis", "exact"):
+        energy = _run_h3o_water("point_charge", "vacuum", INTEGRAL_CHOICES[name]).total_energy
+        errors.append(abs(energy - fresh[name]))
+    print(f"|E - E_fresh| in Ha: {errors}")
+    assert all(error <= 1e-10 for error in errors)
+
+
+def test_fitted_interaction_energy_error() -> None:
+    """Counterpoise-corrected HF interaction energy of the S66 #18 water-pyridine dimer."""
+    from pyscf import gto, scf
+
+    atoms = _atoms()
+    water, pyridine = set(range(3)), set(range(3, len(atoms)))
+    fitted, exact = [], []
+    for real, active in ((water | pyridine, (6, 6)), (water, (4, 4)), (pyridine, (6, 6))):
+        symbols = [s if i in real else f"ghost-{s}" for i, (s, _) in enumerate(atoms)]
+        coords = [xyz.tolist() for _, xyz in atoms]
+        result = embedded.run_sqd_embedded(
+            MoleculeConfig("s66_18", symbols, coords, 0, *active, "6-31g*"),
+            active=ActiveSpaceSpec.contiguous(*active),
+            environment=None,
+            model=None,
+            frame="vacuum",
+            solver="hf",
+            integrals=FITTED,
+        )
+        fitted.append(result.total_energy)
+        mol = gto.M(atom=list(zip(symbols, coords, strict=True)), basis="6-31g*", verbose=0)
+        assert mol.nao == 112
+        mf = scf.RHF(mol).set(conv_tol=1e-10)
+        exact.append(mf.kernel())
+        assert mf.converged
+    assert abs(fitted[0] - exact[0]) > 1e-6
+    interaction = [(e[0] - e[1] - e[2]) * 627.5094740631 for e in (fitted, exact)]
+    print(f"interaction energy, fitted and exact = {interaction} kcal/mol")
+    assert abs(interaction[0] - interaction[1]) <= 0.05
+
+
+@pytest.fixture
+def fitted_tensors(monkeypatch):
+    """Weak references to every three-center tensor of a test that runs without GC."""
+    from pyscf import df
+
+    tensors = []
+    build = df.DF.build
+
+    def recording_build(self, *args, **kw):
+        out = build(self, *args, **kw)
+        assert type(self._cderi) is np.ndarray
+        tensors.append(weakref.ref(self._cderi))
+        return out
+
+    monkeypatch.setattr(df.DF, "build", recording_build)
+    enabled = gc.isenabled()
+    gc.disable()
+    yield tensors
+    if enabled:
+        gc.enable()
+
+
+def _alive(tensors) -> int:
+    return sum(tensor() is not None for tensor in tensors)
+
+
+@pytest.mark.parametrize(("model", "frame"), MODEL_FRAMES, ids=MODEL_IDS)
+def test_fitted_tensor_released_on_return(monkeypatch, fitted_tensors, model, frame) -> None:
+    """The tensor is gone when ``build_frame`` returns, so the loop and SQD run without it."""
+    if model == "pe":
+        pytest.importorskip("cppe")
+    alive = []
+    build_frame = embedded.build_frame
+
+    def recording_build_frame(*args, **kw):
+        out = build_frame(*args, **kw)
+        alive.append(_alive(fitted_tensors))
+        return out
+
+    monkeypatch.setattr(embedded, "build_frame", recording_build_frame)
+    n_frames = 1 if model is None else 2
+    _run_h3o_water(model, frame, FITTED, report_frame_loss=n_frames == 2)
+    assert len(fitted_tensors) == n_frames
+    assert alive == [0] * n_frames
+    assert _alive(fitted_tensors) == 0
+
+
+SCF_FAILURE = (FrameConvergenceError, "did not converge", {})
+ACTIVE_FAILURE = (ValueError, "active", {"active": ActiveSpaceSpec.contiguous(4, 40)})
+DIPOLE_FAILURE = (InducedDipoleConvergenceError, "induced dipole", {"pe_options": {"maxiter": 1}})
+
+
+@pytest.mark.parametrize(
+    ("model", "frame", "failure"),
+    [
+        pytest.param(*row, failure, id=f"{model_id}-{name}")
+        for name, failure in (("scf", SCF_FAILURE), ("active", ACTIVE_FAILURE))
+        for row, model_id in zip(MODEL_FRAMES, MODEL_IDS, strict=True)
+    ]
+    + [pytest.param("pe", "relaxed", DIPOLE_FAILURE, id="pe-dipole")],
+)
+def test_fitted_tensor_released_on_error(
+    monkeypatch, fitted_tensors, model, frame, failure
+) -> None:
+    """The tensor is gone inside ``except``, where the traceback still holds the frames."""
+    from pyscf import scf
+
+    from q2m3.environment import MMEnvironment
+
+    if model == "pe":
+        pytest.importorskip("cppe")
+    expected, message, options = failure
+    if failure is SCF_FAILURE:
+        monkeypatch.setattr(scf.hf.SCF, "max_cycle", 1)
+    if failure is DIPOLE_FAILURE:  # one water has no coupled dipoles, so it always converges
+        waters = _shell_waters(H3O, 2, np.random.default_rng(1))
+        options = options | {"environment": MMEnvironment(tuple(waters))}
+    try:
+        _run_h3o_water(model, frame, FITTED, **options)
+    except expected as error:
+        built, alive = len(fitted_tensors), _alive(fitted_tensors)
+        assert type(error) is expected and message in str(error)
+    else:
+        pytest.fail(f"{expected.__name__} was not raised")
+    assert (built, alive) == (1, 0)
+
+
+@pytest.mark.parametrize(("model", "frame"), MODEL_FRAMES, ids=MODEL_IDS)
+def test_user_auxbasis_sets_fitted_energy(
+    monkeypatch, tmp_path, pyridine_631gs, water_env, model, frame
+) -> None:
+    """The run uses the auxiliary basis of the caller, not the default one."""
+    if model == "pe":
+        pytest.importorskip("cppe")
+    environment = None if model is None else water_env
+    result, problem = _entry_with_problem(
+        monkeypatch,
+        pyridine_631gs,
+        active=ActiveSpaceSpec.contiguous(6, 6),
+        environment=environment,
+        model=model,
+        frame=frame,
+        solver="hf",
+        integrals=INTEGRAL_CHOICES["other auxbasis"],
+    )
+    expected = _pyscf_reference(problem, environment, OTHER_AUXBASIS, tmp_path)[0]
+    default = _pyscf_reference(problem, environment, "def2-universal-jkfit", tmp_path)[0]
+    errors = [result.reference_scf_energy - e for e in (expected, default)]
+    print(f"difference to {OTHER_AUXBASIS} and to the default = {errors} Ha")
+    assert abs(errors[0]) <= REF_TOL_HA
+    assert abs(errors[1]) > 1e-4
+
+
+@pytest.mark.sqd
+@pytest.mark.parametrize(
+    ("choice", "method", "auxbasis"),
+    [("exact", "exact", None), ("other auxbasis", "density_fitting", OTHER_AUXBASIS)],
+    ids=["exact", "fitted"],
+)
+def test_sqd_source_names_integrals(monkeypatch, choice, method, auxbasis) -> None:
+    """An SQD result records the integral method and the auxiliary basis of its run."""
+    _single_blas_thread(monkeypatch)
+    result = _run_h3o_water(None, "vacuum", INTEGRAL_CHOICES[choice], solver="sqd", seed=1)
+    source = result.sqd_result.provenance["context"]["source"]
+    assert source["integral_method"] == method
+    assert source["auxbasis"] == auxbasis

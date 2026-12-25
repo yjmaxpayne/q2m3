@@ -30,6 +30,7 @@ from q2m3.environment import MMEnvironment, PEPotential
 from q2m3.interfaces.embedded_frame import (
     ActiveSpaceSpec,
     FrameData,
+    IntegralSpec,
     _stage,
     _stage_clock,
     active_integrals,
@@ -223,12 +224,14 @@ def build_embedded_problem(
     reference: Any = None,
     seed: int | None = None,
     allow_partial_subspace: bool = False,
+    integrals: IntegralSpec = IntegralSpec.exact(),
 ) -> EmbeddedProblem:
     """Validate an embedded calculation and build its reference frame.
 
     Raises:
         ValueError: The (model, environment, frame) row is not legal, the solver
-            is unknown, or a non-SQD solver gets an SQD-only argument.
+            is unknown, a non-SQD solver gets an SQD-only argument, or the auxiliary
+            basis is unknown or does not cover every element.
         FrameConvergenceError: The reference SCF did not converge.
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
         ResourceModelDomainError: The AO and PE site counts are outside the measured
@@ -267,7 +270,7 @@ def build_embedded_problem(
         coords.flags.writeable = charges.flags.writeable = False
         mf = qmmm.mm_charge(scf.RHF(mol), coords, charges, unit="Angstrom")
         delta_nuclear = float(mf.energy_nuc() - mol.energy_nuc())
-    frame_data = build_frame(mol, frame, model, environment, active, options)
+    frame_data = build_frame(mol, frame, model, environment, active, options, integrals)
     n_active_electrons = mol.nelectron - 2 * frame_data.n_core
     if n_active_electrons % 2:
         raise ValueError(
@@ -325,6 +328,8 @@ def _integral_context(
             "pyscf_version": pyscf.__version__,
             "frame_source": fd.frame_source,
             "tensor_convention": "chemist",
+            "integral_method": fd.integrals.method,
+            "auxbasis": fd.integrals.auxbasis,
         },
     )
 
@@ -1012,6 +1017,7 @@ def run_sqd_embedded(
     reference: Any = None,
     seed: int | None = None,
     allow_partial_subspace: bool = False,
+    integrals: IntegralSpec = IntegralSpec.exact(),
 ) -> EmbeddedSQDResult:
     """Run the self-consistent embedded active-space workflow.
 
@@ -1028,13 +1034,15 @@ def run_sqd_embedded(
         reference: Reference configuration (SQD only).
         seed: Sampling seed (SQD only).
         allow_partial_subspace: Accept an SQD set smaller than the full CI space.
+        integrals: Exact or fitted two-electron integrals, for both frames.
 
     Returns:
         The ``EmbeddedSQDResult`` of the main frame.
 
     Raises:
-        ValueError: The arguments are not a legal combination, or
-            ``report_frame_loss`` is True for ``model=None``.
+        ValueError: The arguments are not a legal combination,
+            ``report_frame_loss`` is True for ``model=None``, or the auxiliary basis
+            is unknown or does not cover every element.
         SubspaceDomainError: The SQD set is not the full CI space and
             ``allow_partial_subspace`` is False.
         PELoopConvergenceError: The polarizable loop did not converge.
@@ -1061,6 +1069,7 @@ def run_sqd_embedded(
         reference=reference,
         seed=seed,
         allow_partial_subspace=allow_partial_subspace,
+        integrals=integrals,
     )
     with _stage_clock() as clock:
         problem = build_embedded_problem(qm, frame=frame, **kwargs)

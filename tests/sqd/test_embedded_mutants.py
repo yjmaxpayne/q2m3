@@ -1201,11 +1201,11 @@ def _wrap_frame(monkeypatch, rewrite) -> list:
     build = embedded.build_frame
     rewritten = []
 
-    def wrapped(mol, frame, model, environment, active, options):
+    def wrapped(mol, frame, model, environment, active, options, integrals):
         new = rewrite(frame, model)
         if new != (frame, model):
             rewritten.append((frame, model))
-        return build(mol, *new, environment, active, options)
+        return build(mol, *new, environment, active, options, integrals)
 
     monkeypatch.setattr(embedded, "build_frame", wrapped)
     return rewritten

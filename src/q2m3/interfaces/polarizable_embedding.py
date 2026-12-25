@@ -175,7 +175,51 @@ def pe_energy_operator(
     return float(energy), np.asarray(v_ao), components
 
 
-def pe_rhf(mol: Any, potential: PEPotential, options: Mapping[str, Any] | None) -> Any:
+def _rhf(mol: Any, auxbasis: str | None) -> Any:
+    """Create an RHF object. With ``auxbasis``, all its J/K terms are fitted.
+
+    Add the environment to the returned object, not before the density fitting.
+
+    Raises:
+        ValueError: The auxiliary basis is unknown or does not cover every element.
+    """
+    from pyscf import df, scf
+
+    mf = scf.RHF(mol)
+    if auxbasis is None:
+        return mf
+    try:
+        df.addons.make_auxmol(mol, auxbasis)
+    except Exception as error:  # PySCF raises several types for a bad basis name
+        raise ValueError(
+            f"auxiliary basis {auxbasis!r} is unknown or does not cover every element: {error}"
+        ) from error
+    return mf.density_fit(auxbasis=auxbasis)
+
+
+def _release_tensor(mf: Any) -> None:
+    """Release the three-center tensor of ``mf``. Without density fitting, do nothing."""
+    with_df = getattr(mf, "with_df", None)
+    if with_df is not None:
+        with_df.reset()
+
+
+@contextmanager
+def _release_on_error(mf: Any) -> Iterator[None]:
+    """Release the three-center tensor of ``mf`` when the block raises."""
+    try:
+        yield
+    except BaseException:
+        _release_tensor(mf)
+        raise
+
+
+def pe_rhf(
+    mol: Any,
+    potential: PEPotential,
+    options: Mapping[str, Any] | None,
+    auxbasis: str | None = None,
+) -> Any:
     """Run a converged PE-RHF calculation with PySCF and cppe.
 
     Args:
@@ -183,23 +227,27 @@ def pe_rhf(mol: Any, potential: PEPotential, options: Mapping[str, Any] | None) 
         potential: PE potential of the environment.
         options: cppe options, passed through unchanged. ``None`` uses the cppe
             defaults, which do not enable damping.
+        auxbasis: Auxiliary basis for density fitting, or ``None`` for exact integrals.
 
     Returns:
         The converged PySCF PE-RHF object. Its SCF energy tolerance is 1e-10 Ha.
+        With ``auxbasis``, ``with_df`` holds the three-center tensor. Call
+        ``with_df.reset()`` to release it.
 
     Raises:
+        ValueError: The auxiliary basis is unknown or does not cover every element.
         FrameConvergenceError: The SCF did not converge.
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
     """
-    from pyscf import scf
     from pyscf.solvent import pol_embed
 
-    mf = pol_embed.pe_for_scf(scf.RHF(mol), _pol_embed(mol, potential, options))
+    mf = pol_embed.pe_for_scf(_rhf(mol, auxbasis), _pol_embed(mol, potential, options))
     mf.conv_tol = SCF_CONV_TOL
-    with _induced_dipole_errors():
-        mf.kernel()
-    if not mf.converged:
-        raise FrameConvergenceError(f"PE-RHF did not converge in {mf.max_cycle} cycles")
+    with _release_on_error(mf):
+        with _induced_dipole_errors():
+            mf.kernel()
+        if not mf.converged:
+            raise FrameConvergenceError(f"PE-RHF did not converge in {mf.max_cycle} cycles")
     return mf
 
 

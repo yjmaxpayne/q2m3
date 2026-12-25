@@ -5,7 +5,11 @@ from __future__ import annotations
 
 import ast
 import os
+import subprocess
+import sys
+import threading
 import time
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,7 +26,7 @@ from q2m3.sqd.diagonalize import kernel_fixed_space
 from q2m3.sqd.embedded import build_embedded_problem, embedded_step
 from q2m3.sqd.exceptions import ReferenceTimeoutError, ResourceLimitError
 from q2m3.sqd.integrals import _frame_id
-from tests.sqd.conftest import _atoms
+from tests.sqd.conftest import _atoms, _thread_count
 
 ACTIVE = ActiveSpaceSpec.contiguous(4, 4)
 PE_OPTIONS = {"iso_pol": True}
@@ -517,8 +521,57 @@ def test_seed_guard_rejects_before_seed_allocation(pyridine, monkeypatch, tmp_pa
     assert not marker.exists()
 
 
-def _thread_count() -> int:
-    return len(os.listdir("/proc/self/task"))
+@contextmanager
+def _extra_thread(linger_s: float = 0.0):
+    """Run one more thread. It ends ``linger_s`` after the yielded event is set."""
+    release = threading.Event()
+    thread = threading.Thread(target=lambda: (release.wait(), time.sleep(linger_s)))
+    thread.start()
+    try:
+        yield release
+    finally:
+        release.set()
+        thread.join()
+
+
+def test_thread_count_ignores_a_finishing_thread() -> None:
+    before = _thread_count()
+    with _extra_thread(linger_s=0.02) as release:
+        assert len(os.listdir("/proc/self/task")) == before + 1
+        release.set()
+        assert _thread_count() == before
+
+
+def test_thread_count_sees_a_running_thread() -> None:
+    before = _thread_count()
+    with _extra_thread():
+        assert _thread_count() == before + 1
+
+
+POOL_PROBE = """
+import ffsim, numpy
+from tests.sqd.conftest import _thread_count
+
+state = ffsim.hartree_fock_state(4, (2, 2))
+before = _thread_count()
+ffsim.apply_diag_coulomb_evolution(state, numpy.ones((4, 4)), 1.0, norb=4, nelec=(2, 2))
+print(_thread_count() - before)
+"""
+
+
+@pytest.mark.sqd
+def test_thread_count_sees_the_ffsim_pool() -> None:
+    # A separate interpreter: a pool in this process makes later forks hang.
+    process = subprocess.run(
+        [sys.executable, "-c", POOL_PROBE],
+        cwd=Path(__file__).parents[2],
+        env={**os.environ, "RAYON_NUM_THREADS": "7"},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert process.returncode == 0, process.stderr
+    assert process.stdout.split() == ["7"]
 
 
 @pytest.mark.sqd

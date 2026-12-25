@@ -27,7 +27,7 @@ from q2m3.sqd import embedded, orchestrator
 from q2m3.sqd.config import ReferenceConfig
 from q2m3.sqd.embedded import StepOutput, build_embedded_problem
 from q2m3.sqd.exceptions import PELoopConvergenceError
-from tests.sqd.conftest import _atoms
+from tests.sqd.conftest import _atoms, _thread_count
 
 N_AO = 6
 NELEC = (2, 2)
@@ -465,10 +465,10 @@ def test_real_sqd_phase1_records_entry_seed(pyridine_631gs, water_env, monkeypat
         solver="sqd",
         seed=1,
     )
-    threads = len(os.listdir("/proc/self/task"))
+    threads = _thread_count()
     loop = embedded._run_loop(problem)
     # A rayon pool in the parent makes later forks hang: no new parent threads.
-    assert len(os.listdir("/proc/self/task")) == threads
+    assert _thread_count() == threads
     assert loop.determinants_frozen_at is None, "converged in phase 1 before"
     n = len(loop.outputs)
     assert n >= 2
@@ -1074,10 +1074,10 @@ def test_real_partial_subspace_baseline_matches_casci(monkeypatch) -> None:
 
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         monkeypatch.setenv(name, "1")
-    threads = len(os.listdir("/proc/self/task"))
+    threads = _thread_count()
     step = EntryStep(strings=([1, 2], [2]))
     result = _entry(monkeypatch, step, solver="sqd", allow_partial_subspace=True)
-    assert len(os.listdir("/proc/self/task")) == threads
+    assert _thread_count() == threads
     problem = build_embedded_problem(
         _h2(),
         active=ActiveSpaceSpec.contiguous(2, 2),
@@ -1259,12 +1259,12 @@ def _fixture_b(monkeypatch, tmp_path):
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         monkeypatch.setenv(name, "1")
     qm, env = _h3o_contact()
-    threads = len(os.listdir("/proc/self/task"))
+    threads = _thread_count()
     result, problem = _pe_entry(
         monkeypatch, qm, ActiveSpaceSpec.contiguous(4, 4), env, "vacuum", "sqd", seed=1
     )
     # A rayon pool in the parent makes later forks hang: no new parent threads.
-    assert len(os.listdir("/proc/self/task")) == threads
+    assert _thread_count() == threads
     return result, _pyscf_pe_casci(problem, tmp_path)
 
 
@@ -1369,7 +1369,7 @@ def test_vacuum_frame_matches_run_sqd_t0(monkeypatch, model) -> None:
     _single_blas_thread(monkeypatch)
     qm, env = _h3o_contact()
     env = env if model else None
-    threads = len(os.listdir("/proc/self/task"))
+    threads = _thread_count()
     result = embedded.run_sqd_embedded(
         qm,
         active=ActiveSpaceSpec.contiguous(4, 4),
@@ -1397,7 +1397,7 @@ def test_vacuum_frame_matches_run_sqd_t0(monkeypatch, model) -> None:
     diff = result.total_energy - t0.baseline_energy
     print(f"E - E_T0(run_sqd) = {diff:.3e} Ha")
     assert abs(diff) <= REF_TOL_HA
-    assert len(os.listdir("/proc/self/task")) == threads
+    assert _thread_count() == threads
 
 
 @pytest.mark.parametrize("model", ["point_charge", "pe"])

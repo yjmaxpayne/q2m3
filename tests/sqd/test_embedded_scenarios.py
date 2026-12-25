@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-import os
 from types import SimpleNamespace
 
 import numpy as np
@@ -26,6 +25,7 @@ from q2m3.sqd.embedded import build_embedded_problem, embedded_step, run_sqd_emb
 from q2m3.sqd.exceptions import PELoopConvergenceError
 from q2m3.sqd.reference import run_reference
 from q2m3.sqd.result import SQDResult
+from tests.sqd.conftest import _thread_count
 from tests.sqd.test_embedded_step import (
     AVAS_PI,
     PE_631GS_OPTIONS,
@@ -97,10 +97,6 @@ def _d0(problem) -> np.ndarray:
     occ[: problem.nelec[0]] += 1.0
     occ[: problem.nelec[1]] += 1.0
     return fd.core_density + c @ np.diag(occ) @ c.T
-
-
-def _thread_count() -> int:
-    return len(os.listdir("/proc/self/task"))
 
 
 def _call(model, frame, env, pyridine, solver):

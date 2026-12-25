@@ -47,6 +47,14 @@ from q2m3.profiling.memory import _proc_rss_bytes, _process_tree_pids
 from q2m3.sqd.ansatz import _SeedInventory, build_ccsd_seed_from_integrals
 from q2m3.sqd.config import IntegralContext, LUCJConfig, ReferenceConfig
 from q2m3.sqd.diagonalize import kernel_fixed_space
+from q2m3.sqd.embedded_contract import (
+    RESULT_SCHEMA,
+    UNITS,
+    EmbeddedInput,
+    error_terms,
+    null_reasons,
+    package_versions,
+)
 from q2m3.sqd.exceptions import (
     PELoopConvergenceError,
     ResourceModelDomainError,
@@ -89,6 +97,7 @@ class EmbeddedProblem:
 
     ``frame_data.vacuum`` holds the integrals that do not depend on the environment.
     The terms with V(D_in) are not stored. Each step computes them.
+    ``resource_domain`` is the measured (max AO, max PE sites) box that holds the run.
     """
 
     qm: MoleculeConfig
@@ -103,6 +112,7 @@ class EmbeddedProblem:
     mm_charges: np.ndarray | None
     delta_nuclear: float
     pe_options: Mapping[str, Any] | None
+    resource_domain: tuple[int, int]
     lucj: Any = None
     reference: Any = None
     seed: int | None = None
@@ -321,7 +331,7 @@ def build_embedded_problem(
         verbose=0,
     )
     n_sites = 0 if potential is None else len(potential.coords)
-    _check_resource_domain(mol.nao, n_sites, integrals.method)
+    box = _check_resource_domain(mol.nao, n_sites, integrals.method)
     if integrals.auxbasis is not None:
         _check_fitting_memory(mol, integrals.auxbasis, solver, reference)
     coords = charges = None
@@ -356,6 +366,7 @@ def build_embedded_problem(
         mm_charges=charges,
         delta_nuclear=delta_nuclear,
         pe_options=options,
+        resource_domain=box,
         **sqd_only,
     )
 
@@ -954,6 +965,16 @@ class EmbeddedSQDResult:
         timings_s: Wall-clock time of each stage (s), summed over both frames when the
             frame loss is requested. A stage that did not run is None. The stages do not
             overlap. ``wall_s`` minus their sum is the time that no stage reports.
+        schema_version: ``"embedded.result.v1"``.
+        units: Units of the energies, coordinates, densities and times.
+        input: Inputs of the call, with the values that took effect.
+        resource_domain: Measured (max AO, max PE sites) box that holds the main frame.
+        errors: Error terms (Hartree). Only ``solver`` of an SQD run has a value, which
+            is ``residual``. The error of fitted integrals is never estimated here.
+        versions: Package versions, read during the call. cppe only for PE.
+        null_reasons: Dotted path of each null value -> reason. It covers the fields of
+            this class and the entries of ``input``, ``errors`` and ``timings_s``.
+            ``sqd_result`` has its own ``null_reasons``.
     """
 
     total_energy: float
@@ -992,6 +1013,13 @@ class EmbeddedSQDResult:
     baseline_method: str | None = None
     active_orbitals_lowdin: np.ndarray | None = None
     timings_s: Mapping[str, float | None] = field(default_factory=lambda: MappingProxyType({}))
+    schema_version: str = RESULT_SCHEMA
+    units: Mapping[str, str] = field(default_factory=lambda: UNITS)
+    input: EmbeddedInput | None = None
+    resource_domain: tuple[int, int] | None = None
+    errors: Mapping[str, float | None] = field(default_factory=lambda: MappingProxyType({}))
+    versions: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    null_reasons: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 def _lowdin_active_orbitals(mol: Any, frame_data: FrameData) -> np.ndarray:
@@ -1085,6 +1113,7 @@ def run_sqd_embedded(
     seed: int | None = None,
     allow_partial_subspace: bool = False,
     integrals: IntegralSpec = IntegralSpec.exact(),
+    cell: Any = None,
 ) -> EmbeddedSQDResult:
     """Run the self-consistent embedded active-space workflow.
 
@@ -1102,6 +1131,7 @@ def run_sqd_embedded(
         seed: Sampling seed (SQD only).
         allow_partial_subspace: Accept an SQD set smaller than the full CI space.
         integrals: Exact or fitted two-electron integrals, for both frames.
+        cell: Unit cell. Periodic systems are not supported, so it must be None.
 
     Returns:
         The ``EmbeddedSQDResult`` of the main frame.
@@ -1110,6 +1140,7 @@ def run_sqd_embedded(
         ValueError: The arguments are not a legal combination,
             ``report_frame_loss`` is True for ``model=None``, or the auxiliary basis
             is unknown or does not cover every element.
+        NotImplementedError: ``cell`` is not None. Checked before any SCF.
         SubspaceDomainError: The SQD set is not the full CI space and
             ``allow_partial_subspace`` is False.
         PELoopConvergenceError: The polarizable loop did not converge.
@@ -1126,6 +1157,24 @@ def run_sqd_embedded(
         check_pe_environment()
     if report_frame_loss and model is None:
         raise ValueError("report_frame_loss=True needs an environment model, got model=None")
+    qm = qm if isinstance(qm, MoleculeConfig) else _merge_qm(list(qm))
+    samples = solver == "sqd"
+    record = EmbeddedInput(
+        qm=qm,
+        active=active,
+        environment=environment,
+        cell=cell,
+        model=model,
+        frame=frame,
+        solver=solver,
+        integrals=integrals,
+        report_frame_loss=report_frame_loss,
+        pe_options=pe_options,
+        lucj=(lucj or LUCJConfig()) if samples else None,
+        reference=(reference or ReferenceConfig()) if samples else None,
+        seed=(0 if seed is None else seed) if samples else None,
+        allow_partial_subspace=allow_partial_subspace if samples else None,
+    )
     kwargs = dict(
         active=active,
         environment=environment,
@@ -1163,7 +1212,7 @@ def run_sqd_embedded(
     stages = (loop.phase1, loop) if is_sqd and loop.determinants_frozen_at else (loop,)
     last = loop.outputs[-1]
     fd = problem.frame_data
-    return EmbeddedSQDResult(
+    values = dict(
         total_energy=last.e_total,
         components=last.components,
         density_in=_read_only(loop.d_ins[-1]),
@@ -1200,7 +1249,14 @@ def run_sqd_embedded(
         baseline_method=None if baseline is None else baseline.method,
         active_orbitals_lowdin=_lowdin_active_orbitals(problem.mol, fd),
         timings_s=MappingProxyType(clock.seconds),
+        schema_version=RESULT_SCHEMA,
+        units=UNITS,
+        input=record,
+        resource_domain=problem.resource_domain,
+        errors=error_terms(residual),
+        versions=package_versions(model),
     )
+    return EmbeddedSQDResult(**values, null_reasons=null_reasons(values))
 
 
 def _energy(label: str, value_ha: float | None) -> str:

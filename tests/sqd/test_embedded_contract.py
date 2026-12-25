@@ -1,0 +1,385 @@
+"""Input record, resource domain, errors, versions and null reasons of embedded results."""
+
+from __future__ import annotations
+
+import dataclasses
+import importlib.metadata
+import subprocess
+import sys
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from q2m3.environment import MMEnvironment, PlacedMolecule, SolventSpecies
+from q2m3.interfaces import embedded_frame, polarizable_embedding
+from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, IntegralSpec
+from q2m3.interfaces.polarizable_embedding import InducedDipoleConvergenceError
+from q2m3.molecule import MoleculeConfig
+from q2m3.sqd import embedded, embedded_contract
+from q2m3.sqd.config import LUCJConfig, ReferenceConfig
+from q2m3.sqd.embedded import EmbeddedSQDResult, run_sqd_embedded
+from q2m3.sqd.embedded_contract import EmbeddedInput
+from tests.sqd.test_embedded import (
+    FULL,
+    H3O,
+    EntryStep,
+    _entry,
+    _entry_with_problem,
+    _h2,
+    _pyscf_qmmm_rhf,
+    _single_blas_thread,
+)
+from tests.sqd.test_embedded_resources import _count_scf
+
+INPUT_FIELDS = {
+    "schema_version",
+    "qm",
+    "active",
+    "environment",
+    "cell",
+    "model",
+    "frame",
+    "solver",
+    "integrals",
+    "report_frame_loss",
+    "pe_options",
+    "lucj",
+    "reference",
+    "seed",
+    "allow_partial_subspace",
+}
+ERROR_NAMES = {
+    "solver",
+    "active_space_correlation",
+    "basis",
+    "environment",
+    "sampling",
+    "integral_approximation",
+}
+SQD_INPUTS = {"lucj", "reference", "seed", "allow_partial_subspace"}
+PARTIAL = ([1, 2], [2])
+FITTED = IntegralSpec.density_fitting()
+
+
+def _run(qm=None, **kw):
+    """Run the entry on H2 in vacuum with HF, unless ``kw`` says otherwise."""
+    args = dict(active=ActiveSpaceSpec.contiguous(2, 2), environment=None, model=None)
+    args |= dict(frame="vacuum", solver="hf") | kw
+    return run_sqd_embedded(_h2() if qm is None else qm, **args)
+
+
+def _null_paths(result) -> set[str]:
+    """Null values by dotted path, read from the result without the contract module."""
+    groups = {
+        "": {f.name: getattr(result, f.name) for f in dataclasses.fields(result)},
+        "input.": {name: getattr(result.input, name) for name in INPUT_FIELDS},
+        "errors.": result.errors,
+        "timings_s.": result.timings_s,
+    }
+    return {p + name for p, group in groups.items() for name, v in group.items() if v is None}
+
+
+def _assert_reasons(result) -> set[str]:
+    """Each null value has a reason, and each reason has a null value."""
+    nulls = _null_paths(result)
+    assert set(result.null_reasons) == nulls
+    for path, reason in result.null_reasons.items():
+        assert isinstance(reason, str) and reason.strip(), path
+    return nulls
+
+
+def test_input_has_the_declared_fields() -> None:
+    assert {f.name for f in dataclasses.fields(EmbeddedInput)} == INPUT_FIELDS
+    assert len(INPUT_FIELDS) == 15
+
+
+@pytest.mark.parametrize("version", ["embedded.input.v0", "embedded.input.v2", "", None])
+def test_input_rejects_unknown_version(version) -> None:
+    record = _run().input
+    values = {f.name: getattr(record, f.name) for f in dataclasses.fields(record)}
+    assert values["schema_version"] == "embedded.input.v1"
+    EmbeddedInput(**values)
+    with pytest.raises(ValueError, match="schema_version"):
+        EmbeddedInput(**{**values, "schema_version": version})
+
+
+@pytest.mark.parametrize("cell", [20.0 * np.eye(3), ()], ids=["box", "empty"])
+def test_cell_is_rejected_before_any_scf(monkeypatch, cell) -> None:
+    starts = _count_scf(monkeypatch, stop=False)
+    with pytest.raises(NotImplementedError, match="periodic"):
+        _run(cell=cell)
+    assert starts == []
+
+
+def test_run_without_cell_records_null_cell(monkeypatch) -> None:
+    starts = _count_scf(monkeypatch, stop=False)
+    result = _run(cell=None)
+    assert starts == [1]
+    assert np.isfinite(result.total_energy) and result.total_energy == _run().total_energy
+    assert result.input.cell is None and result.null_reasons["input.cell"]
+
+
+@pytest.mark.parametrize("explicit", [False, True], ids=["defaults", "explicit"])
+def test_input_records_effective_sqd_values(monkeypatch, explicit) -> None:
+    given, expected = {}, (0, LUCJConfig(), ReferenceConfig(), False)
+    if explicit:
+        expected = (7, LUCJConfig(shots=1234), ReferenceConfig(rss_budget_mb=5000.0), True)
+        names = ("seed", "lucj", "reference", "allow_partial_subspace")
+        given = dict(zip(names, expected, strict=True))
+    record = _entry(monkeypatch, EntryStep(strings=FULL), solver="sqd", **given).input
+    assert record.seed is not None
+    got = (record.seed, record.lucj, record.reference, record.allow_partial_subspace)
+    assert got == expected
+
+
+@pytest.mark.sqd
+@pytest.mark.parametrize("given", [{}, {"seed": 7, "lucj": LUCJConfig(shots=2000)}], ids=len)
+def test_input_records_values_the_sampler_used(monkeypatch, given) -> None:
+    """The record equals the arguments of the real sampling worker."""
+    _single_blas_thread(monkeypatch)
+    run, used = embedded._run, []
+
+    def recording_run(function, arrays, kwargs, reference):
+        used.append(kwargs)
+        return run(function, arrays, kwargs, reference)
+
+    monkeypatch.setattr(embedded, "_run", recording_run)
+    result = _run(solver="sqd", allow_partial_subspace=True, **given)
+    record = result.input
+    (worker,) = used
+    for name in ("seed", "lucj", "reference"):
+        assert getattr(record, name) == worker[name] is not None, name
+    assert record.seed == result.sqd_result.seed == given.get("seed", 0)
+    assert result.errors["solver"] == result.residual is not None
+    _assert_reasons(result)
+
+
+@pytest.mark.parametrize(
+    "integrals",
+    [IntegralSpec.exact(), FITTED, IntegralSpec.density_fitting("weigend")],
+    ids=["exact", "default-aux", "weigend"],
+)
+def test_input_records_integrals_of_the_run(monkeypatch, integrals) -> None:
+    result, problem = _entry_with_problem(
+        monkeypatch,
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=None,
+        model=None,
+        frame="vacuum",
+        solver="casci",
+        integrals=integrals,
+    )
+    assert result.input.integrals == problem.frame_data.integrals == integrals
+
+
+def _helium_grid() -> MoleculeConfig:
+    """20 He atoms 3 Angstrom apart: 100 AO in 6-31G**."""
+    coords = [[3.0 * i, 3.0 * j, 3.0 * k] for i in range(5) for j in range(2) for k in range(2)]
+    return MoleculeConfig("he20", ["He"] * 20, coords, 0, 2, 2, "6-31g**")
+
+
+@pytest.mark.parametrize(
+    ("qm", "n_ao", "box"),
+    [(_h2, 2, (96, 24)), (_helium_grid, 100, (112, 3))],
+    ids=["first-box", "second-box"],
+)
+def test_resource_domain_is_the_matched_box(qm, n_ao, box) -> None:
+    result = _run(qm())
+    assert result.density_in.shape == (n_ao, n_ao)
+    assert result.resource_domain == box
+
+
+def _sodium_chloride() -> MMEnvironment:
+    """One ion pair as custom sites. No solvent-solvent term is used, so the LJ values are 0."""
+    species = SolventSpecies(
+        name="nacl",
+        symbols=("Na", "Cl"),
+        local_coords=[[0.0, 0.0, 0.0], [2.36, 0.0, 0.0]],
+        charges=[1.0, -1.0],
+        lj_sigma=[0.0, 0.0],
+        lj_epsilon=[0.0, 0.0],
+        net_charge=0.0,
+        source="unit charges at the gas-phase distance; electrostatics only",
+    )
+    return MMEnvironment((PlacedMolecule(species, np.eye(3), np.array([0.0, 0.0, 4.0])),))
+
+
+def test_custom_sodium_chloride_sites(monkeypatch) -> None:
+    qm = MoleculeConfig("h3o", ["O", "H", "H", "H"], H3O.tolist(), 1, 4, 4, "sto-3g")
+    environment = _sodium_chloride()
+    kw = dict(active=ActiveSpaceSpec.contiguous(4, 4), solver="hf")
+    vacuum = _run(qm, **kw).total_energy
+    result, problem = _entry_with_problem(
+        monkeypatch, qm, environment=environment, model="point_charge", frame="relaxed", **kw
+    )
+    assert abs(result.total_energy - _pyscf_qmmm_rhf(problem, environment)) <= 1e-8
+    assert abs(result.total_energy - vacuum) > 1e-4
+    (placed,) = result.input.environment.molecules
+    assert placed.species.symbols == ("Na", "Cl")
+    assert placed.species.charges.tolist() == [1.0, -1.0]
+    _assert_reasons(result)
+
+
+@pytest.mark.parametrize("integrals", [IntegralSpec.exact(), FITTED], ids=["exact", "fitted"])
+@pytest.mark.parametrize("solver", ["hf", "casci", "sqd"])
+def test_errors_hold_only_the_solver_residual(monkeypatch, solver, integrals) -> None:
+    step = EntryStep(strings=FULL)
+    result = _entry(monkeypatch, step, solver=solver, integrals=integrals)
+    assert set(result.errors) == ERROR_NAMES
+    if solver == "sqd":
+        assert result.residual is not None and result.residual != 0.0
+        assert result.errors["solver"] == result.residual
+    else:
+        assert result.errors["solver"] is None and result.null_reasons["errors.solver"].strip()
+    assert all(result.errors[name] is None for name in ERROR_NAMES - {"solver"})
+    assert (
+        result.null_reasons["errors.integral_approximation"]
+        == {
+            "exact": "the screening error of exact integrals is not estimated",
+            "density_fitting": "not estimated in this run",
+        }[integrals.method]
+    )
+
+
+class _FailingRerun(EntryStep):
+    """The rerun on the last sampled set fails: 15 phase-1 and 3 phase-2 steps come first."""
+
+    def __call__(self, problem, d_in, determinants=None):
+        if len(self.calls) == 18:
+            raise InducedDipoleConvergenceError("scripted")
+        return super().__call__(problem, d_in, determinants)
+
+
+# Energies and density shifts: phase 1 oscillates for 15 steps, phase 2 converges in 3.
+FROZEN = (
+    [-1.0, -1.1] * 7 + [-1.0] + [-2.0, -2.001, -2.001],
+    [1e-2, 2e-2] * 7 + [1e-2] + [1e-2, 1e-3, 1e-3],
+)
+FREEZE = {"determinants_frozen_at", "freeze_sensitivity_ha", "freeze_sensitivity_reason"}
+BASELINE = {"baseline_energy", "baseline_tier", "baseline_method"}
+
+
+@pytest.mark.parametrize(
+    ("model", "solver", "step", "null", "present"),
+    [
+        (None, "hf", None, {"residual", "input.model", "input.environment"}, set()),
+        ("point_charge", "casci", None, {"residual", "input.pe_options"}, {"input.model"}),
+        ("pe", "casci", None, {"input.pe_options"}, {"environment_polarization_ha"}),
+        (None, "sqd", EntryStep(strings=FULL), BASELINE | FREEZE, {"residual"}),
+        (None, "sqd", EntryStep(strings=PARTIAL), FREEZE, BASELINE | {"timings_s.baseline"}),
+        (
+            "pe",
+            "sqd",
+            EntryStep(*FROZEN, strings=FULL),
+            {"freeze_sensitivity_reason"},
+            FREEZE - {"freeze_sensitivity_reason"} | {"single_shot_energy"},
+        ),
+        (
+            "pe",
+            "sqd",
+            _FailingRerun(*FROZEN, strings=FULL),
+            {"freeze_sensitivity_ha"},
+            FREEZE - {"freeze_sensitivity_ha"},
+        ),
+    ],
+    ids=["hf", "casci", "casci-pe", "sqd-full", "sqd-partial", "sqd-frozen", "sqd-rerun-fails"],
+)
+def test_null_values_and_reasons_match(
+    monkeypatch, water_env, model, solver, step, null, present
+) -> None:
+    if model == "pe":
+        pytest.importorskip("cppe")
+    kw = dict(model=model, solver=solver, environment=water_env if model else None)
+    if step is None:
+        result = _run(**kw)
+    else:
+        baseline = SimpleNamespace(energy=-7.0, tier="T0", method="exact_casci")
+        monkeypatch.setattr(embedded, "run_reference", lambda *a, **k: baseline)
+        monkeypatch.setattr(
+            polarizable_embedding, "environment_polarization", lambda potential, options: -0.1
+        )
+        result = _entry(monkeypatch, step, allow_partial_subspace=True, **kw)
+        assert result.full_subspace is (step.strings == FULL)
+    nulls = _assert_reasons(result)
+    assert null <= nulls and not present & nulls
+    assert (solver != "sqd") is ({f"input.{name}" for name in SQD_INPUTS} <= nulls)
+    if "freeze_sensitivity_ha" in nulls and result.freeze_sensitivity_reason:
+        assert result.null_reasons["freeze_sensitivity_ha"] == result.freeze_sensitivity_reason
+
+
+def test_declared_result_fields_match_the_class() -> None:
+    declared = tuple(f.name for f in dataclasses.fields(EmbeddedSQDResult))
+    assert embedded_contract.RESULT_FIELDS == declared
+
+
+def test_versions_are_read_in_each_call(monkeypatch, water_env) -> None:
+    """The metadata can differ between processes, so compare with a read at call time."""
+    names = {"q2m3", "numpy", "scipy", "pyscf"}
+    assert _run().versions == {name: importlib.metadata.version(name) for name in names}
+    find = importlib.metadata.distribution
+
+    def changed(name):
+        return SimpleNamespace(version=f"99.{name}") if name in names else find(name)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(importlib.metadata, "distribution", changed)
+        assert _run().versions == {name: f"99.{name}" for name in names}
+    pytest.importorskip("cppe")
+    versions = _run(model="pe", environment=water_env).versions
+    assert set(versions) == names | {"cppe"}
+    assert versions["cppe"] == importlib.metadata.version("cppe")
+
+
+def test_result_states_schema_and_units() -> None:
+    result = _run()
+    assert result.schema_version == "embedded.result.v1"
+    assert result.units == {
+        "energy": "hartree",
+        "coordinates": "angstrom",
+        "density": "atomic units",
+        "time": "s",
+    }
+
+
+def test_input_record_is_independent_of_the_caller(water_env) -> None:
+    pytest.importorskip("cppe")
+    qm, options = _h2(), {"induced_thresh": 1e-9}
+    coords = [list(xyz) for xyz in qm.coords]
+    record = _run(qm, model="pe", environment=water_env, pe_options=options).input
+    qm.coords[0][0] += 1.0
+    qm.symbols[0] = "He"
+    options["induced_thresh"] = 1.0
+    assert record.qm.coords == coords and record.qm.symbols == ["H", "H"]
+    assert record.pe_options == {"induced_thresh": 1e-9}
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        record.seed = 1
+    with pytest.raises(TypeError):
+        record.pe_options["induced_thresh"] = 1.0
+
+
+def test_input_holds_the_merged_molecule() -> None:
+    first = _h2()
+    shifted = [[x, y + 5.0, z] for x, y, z in first.coords]
+    second = MoleculeConfig("h2_2", ["H", "H"], shifted, 0, 2, 2, "sto-3g")
+    record = _run([first, second]).input
+    assert record.qm.symbols == ["H"] * 4 and record.qm.charge == 0
+    assert record.qm.coords == first.coords + shifted
+
+
+def test_stage_names_have_one_source() -> None:
+    assert embedded_contract.STAGES is embedded_frame._STAGES
+    assert set(_run().timings_s) == set(embedded_contract.STAGES)
+
+
+def test_contract_module_loads_without_the_workflow() -> None:
+    """Also detects dynamic imports at load time, which a source scan does not see."""
+    code = (
+        "import sys, q2m3.sqd.embedded_contract as c\n"
+        "print(sorted(n for n in sys.modules if n == 'q2m3.sqd.embedded'"
+        " or n.startswith('q2m3.solvation.')), c.__file__)"
+    )
+    process = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert process.returncode == 0, process.stderr
+    assert process.stdout.split() == ["[]", embedded_contract.__file__]

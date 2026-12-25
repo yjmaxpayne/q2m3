@@ -214,8 +214,10 @@ def test_multi_molecule_qm_is_merged_in_input_order(pyridine) -> None:
     assert np.array_equal(merged.coords_array, pyridine.coords_array)
 
 
-def _solvation_imports(source: str, package: str = "q2m3.sqd") -> list[str]:
-    """Return the resolved module names under ``q2m3.solvation`` that the source imports."""
+def _solvation_imports(
+    source: str, package: str = "q2m3.sqd", target: str = "q2m3.solvation"
+) -> list[str]:
+    """Return the resolved module names under ``target`` that the source imports."""
     found = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
@@ -227,7 +229,7 @@ def _solvation_imports(source: str, package: str = "q2m3.sqd") -> list[str]:
             names = [module, *(f"{module}.{alias.name}" for alias in node.names)]
         else:
             continue
-        found += [n for n in names if n == "q2m3.solvation" or n.startswith("q2m3.solvation.")]
+        found += [n for n in names if n == target or n.startswith(f"{target}.")]
     return found
 
 
@@ -250,6 +252,28 @@ def test_solvation_import_scan_detects_import_forms(source, imports_solvation) -
 def test_embedded_module_does_not_import_solvation() -> None:
     source = Path(embedded.__file__).read_text()
     assert "import" in source and _solvation_imports(source) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "forbidden"),
+    [
+        ("import q2m3.sqd.embedded", True),
+        ("import q2m3.sqd.embedded as e", True),
+        ("from q2m3.sqd import embedded", True),
+        ("from q2m3.sqd.embedded import run_sqd_embedded", True),
+        ("from . import embedded", True),
+        ("from .embedded import StepOutput", True),
+        ("from q2m3.sqd.embedded_contract import EmbeddedInput", False),
+    ],
+)
+def test_import_scan_detects_forbidden_target(source, forbidden) -> None:
+    assert bool(_solvation_imports(source, target="q2m3.sqd.embedded")) is forbidden
+
+
+@pytest.mark.parametrize("target", ["q2m3.solvation", "q2m3.sqd.embedded"])
+def test_contract_module_imports_neither_solvation_nor_embedded(target) -> None:
+    source = Path(embedded.__file__).with_name("embedded_contract.py").read_text()
+    assert "import" in source and _solvation_imports(source, target=target) == []
 
 
 # All 2-electron strings of 4 orbitals. The test sets drop one string per spin,

@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import importlib.metadata
+import json
+import re
 import subprocess
 import sys
+from collections.abc import Mapping
 from types import SimpleNamespace
 
 import numpy as np
@@ -19,7 +23,13 @@ from q2m3.molecule import MoleculeConfig
 from q2m3.sqd import embedded, embedded_contract
 from q2m3.sqd.config import LUCJConfig, ReferenceConfig
 from q2m3.sqd.embedded import EmbeddedSQDResult, run_sqd_embedded
-from q2m3.sqd.embedded_contract import EmbeddedInput
+from q2m3.sqd.embedded_contract import (
+    EmbeddedInput,
+    check_embedded_document,
+    embedded_document,
+    read_embedded_result,
+    write_embedded_result,
+)
 from tests.sqd.test_embedded import (
     FULL,
     H3O,
@@ -383,3 +393,432 @@ def test_contract_module_loads_without_the_workflow() -> None:
     process = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert process.returncode == 0, process.stderr
     assert process.stdout.split() == ["[]", embedded_contract.__file__]
+
+
+def _differences(value, node, path: str = "result") -> list[str]:
+    """Paths where the document ``node`` differs from ``value`` of the result object.
+
+    The function does not use the converter of the package. Floats must agree bit by bit.
+    """
+    if dataclasses.is_dataclass(value):
+        value = {f.name: getattr(value, f.name) for f in dataclasses.fields(value)}
+    if isinstance(value, Mapping):
+        if not isinstance(node, dict) or set(node) != {str(key) for key in value}:
+            return [path]
+        pairs = [(key, item, node[str(key)]) for key, item in value.items()]
+    elif isinstance(value, np.ndarray):
+        value = value.tolist()
+        return _differences(value, node, path)
+    elif isinstance(value, list | tuple):
+        if not isinstance(node, list) or len(node) != len(value):
+            return [path]
+        pairs = [(i, *pair) for i, pair in enumerate(zip(value, node, strict=True))]
+    else:
+        value = value.item() if isinstance(value, np.generic) else value
+        same = type(node) is type(value) and node == value
+        if isinstance(value, float):
+            same = same and node.hex() == value.hex()
+        return [] if same else [path]
+    return [p for key, *pair in pairs for p in _differences(*pair, f"{path}.{key}")]
+
+
+def _reject_constant(name: str):
+    raise AssertionError(f"the file holds {name}")
+
+
+def _assert_file_holds(result, path) -> dict:
+    """Write ``result``, read it back and compare the document with the result object."""
+    assert result.total_energy != round(result.total_energy, 8)
+    write_embedded_result(result, path)
+    document = read_embedded_result(path)
+    assert _differences(result, document) == []
+    text = path.read_text(encoding="utf-8")
+    assert json.loads(text, parse_constant=_reject_constant) == document
+    assert embedded_document(result) == document
+    return document
+
+
+def _assert_string_orders(result, document) -> None:
+    """The multipoles of the PE environment have integer keys in the result only."""
+    (placed,) = result.input.environment.molecules
+    assert set(placed.species.pe.multipoles) == {0, 1, 2}
+    (molecule,) = document["input"]["environment"]["molecules"]
+    assert set(molecule["species"]["pe"]["multipoles"]) == {"0", "1", "2"}
+
+
+@pytest.mark.parametrize("case", ["hf-ions", "hf-fitted", "casci-pe"])
+def test_file_holds_every_field_of_the_result(tmp_path, water_env, case) -> None:
+    if case == "casci-pe":
+        pytest.importorskip("cppe")
+    kw = {
+        "hf-ions": dict(model="point_charge", environment=_sodium_chloride(), frame="relaxed"),
+        "hf-fitted": dict(integrals=FITTED),
+        "casci-pe": dict(solver="casci", model="pe", environment=water_env, report_frame_loss=True),
+    }[case]
+    result = _run(**kw)
+    document = _assert_file_holds(result, tmp_path / "result.json")
+    if case == "casci-pe":
+        _assert_string_orders(result, document)
+
+
+@pytest.mark.sqd
+def test_sqd_file_holds_every_field_of_the_result(monkeypatch, tmp_path, water_env) -> None:
+    pytest.importorskip("cppe")
+    _single_blas_thread(monkeypatch)
+    result = _run(solver="sqd", model="pe", environment=water_env, allow_partial_subspace=True)
+    document = _assert_file_holds(result, tmp_path / "result.json")
+    _assert_string_orders(result, document)
+    assert document["sqd_result"]["schema_version"] == "sqd.result.v1"
+    assert document["input"]["seed"] == 0
+
+
+@pytest.fixture(scope="module")
+def fitted_result() -> EmbeddedSQDResult:
+    return _run(integrals=FITTED)
+
+
+@pytest.fixture(scope="module")
+def fitted_document(fitted_result) -> dict:
+    return embedded_document(fitted_result)
+
+
+@pytest.fixture
+def document(fitted_document) -> dict:
+    """A valid document of a fitted HF run. Each test edits its own copy."""
+    check_embedded_document(fitted_document)
+    return copy.deepcopy(fitted_document)
+
+
+def _owner(document: dict, path: str) -> tuple[dict, str]:
+    """Return the object that holds the last name of ``path``, and that name."""
+    *parents, name = path.split(".")
+    for parent in parents:
+        document = document[parent]
+    return document, name
+
+
+def _assert_rejected_at(document, path: str) -> None:
+    with pytest.raises(ValueError, match=rf"^{re.escape(path)}: "):
+        check_embedded_document(document)
+
+
+def _names(cls) -> list[str]:
+    return [f.name for f in dataclasses.fields(cls)]
+
+
+REQUIRED = [
+    prefix + name
+    for prefix, names in {
+        "": _names(EmbeddedSQDResult),
+        "input.": _names(EmbeddedInput),
+        "input.qm.": _names(MoleculeConfig),
+        "input.active.": _names(ActiveSpaceSpec),
+        "input.integrals.": _names(IntegralSpec),
+        "errors.": embedded_contract.ERROR_KEYS,
+        "timings_s.": embedded_contract.STAGES,
+    }.items()
+    for name in names
+]
+
+
+@pytest.mark.parametrize("path", REQUIRED)
+def test_check_names_the_missing_field(document, path) -> None:
+    owner, name = _owner(document, path)
+    del owner[name]
+    _assert_rejected_at(document, path)
+
+
+@pytest.mark.parametrize(
+    "reason",
+    ["missing", "", "  ", "\t\n", 1, None],
+    ids=["missing", "empty", "spaces", "tab", "number", "null"],
+)
+def test_check_needs_a_reason_for_each_null_value(document, reason) -> None:
+    reasons = dict(document["null_reasons"])
+    assert {"frame_loss_ha", "input.cell", "errors.basis", "timings_s.baseline"} <= set(reasons)
+    for path in reasons:
+        edited = {**reasons, path: reason}
+        if reason == "missing":
+            del edited[path]
+        _assert_rejected_at({**document, "null_reasons": edited}, path)
+
+
+def test_check_rejects_a_reason_for_a_present_value(document) -> None:
+    reasons = document["null_reasons"]
+    groups = {"": document} | {f"{n}.": document[n] for n in ("input", "errors", "timings_s")}
+    present = [
+        prefix + name
+        for prefix, group in groups.items()
+        for name, value in group.items()
+        if value is not None
+    ]
+    assert {"total_energy", "input.qm", "timings_s.reference_scf"} <= set(present)
+    for path in present:
+        _assert_rejected_at({**document, "null_reasons": {**reasons, path: "a reason"}}, path)
+
+
+@pytest.mark.parametrize("auxbasis", ["missing", None, "", " "], ids=repr)
+def test_fitted_document_needs_its_auxiliary_basis(document, auxbasis) -> None:
+    integrals = document["input"]["integrals"]
+    assert integrals == {"method": "density_fitting", "auxbasis": "def2-universal-jkfit"}
+    integrals["auxbasis"] = auxbasis
+    if auxbasis == "missing":
+        del integrals["auxbasis"]
+    with pytest.raises(ValueError, match=r"^input\.integrals.*: .*"):
+        check_embedded_document(document)
+
+
+def test_sqd_document_needs_its_sampling_inputs(document) -> None:
+    """The recorded reason names another solver, so a null value contradicts the run."""
+    record, reasons = document["input"], document["null_reasons"]
+    record["solver"] = "sqd"
+    wrong = {name: reasons.pop(f"input.{name}") for name in SQD_INPUTS}
+    record.update(dict.fromkeys(SQD_INPUTS, 1))
+    check_embedded_document(document)
+    for name, reason in wrong.items():
+        edited = copy.deepcopy(document)
+        edited["input"][name] = None
+        edited["null_reasons"][f"input.{name}"] = reason
+        _assert_rejected_at(edited, f"input.{name}")
+
+
+def test_unexpected_null_value_is_rejected() -> None:
+    result = dataclasses.replace(_run(), gamma=None)
+    with pytest.raises(ValueError, match="^gamma: "):
+        embedded_document(result)
+
+
+def test_keys_that_collide_as_strings_are_rejected() -> None:
+    result = _run()
+    components = {1: -1.0, "1": -2.0}
+    with pytest.raises(ValueError, match="duplicate"):
+        embedded_document(dataclasses.replace(result, components=components))
+    kept = embedded_document(dataclasses.replace(result, components={1: -1.0, "2": -2.0}))
+    assert kept["components"] == {"1": -1.0, "2": -2.0}
+
+
+def _with_extra(text: str, value: str) -> str:
+    """Add the JSON text ``value`` as an extra field. The checks accept extra fields."""
+    return '{"extra": ' + value + ", " + text[1:]
+
+
+# Case: the edit of a valid JSON text, and the start of the error message.
+MALFORMED = {
+    "empty": (lambda text: "", "Expecting value: line 1 column 1"),
+    "truncated": (lambda text: text[:-1], "Expecting ',' delimiter"),
+    "two-documents": (lambda text: text + text, "Extra data"),
+    **{
+        value: (lambda text, v=value: _with_extra(text, v), f"the number {value} is not finite")
+        for value in ("NaN", "Infinity", "-Infinity", "1e999", "-1e999")
+    },
+    "duplicate-key": (lambda text: _with_extra(text, '1, "extra": 1'), "duplicate key 'extra'"),
+    "duplicate-key-in-input": (
+        lambda text: text.replace('"input": {', '"input": {"model": 1, ', 1),
+        "duplicate key 'model'",
+    ),
+    "integer-5000-digits": (lambda text: _with_extra(text, "9" * 5000), "Exceeds the limit"),
+    "integer-1e400": (
+        lambda text: _with_extra(text, str(10**400)),
+        "an integer of 401 characters is outside the float range",
+    ),
+    "nested-arrays": (
+        lambda text: _with_extra(text, "[" * 100_000 + "]" * 100_000),
+        "the JSON text is nested too deeply",
+    ),
+    "nested-objects": (
+        lambda text: _with_extra(text, '{"a":' * 100_000 + "1" + "}" * 100_000),
+        "the JSON text is nested too deeply",
+    ),
+    "array": (lambda text: "[]", "document: must be an object, got list"),
+    "null": (lambda text: "null", "document: must be an object, got NoneType"),
+    "string": (lambda text: '"x"', "document: must be an object, got str"),
+    "number": (lambda text: "1", "document: must be an object, got int"),
+    "latin-1": (
+        lambda text: _with_extra(text, '"\u00e4"').encode("latin-1"),
+        "'utf-8' codec can't decode byte 0xe4",
+    ),
+    "utf-16": (lambda text: text.encode("utf-16"), "'utf-8' codec can't decode byte 0xf"),
+}
+
+
+@pytest.mark.parametrize("case", MALFORMED)
+def test_reader_rejects_malformed_text(document, tmp_path, case) -> None:
+    edit, message = MALFORMED[case]
+    content = edit(json.dumps(document))
+    path = tmp_path / "result.json"
+    path.write_bytes(content if isinstance(content, bytes) else content.encode())
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}"):
+        read_embedded_result(path)
+
+
+MISSING = object()
+NO_REASON = "frame_loss_ha: the null value needs a reason in null_reasons"
+NO_BASIS = "input.integrals: density fitting needs an auxiliary basis name, got "
+# Case: the path to edit, its new value, and the error message.
+INCONSISTENT = {
+    **{
+        f"{path}={value!r}": (path, value, f"{path}: must be {expected!r}, got {value!r}")
+        for path, expected in (
+            ("schema_version", "embedded.result.v1"),
+            ("input.schema_version", "embedded.input.v1"),
+        )
+        for value in (expected[:-1] + "2", expected + "0", None, 1, [], {})
+    },
+    "missing-frame": ("input.frame", MISSING, "input.frame: the field is missing"),
+    **{
+        f"{path}={value!r}": (path, value, f"{path}: must be an object, got {type(value).__name__}")
+        for path in (
+            *("input", "errors", "timings_s", "null_reasons"),
+            *("input.qm", "input.active", "input.integrals"),
+        )
+        for value in ([], None, "x")
+    },
+    "reason-missing": ("null_reasons.frame_loss_ha", MISSING, NO_REASON),
+    "reason-blank": ("null_reasons.frame_loss_ha", " ", NO_REASON),
+    "reason-number": ("null_reasons.frame_loss_ha", 1, NO_REASON),
+    "reason-for-a-value": (
+        "null_reasons.total_energy",
+        "a reason",
+        "total_energy: null_reasons has a reason, but the value is not null",
+    ),
+    **{
+        f"method={method!r}": (
+            "input.integrals",
+            {"method": method, "auxbasis": None},
+            f"input.integrals: unknown integral method {method!r}",
+        )
+        for method in ("cholesky", None, [])
+    },
+    "exact-with-basis": (
+        "input.integrals.method",
+        "exact",
+        "input.integrals: exact integrals take no auxiliary basis, got 'def2-universal-jkfit'",
+    ),
+    "fitted-without-basis": ("input.integrals.auxbasis", None, NO_BASIS + "None"),
+    "fitted-with-blank-basis": ("input.integrals.auxbasis", " ", NO_BASIS + "' '"),
+    **{
+        f"{name}={value!r}": (name, value, f"{name}: must be a finite number, got {value!r}")
+        for name in ("total_energy", "e_solver", "reference_scf_energy", "wall_s")
+        for value in ("-1.0", True, [1.0], None)
+    },
+}
+
+
+@pytest.mark.parametrize("case", INCONSISTENT)
+def test_reader_rejects_an_inconsistent_document(document, tmp_path, case) -> None:
+    path, value, message = INCONSISTENT[case]
+    owner, name = _owner(document, path)
+    if value is MISSING:
+        del owner[name]
+    else:
+        owner[name] = value
+    file = tmp_path / "result.json"
+    file.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        read_embedded_result(file)
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        ("extra", "\u00e4"),
+        ("input.extra", 10**300),
+        ("gamma", "x"),
+        ("input.frame", 1),
+    ],
+    ids=["extra-key", "extra-key-in-input", "gamma-string", "frame-number"],
+)
+def test_reader_accepts_what_it_does_not_check(document, tmp_path, path, value) -> None:
+    owner, name = _owner(document, path)
+    owner[name] = value
+    file = tmp_path / "result.json"
+    file.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+    assert read_embedded_result(file) == document
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), 10**400], ids=["nan", "inf", "huge"])
+def test_check_rejects_numbers_that_no_file_can_hold(document, value) -> None:
+    _assert_rejected_at({**document, "total_energy": value}, "total_energy")
+
+
+def _nested_list(depth: int) -> list:
+    nested: list = []
+    for _ in range(depth):
+        nested = [nested]
+    return nested
+
+
+NO_FORM = "the result has no JSON form: "
+# Case: the changed fields of a valid result, and the start of the error message.
+REJECTED_RESULTS = {
+    # Only the parser can reject this one. The checker does not read ``components``.
+    "nan-component": (lambda: {"components": {"qm": float("nan")}}, "the number NaN is not finite"),
+    "nan-total-energy": (lambda: {"total_energy": float("nan")}, "the number NaN is not finite"),
+    "infinite-wall-time": (lambda: {"wall_s": float("inf")}, "the number Infinity is not finite"),
+    "huge-integer": (lambda: {"versions": {"q2m3": 10**400}}, "an integer of 401 characters"),
+    "no-json-form": (lambda: {"versions": {"q2m3": object()}}, NO_FORM + "Object of type object"),
+    "nested-too-deeply": (lambda: {"versions": _nested_list(100_000)}, NO_FORM + "maximum"),
+    "null-without-reason": (lambda: {"gamma": None}, "gamma: the null value needs a reason"),
+    "no-input-record": (lambda: {"input": None}, "input: must be an object, got NoneType"),
+}
+
+
+def _target(folder, existing: str | None):
+    """Return an output path and the files that must be there after a failed write."""
+    path = folder / "result.json"
+    if existing is not None:
+        path.write_text(existing)
+    return path, {} if existing is None else {path.name: existing}
+
+
+def _files(folder) -> dict[str, str]:
+    return {path.name: path.read_text() for path in folder.iterdir()}
+
+
+@pytest.mark.parametrize("existing", [None, "old content"], ids=["new", "existing"])
+@pytest.mark.parametrize("case", REJECTED_RESULTS)
+def test_rejected_result_leaves_the_target_unchanged(
+    fitted_result, tmp_path, case, existing
+) -> None:
+    changes, message = REJECTED_RESULTS[case]
+    result = dataclasses.replace(fitted_result, **changes())
+    path, files = _target(tmp_path, existing)
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}"):
+        write_embedded_result(result, path)
+    assert _files(tmp_path) == files
+
+
+@pytest.mark.parametrize("existing", [None, "old content"], ids=["new", "existing"])
+def test_interrupted_write_leaves_the_target_unchanged(
+    fitted_result, fitted_document, tmp_path, existing
+) -> None:
+    """The size limit of the process stops the write after 1000 bytes, like a full disk."""
+    resource = pytest.importorskip("resource")
+    assert len(json.dumps(fitted_document)) > 1000
+    path, files = _target(tmp_path, existing)
+    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (1000, hard))
+    try:
+        with pytest.raises(OSError, match="File too large"):
+            write_embedded_result(fitted_result, path)
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+    assert _files(tmp_path) == files
+
+
+def test_write_to_a_directory_leaves_no_file(fitted_result, tmp_path) -> None:
+    target = tmp_path / "result.json"
+    target.mkdir()
+    with pytest.raises(OSError):
+        write_embedded_result(fitted_result, target)
+    assert list(tmp_path.rglob("*")) == [target]
+
+
+def test_write_creates_parents_and_replaces_the_target(
+    fitted_result, fitted_document, tmp_path
+) -> None:
+    path = tmp_path / "a" / "b" / "result.json"
+    for result in (fitted_result, dataclasses.replace(fitted_result, wall_s=1.5)):
+        write_embedded_result(result, path)
+        assert read_embedded_result(path) == {**fitted_document, "wall_s": result.wall_s}
+        assert list(path.parent.iterdir()) == [path]

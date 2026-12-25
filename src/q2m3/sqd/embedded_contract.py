@@ -1,17 +1,22 @@
 # Copyright (c) 2026 Ye Jun <yjmaxpayne@hotmail.com>
 # SPDX-License-Identifier: MIT
 
-"""Contract of embedded results: input record, field names, errors, versions, null reasons.
+"""Contract of embedded results: input record, field names, null reasons, JSON documents.
 
 ``q2m3.sqd.embedded`` imports this module. This module must not import it.
 """
 
 from __future__ import annotations
 
+import json
+import math
+import os
 from collections.abc import Mapping
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from functools import reduce
 from importlib.metadata import version
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal
 
@@ -20,6 +25,7 @@ from q2m3.interfaces.embedded_frame import _STAGES as STAGES
 from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, IntegralSpec
 from q2m3.molecule import MoleculeConfig
 from q2m3.sqd.config import LUCJConfig, ReferenceConfig
+from q2m3.utils.io import _make_json_serializable
 from q2m3.version import get_version
 
 RESULT_SCHEMA = "embedded.result.v1"
@@ -247,3 +253,187 @@ def _timing_reasons(record: EmbeddedInput) -> dict[str, str]:
         "timings_s.baseline": _PARTIAL_ONLY if is_sqd else _SQD_ONLY,
         "timings_s.environment_polarization": _PE_ONLY,
     }
+
+
+def _names(record: type) -> tuple[str, ...]:
+    return tuple(field.name for field in fields(record))
+
+
+# Objects of a result document and their required fields. The first one is the document.
+_REQUIRED_FIELDS = {
+    "": RESULT_FIELDS,
+    "input": _names(EmbeddedInput),
+    "input.qm": _names(MoleculeConfig),
+    "input.active": _names(ActiveSpaceSpec),
+    "input.integrals": _names(IntegralSpec),
+    "errors": ERROR_KEYS,
+    "timings_s": STAGES,
+    "null_reasons": (),
+}
+_REQUIRED_NUMBERS = ("total_energy", "e_solver", "reference_scf_energy", "wall_s")
+
+
+def embedded_document(result: Any) -> dict[str, Any]:
+    """Convert a result to a checked document of JSON objects, arrays and scalars.
+
+    Object keys are strings: multipole order 0 becomes ``"0"``. Arrays become nested lists.
+
+    Args:
+        result: ``EmbeddedSQDResult`` of ``run_sqd_embedded``.
+
+    Raises:
+        ValueError: A value has no JSON form, a number is not finite, two keys are equal
+            as strings, or ``check_embedded_document`` rejects the document.
+    """
+    return _checked_document(_json_text(result))
+
+
+def check_embedded_document(document: Any) -> None:
+    """Check the fields, versions, required numbers and null reasons of a document.
+
+    Extra fields are accepted. The types of other values are not checked.
+
+    Args:
+        document: Content of an ``embedded.result.v1`` file.
+
+    Raises:
+        ValueError: The document is incomplete or contradicts itself. The message starts
+            with the path of the field, such as ``input.integrals.auxbasis``.
+    """
+    # A document of another version can have other fields, so read the version first.
+    if isinstance(document, dict) and "schema_version" in document:
+        _check_version("schema_version", document["schema_version"], RESULT_SCHEMA)
+    for path, names in _REQUIRED_FIELDS.items():
+        node = reduce(lambda parent, name: parent[name], path.split(".") if path else (), document)
+        if not isinstance(node, dict):
+            raise ValueError(f"{path or 'document'}: must be an object, got {type(node).__name__}")
+        for name in names:
+            if name not in node:
+                raise ValueError(f"{path + '.' if path else ''}{name}: the field is missing")
+    for name in _REQUIRED_NUMBERS:
+        if not _is_finite_number(document[name]):
+            raise ValueError(f"{name}: must be a finite number, got {document[name]!r}")
+    _check_input(document["input"])
+    _check_null_reasons(document)
+
+
+def write_embedded_result(result: Any, path: str | Path) -> None:
+    """Write the document of ``result`` as JSON. A failure leaves ``path`` unchanged.
+
+    Args:
+        result: ``EmbeddedSQDResult`` of ``run_sqd_embedded``.
+        path: Output file. Missing parent directories are created.
+
+    Raises:
+        ValueError: See ``embedded_document``.
+        OSError: The file cannot be written.
+    """
+    text = _json_text(result)
+    _checked_document(text)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def read_embedded_result(path: str | Path) -> dict[str, Any]:
+    """Read a file of ``write_embedded_result`` and return its checked document.
+
+    Raises:
+        ValueError: The file is not UTF-8, is not strict JSON, has a duplicate key or a
+            number outside the float range, is nested too deeply, or
+            ``check_embedded_document`` rejects its document.
+        OSError: The file cannot be read.
+    """
+    return _checked_document(Path(path).read_text(encoding="utf-8"))
+
+
+def _json_text(result: Any) -> str:
+    """Return the JSON text. ``_checked_document`` rejects its non-finite numbers."""
+    try:
+        return json.dumps(_make_json_serializable(result))
+    except (TypeError, RecursionError) as error:
+        raise ValueError(f"the result has no JSON form: {error}") from error
+
+
+def _checked_document(text: str) -> dict[str, Any]:
+    """Parse and check a document. The writer uses it too, so each written file is readable."""
+    try:
+        document = json.loads(
+            text,
+            object_pairs_hook=_unique_keys,
+            parse_constant=_finite_float,
+            parse_float=_finite_float,
+            parse_int=_bounded_int,
+        )
+    except RecursionError as error:
+        raise ValueError("the JSON text is nested too deeply") from error
+    check_embedded_document(document)
+    return document
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    node: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in node:
+            raise ValueError(f"duplicate key {key!r}")
+        node[key] = value
+    return node
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"the number {text} is not finite")
+    return value
+
+
+def _bounded_int(text: str) -> int:
+    value = int(text)
+    if not _is_finite_number(value):
+        raise ValueError(f"an integer of {len(text)} characters is outside the float range")
+    return value
+
+
+def _is_finite_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _check_version(path: str, value: Any, expected: str) -> None:
+    if value != expected:
+        raise ValueError(f"{path}: must be {expected!r}, got {value!r}")
+
+
+def _check_input(record: Mapping[str, Any]) -> None:
+    _check_version("input.schema_version", record["schema_version"], INPUT_SCHEMA)
+    integrals = record["integrals"]
+    try:
+        IntegralSpec(integrals["method"], integrals["auxbasis"])
+    except ValueError as error:
+        raise ValueError(f"input.integrals: {error}") from error
+    # ``null_reasons`` gives these fields the reason of the other solvers.
+    for name in _SQD_INPUT_FIELDS if record["solver"] == "sqd" else ():
+        if record[name] is None:
+            raise ValueError(f"input.{name}: must not be null for solver='sqd'")
+
+
+def _check_null_reasons(document: Mapping[str, Any]) -> None:
+    reasons = document["null_reasons"]
+    groups = {"": document} | {f"{n}.": document[n] for n in ("input", "errors", "timings_s")}
+    nulls = [p + name for p, group in groups.items() for name, v in group.items() if v is None]
+    for path in nulls:
+        reason = reasons.get(path)
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError(f"{path}: the null value needs a reason in null_reasons")
+    for path in reasons:
+        if path not in nulls:
+            raise ValueError(f"{path}: null_reasons has a reason, but the value is not null")

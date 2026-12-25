@@ -24,10 +24,16 @@ if TYPE_CHECKING:
 SCF_CONV_TOL = 1e-10
 GHOST_OFFSET_ANGSTROM = 10.0
 INDUCED_DIPOLE_FAILURE = "Failed to converge induced dipole moments"
+# Memory for the three-center tensor and its construction, decimal MB (1e6 bytes).
+TENSOR_BUDGET_MB = 3700.0
 
 
 class FrameConvergenceError(RuntimeError):
     """The SCF that defines an orbital frame did not converge."""
+
+
+class TensorOnDiskError(RuntimeError):
+    """PySCF wrote the three-center tensor to a file, because its memory budget was too small."""
 
 
 class InducedDipoleConvergenceError(RuntimeError):
@@ -175,26 +181,42 @@ def pe_energy_operator(
     return float(energy), np.asarray(v_ao), components
 
 
-def _rhf(mol: Any, auxbasis: str | None) -> Any:
-    """Create an RHF object. With ``auxbasis``, all its J/K terms are fitted.
-
-    Add the environment to the returned object, not before the density fitting.
+def _auxiliary_mol(mol: Any, auxbasis: str) -> Any:
+    """Create the PySCF ``Mole`` of the auxiliary basis.
 
     Raises:
         ValueError: The auxiliary basis is unknown or does not cover every element.
     """
-    from pyscf import df, scf
+    from pyscf import df
 
-    mf = scf.RHF(mol)
-    if auxbasis is None:
-        return mf
     try:
-        df.addons.make_auxmol(mol, auxbasis)
+        return df.addons.make_auxmol(mol, auxbasis)
     except Exception as error:  # PySCF raises several types for a bad basis name
         raise ValueError(
             f"auxiliary basis {auxbasis!r} is unknown or does not cover every element: {error}"
         ) from error
-    return mf.density_fit(auxbasis=auxbasis)
+
+
+def _rhf(mol: Any, auxbasis: str | None) -> Any:
+    """Create an RHF object. With ``auxbasis``, all its J/K terms are fitted.
+
+    Add the environment to the returned object, not before the density fitting.
+    The fitted object may use ``TENSOR_BUDGET_MB`` more memory than this process uses now.
+
+    Raises:
+        ValueError: The auxiliary basis is unknown or does not cover every element.
+    """
+    from pyscf import lib, scf
+
+    mf = scf.RHF(mol)
+    if auxbasis is None:
+        return mf
+    _auxiliary_mol(mol, auxbasis)
+    mf = mf.density_fit(auxbasis=auxbasis)
+    # PySCF subtracts the same reading from ``max_memory``. The RSS of the process tree
+    # would give another budget.
+    mf.with_df.max_memory = lib.current_memory()[0] + TENSOR_BUDGET_MB
+    return mf
 
 
 def _release_tensor(mf: Any) -> None:

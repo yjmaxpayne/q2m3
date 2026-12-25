@@ -27,6 +27,7 @@ import numpy as np
 
 from q2m3.constants import BANNED_TERMS, HARTREE_TO_KCAL_MOL
 from q2m3.environment import MMEnvironment, PEPotential
+from q2m3.interfaces import polarizable_embedding
 from q2m3.interfaces.embedded_frame import (
     ActiveSpaceSpec,
     FrameData,
@@ -38,6 +39,7 @@ from q2m3.interfaces.embedded_frame import (
 )
 from q2m3.interfaces.polarizable_embedding import (
     InducedDipoleConvergenceError,
+    TensorOnDiskError,
     check_pe_environment,
 )
 from q2m3.molecule import MoleculeConfig
@@ -76,6 +78,9 @@ _LOOP_MAX_ITER = 15
 # Measured (max AO, max PE sites) boxes; a run is in the domain when one box holds it.
 # Every measured point peaked below 8192 MB, i.e. the 12288 MB cap with a 1.5 margin.
 _RESOURCE_DOMAIN = ((96, 24), (112, 3))
+# The boxes for density fitting. The memory estimate also limits these runs.
+_FITTED_RESOURCE_DOMAIN = ((96, 24), (112, 3), (438, 0))
+_TENSOR_BUDGET_SHARE = 0.8
 
 
 @dataclass(frozen=True)
@@ -197,17 +202,67 @@ def _process_tree_rss_mb() -> float:
     return sum(_proc_rss_bytes(pid) for pid in _process_tree_pids(os.getpid())) / 1e6
 
 
-def _check_resource_domain(n_ao: int, n_sites: int) -> None:
-    """Reject a run outside the measured domain or with a process tree at the RSS cap."""
-    if not any(n_ao <= ao and n_sites <= sites for ao, sites in _RESOURCE_DOMAIN):
-        boxes = ", or ".join(f"AO <= {ao} and sites <= {sites}" for ao, sites in _RESOURCE_DOMAIN)
+def _check_resource_domain(n_ao: int, n_sites: int, method: str = "exact") -> tuple[int, int]:
+    """Return the first measured box that holds the run, or reject the run.
+
+    With exact integrals, also reject a process tree at the RSS cap. A fitted run
+    needs ``_check_fitting_memory`` for its memory.
+    """
+    domain = _RESOURCE_DOMAIN if method == "exact" else _FITTED_RESOURCE_DOMAIN
+    box = next((b for b in domain if n_ao <= b[0] and n_sites <= b[1]), None)
+    if box is None:
+        boxes = ", or ".join(f"AO <= {ao} and sites <= {sites}" for ao, sites in domain)
         raise ResourceModelDomainError(
             f"{n_ao} AO and {n_sites} PE sites are outside the measured domain ({boxes})"
         )
+    if method != "exact":
+        return box
     rss_mb = _process_tree_rss_mb()
     if not rss_mb < HARD_RSS_MB:
         raise ResourceModelDomainError(
             f"process tree RSS {rss_mb:.0f} MB reaches the {HARD_RSS_MB:.0f} MB cap"
+        )
+    return box
+
+
+def _fitting_memory_mb(n_ao: int, n_aux: int) -> tuple[float, float]:
+    """Return the size of the three-center tensor and the peak memory increment, decimal MB.
+
+    PySCF ``cholesky_eri`` allocates the tensor first. Then it gives the rest of 98% of
+    its budget to at most three buffers, and together they are at most 3 tensors large.
+    """
+    tensor = n_aux * n_ao * (n_ao + 1) / 2 * 8 / 1e6
+    metric = n_aux**2 * 8 / 1e6
+    free = 0.98 * polarizable_embedding.TENSOR_BUDGET_MB - metric - tensor
+    return tensor, metric + tensor + min(3 * tensor, max(free, 0.0))
+
+
+def _check_fitting_memory(mol: Any, auxbasis: str, solver: str, reference: Any) -> None:
+    """Reject a fitted frame that could exceed its memory limits, before any allocation.
+
+    Raises:
+        ValueError: The auxiliary basis is unknown or does not cover every element,
+            or ``reference`` is not valid.
+        ResourceModelDomainError: The tensor needs more than 80% of its budget, or the
+            process tree RSS plus the estimated increment reaches the cap of the solver.
+    """
+    n_aux = polarizable_embedding._auxiliary_mol(mol, auxbasis).nao
+    tensor_mb, increment_mb = _fitting_memory_mb(mol.nao, n_aux)
+    rss_mb = _process_tree_rss_mb()
+    limit_mb = _TENSOR_BUDGET_SHARE * polarizable_embedding.TENSOR_BUDGET_MB
+    if not tensor_mb <= limit_mb:
+        raise ResourceModelDomainError(
+            f"the fitted three-center tensor needs an estimated {tensor_mb:.0f} MB, above "
+            f"{limit_mb:.0f} MB ({_TENSOR_BUDGET_SHARE:.0%} of the tensor budget); "
+            f"process tree RSS is {rss_mb:.0f} MB"
+        )
+    cap_mb = HARD_RSS_MB
+    if solver == "sqd":
+        cap_mb = _host_cap_mb((reference or ReferenceConfig()).validate())
+    if not rss_mb + increment_mb < cap_mb:
+        raise ResourceModelDomainError(
+            f"density fitting needs an estimated {increment_mb:.0f} MB; with the process tree "
+            f"RSS of {rss_mb:.0f} MB it reaches the {cap_mb:.0f} MB cap for solver={solver!r}"
         )
 
 
@@ -235,8 +290,11 @@ def build_embedded_problem(
         FrameConvergenceError: The reference SCF did not converge.
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
         ResourceModelDomainError: The AO and PE site counts are outside the measured
-            domain, or the process tree RSS reaches 12288 MB. Checked before any
-            SCF or integral allocation.
+            domain of the integral method, or the process tree RSS reaches 12288 MB.
+            With density fitting, the RSS includes the estimated increment of the
+            frame, and SQD uses the lower cap of its reference configuration.
+            Checked before any SCF or integral allocation. Also raised after the
+            SCF, when PySCF stored the fitted tensor on disk.
     """
     from pyscf import gto, qmmm, scf
 
@@ -262,7 +320,10 @@ def build_embedded_problem(
         unit="Angstrom",
         verbose=0,
     )
-    _check_resource_domain(mol.nao, 0 if potential is None else len(potential.coords))
+    n_sites = 0 if potential is None else len(potential.coords)
+    _check_resource_domain(mol.nao, n_sites, integrals.method)
+    if integrals.auxbasis is not None:
+        _check_fitting_memory(mol, integrals.auxbasis, solver, reference)
     coords = charges = None
     delta_nuclear = 0.0
     if model == "point_charge":
@@ -270,7 +331,13 @@ def build_embedded_problem(
         coords.flags.writeable = charges.flags.writeable = False
         mf = qmmm.mm_charge(scf.RHF(mol), coords, charges, unit="Angstrom")
         delta_nuclear = float(mf.energy_nuc() - mol.energy_nuc())
-    frame_data = build_frame(mol, frame, model, environment, active, options, integrals)
+    try:
+        frame_data = build_frame(mol, frame, model, environment, active, options, integrals)
+    except TensorOnDiskError as error:
+        raise ResourceModelDomainError(
+            f"{error}, because too little of the {polarizable_embedding.TENSOR_BUDGET_MB:.0f} MB "
+            "tensor budget was free"
+        ) from error
     n_active_electrons = mol.nelectron - 2 * frame_data.n_core
     if n_active_electrons % 2:
         raise ValueError(
@@ -1086,8 +1153,6 @@ def run_sqd_embedded(
             frame_loss = energies["vacuum"] - energies["relaxed"]
         e_pol = None
         if model == "pe":
-            from q2m3.interfaces import polarizable_embedding
-
             with _stage("environment_polarization"):
                 e_pol = float(
                     polarizable_embedding.environment_polarization(

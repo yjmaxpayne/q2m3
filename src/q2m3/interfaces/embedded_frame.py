@@ -23,6 +23,7 @@ from q2m3.interfaces.fixed_mo_embedding import _canonicalize_mo_signs, resolve_a
 from q2m3.interfaces.polarizable_embedding import (
     SCF_CONV_TOL,
     FrameConvergenceError,
+    TensorOnDiskError,
     _release_on_error,
     _release_tensor,
     _rhf,
@@ -347,6 +348,7 @@ def build_frame(
             unknown or does not cover every element.
         FrameConvergenceError: The reference SCF did not converge.
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
+        TensorOnDiskError: The fitted three-center tensor did not fit in its memory budget.
     """
     if frame not in ("vacuum", "relaxed"):
         raise ValueError(f"frame must be 'vacuum' or 'relaxed', got {frame!r}")
@@ -360,6 +362,9 @@ def build_frame(
     try:
         with _stage("reference_scf"):
             mf = _reference_scf(mol, reference_model, environment, pe_options, integrals.auxbasis)
+            with_df = getattr(mf, "with_df", None)
+            if with_df is not None and not isinstance(with_df._cderi, np.ndarray):
+                raise TensorOnDiskError("PySCF stored the fitted three-center tensor on disk")
             mo, indices, n_core = _select_active(mf, active)
         frame_data = FrameData(
             mo_coeff=_canonicalize_mo_signs(np.asarray(mo)),
@@ -370,7 +375,7 @@ def build_frame(
             integrals=integrals,
         )
         with _stage("vacuum_integrals"):
-            vacuum = _vacuum_integrals(mol, frame_data, getattr(mf, "with_df", None))
+            vacuum = _vacuum_integrals(mol, frame_data, with_df)
     finally:
         _release_tensor(mf)
     for array in (frame_data.mo_coeff, vacuum.f_core, vacuum.h2):

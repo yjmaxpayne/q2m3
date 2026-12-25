@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
+import sys
+from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 
 import numpy as np
@@ -1453,3 +1457,165 @@ def test_same_seed_repeats_energy(monkeypatch) -> None:
     diff = energies[0] - energies[1]
     print(f"E1 - E2 = {diff:.3e} Ha")
     assert abs(diff) <= REPEAT_TOL_HA
+
+
+def _count_two_electron_builds(monkeypatch) -> dict[str, int]:
+    """Count the J/K and MO-integral builds that q2m3 code requests from PySCF.
+
+    PySCF modules call the same functions during an SCF. Those calls do not count.
+    """
+    from pyscf import ao2mo, scf
+
+    counts = {"get_jk": 0, "full": 0}
+
+    def count(module, name):
+        original = getattr(module, name)
+
+        def wrapped(*args, **kw):
+            if sys._getframe(1).f_globals["__name__"].startswith("q2m3."):
+                counts[name] += 1
+            return original(*args, **kw)
+
+        monkeypatch.setattr(module, name, wrapped)
+
+    count(scf.hf, "get_jk")
+    count(ao2mo, "full")
+    return counts
+
+
+@pytest.mark.parametrize("solver", ["hf", "casci", pytest.param("sqd", marks=pytest.mark.sqd)])
+def test_vacuum_integrals_built_once_per_frame(monkeypatch, pyridine_631gs, solver) -> None:
+    """Two frames need two builds, whatever the number of steps and reports.
+
+    All solvers and the baseline run on the shared read-only two-electron array.
+    """
+    pytest.importorskip("cppe")
+    from tests.sqd.test_embedded_baseline import BASELINE, _environment
+
+    waters = json.loads(BASELINE.read_text(encoding="utf-8"))["waters"]
+    assert len(waters) == 8
+    used = []
+    integrals = embedded.active_integrals
+
+    def recording_integrals(mol, frame_data, v_ao, delta_nuclear):
+        out = integrals(mol, frame_data, v_ao, delta_nuclear)
+        used.append((frame_data, out[1]))
+        return out
+
+    monkeypatch.setattr(embedded, "active_integrals", recording_integrals)
+    counts = _count_two_electron_builds(monkeypatch)
+    result = embedded.run_sqd_embedded(
+        pyridine_631gs,
+        active=ActiveSpaceSpec.contiguous(6, 6),
+        environment=_environment(waters),
+        model="pe",
+        frame="relaxed",
+        solver=solver,
+        report_frame_loss=True,
+        **({"seed": 0, "allow_partial_subspace": True} if solver == "sqd" else {}),
+    )
+
+    uses = [sum(fd is frame for fd, _ in used) for frame in {id(fd): fd for fd, _ in used}.values()]
+    print(f"{solver}: uses per frame = {uses}, builds = {counts}")
+    assert len(uses) == 2 and min(uses) >= 2
+    if solver == "sqd":
+        # The main frame runs first. Its last-step report adds one use, and the baseline ran.
+        assert uses[0] == 1 + sum(len(stage.energies) for stage in result.history)
+        assert result.baseline_energy is not None
+    assert counts == {"get_jk": 2, "full": 2}
+    for frame_data, h2 in used:
+        assert h2 is frame_data.vacuum.h2
+        assert not h2.flags.writeable
+
+
+# Every entry changes one input of the "base" run.
+HYDRONIUM_INPUTS = {
+    "base": {},
+    "geometry": {"shift": 1e-3},
+    "basis": {"basis": "6-31g"},
+    "charge": {"charge": -1},
+    "frame": {"frame": "relaxed"},
+    "active space": {"active": (6, 4)},
+}
+FRESH_RUN = """
+import sys
+from tests.sqd import test_embedded as t
+result = t._run_hydronium(**t.HYDRONIUM_INPUTS[sys.argv[1]])
+print(t.embedded.__file__, result.total_energy.hex(), sep="\\n")
+"""
+
+
+def _run_hydronium(
+    *, shift=0.0, basis="sto-3g", charge=1, active=(4, 4), frame="vacuum", report_frame_loss=False
+):
+    """Run CASCI on H3O with one point-charge water. ``shift`` moves one H atom along z (Å)."""
+    from q2m3.environment import PE_WATER_PNA6W1, MMEnvironment, PlacedMolecule
+
+    coords = [[0.0, 0.0, 0.1], [0.0, 0.95, -0.25 + shift], [0.82, -0.47, -0.25]]
+    coords.append([-0.82, -0.47, -0.25])
+    water = PlacedMolecule(PE_WATER_PNA6W1, np.eye(3), np.array([0.0, 0.0, 3.0]))
+    return embedded.run_sqd_embedded(
+        MoleculeConfig("h3o", ["O", "H", "H", "H"], coords, charge, *active, basis),
+        active=ActiveSpaceSpec.contiguous(*active),
+        environment=MMEnvironment((water,)),
+        model="point_charge",
+        frame=frame,
+        solver="casci",
+        report_frame_loss=report_frame_loss,
+    )
+
+
+@pytest.fixture(scope="module")
+def fresh_energies() -> dict[str, float]:
+    """Total energy of every input, each from its own interpreter."""
+    env = {**os.environ, "OMP_NUM_THREADS": "1"}
+    pipes = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    root = Path(__file__).parents[2]
+    processes = {
+        name: subprocess.Popen([sys.executable, "-c", FRESH_RUN, name], cwd=root, env=env, **pipes)
+        for name in HYDRONIUM_INPUTS
+    }
+    energies = {}
+    try:
+        for name, process in processes.items():
+            out, err = process.communicate(timeout=120)
+            assert process.returncode == 0, err
+            package, energy = out.splitlines()[-2:]
+            assert package == embedded.__file__
+            energies[name] = float.fromhex(energy)
+    finally:
+        for process in processes.values():
+            process.kill()
+            process.wait()
+    return energies
+
+
+def test_changed_input_matches_fresh_process(fresh_energies) -> None:
+    """No run may reuse integrals of an earlier run with another input.
+
+    The base input runs before every change, so two successive runs differ in one input.
+    """
+    errors = {}
+    for name in list(HYDRONIUM_INPUTS)[1:]:
+        assert abs(fresh_energies[name] - fresh_energies["base"]) > 1e-6, name
+        for label, key in ((f"base before {name}", "base"), (name, name)):
+            try:
+                energy = _run_hydronium(**HYDRONIUM_INPUTS[key]).total_energy
+            except ValueError as error:  # integrals of another basis have the wrong shape
+                errors[label] = repr(error)
+            else:
+                errors[label] = abs(energy - fresh_energies[key])
+    print(f"|E - E_fresh| in Ha: {errors}")
+    assert len(errors) == 10
+    wrong = {k: e for k, e in errors.items() if isinstance(e, str) or not e <= 1e-10}
+    assert not wrong
+
+
+@pytest.mark.parametrize("frame", ["vacuum", "relaxed"])
+def test_frame_loss_matches_fresh_processes(fresh_energies, frame) -> None:
+    """The two frames of one call must not share integrals."""
+    loss = _run_hydronium(frame=frame, report_frame_loss=True).frame_loss_ha
+    expected = fresh_energies["base"] - fresh_energies["frame"]
+    print(f"frame loss = {loss} Ha, from fresh processes = {expected} Ha")
+    assert abs(expected) > 1e-6
+    assert abs(loss - expected) <= 1e-10

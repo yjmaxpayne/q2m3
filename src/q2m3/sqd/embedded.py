@@ -72,7 +72,11 @@ _RESOURCE_DOMAIN = ((96, 24), (112, 3))
 
 @dataclass(frozen=True)
 class EmbeddedProblem:
-    """Validated inputs of an embedded step. The integrals are not stored."""
+    """Validated inputs of an embedded step.
+
+    ``frame_data.vacuum`` holds the integrals that do not depend on the environment.
+    The terms with V(D_in) are not stored. Each step computes them.
+    """
 
     qm: MoleculeConfig
     mol: Any

@@ -4,6 +4,8 @@ import importlib
 import json
 import multiprocessing
 import os
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic, sleep
@@ -404,3 +406,49 @@ def test_float32_reference_hf_uses_float64_physical_arithmetic(h2_data):
     expected = data.e_core + sum(2 * one[i, i] for i in range(o))
     expected += sum(2 * two[i, i, j, j] - two[i, j, j, i] for i in range(o) for j in range(o))
     assert result.hf_energy == pytest.approx(expected, abs=1e-12, rel=0)
+
+
+THREAD_PROBE = """
+import json, os, pathlib, sys
+import pytest
+
+class Probe:
+    passed = []
+
+    def pytest_collection_finish(self):
+        self.before = len(os.listdir("/proc/self/task"))
+
+    def pytest_runtest_logreport(self, report):
+        if report.when == "call" and report.passed:
+            self.passed.append(report.nodeid.rpartition("::")[2])
+
+    def pytest_sessionfinish(self):
+        self.after = len(os.listdir("/proc/self/task"))
+
+probe = Probe()
+code = pytest.main(["-p", "no:cacheprovider", "-o", "addopts=", "-q", sys.argv[1]], plugins=[probe])
+report = dict(started=probe.after - probe.before, passed=probe.passed)
+pathlib.Path(sys.argv[2]).write_text(json.dumps(report))
+sys.exit(code)
+"""
+
+
+def test_sampling_tests_do_not_start_a_thread_pool(tmp_path):
+    """A later test in the same process forks, and a fork does not copy pool threads.
+
+    The forked SQD worker would then wait until its wall budget expires.
+    """
+    path = tmp_path / "threads.json"
+    process = subprocess.run(
+        [sys.executable, "-c", THREAD_PROBE, "tests/sqd/test_sampling.py", str(path)],
+        cwd=Path(__file__).parents[2],
+        # Fix the pool size: an inherited small value would hide the pool from the threshold.
+        env={**os.environ, "RAYON_NUM_THREADS": str(os.cpu_count())},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert process.returncode == 0, process.stdout + process.stderr
+    report = json.loads(path.read_text())
+    assert "test_h2_prepare_and_seeded_samples" in report["passed"]
+    assert report["started"] < os.cpu_count() / 2

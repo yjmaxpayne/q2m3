@@ -12,6 +12,7 @@ from types import MappingProxyType, SimpleNamespace
 import numpy as np
 import pytest
 
+from q2m3.interfaces import embedded_frame
 from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData
 from q2m3.interfaces.polarizable_embedding import (
     FrameConvergenceError,
@@ -1619,3 +1620,242 @@ def test_frame_loss_matches_fresh_processes(fresh_energies, frame) -> None:
     print(f"frame loss = {loss} Ha, from fresh processes = {expected} Ha")
     assert abs(expected) > 1e-6
     assert abs(loss - expected) <= 1e-10
+
+
+STAGE_NAMES = {
+    "reference_scf",
+    "vacuum_integrals",
+    "environment_operator",
+    "solver",
+    "exact_reference",
+    "baseline",
+    "environment_polarization",
+}
+# Upper bound for the share of a total time that no stage reports.
+MAX_UNREPORTED = 0.10
+
+
+class FakeClock:
+    """Clock that only the wrapped functions move, each by its own number of seconds."""
+
+    def __init__(self, monkeypatch):
+        self.now, self.calls, self._monkeypatch = 0.0, {}, monkeypatch
+        for module in (embedded, embedded_frame):
+            monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=lambda: self.now))
+
+    def wrap(self, module, name, seconds, replacement=None):
+        function = replacement or getattr(module, name)
+        self.calls[name] = 0
+
+        def wrapped(*args, **kw):
+            self.now += seconds
+            self.calls[name] += 1
+            return function(*args, **kw)
+
+        self._monkeypatch.setattr(module, name, wrapped)
+
+
+def test_stage_times_follow_calls(monkeypatch, water_env) -> None:
+    """Each stage reports exactly the time of its own calls, summed over both frames."""
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+
+    def solve_sqd(problem, h1, h2, vacuum_core, delta_core, determinants):
+        energy, gamma = embedded._solve(
+            "casci", h1, h2, float(vacuum_core + delta_core), problem.nelec
+        )
+        return energy, gamma, (np.array([1, 2]), np.array([2])), SimpleNamespace(seed=0)
+
+    def reference(*args, **kw):
+        return SimpleNamespace(energy=-7.0, tier="T0", method="exact_casci")
+
+    clock = FakeClock(monkeypatch)
+    clock.wrap(embedded_frame, "_reference_scf", 1)
+    clock.wrap(embedded, "_environment_operator", 10)
+    clock.wrap(polarizable_embedding, "pe_energy_operator", 100)
+    clock.wrap(embedded, "_solve_sqd", 10**3, solve_sqd)
+    clock.wrap(embedded, "_solve", 10**4)
+    clock.wrap(embedded, "run_reference", 10**5, reference)
+    clock.wrap(polarizable_embedding, "environment_polarization", 10**6)
+    result = embedded.run_sqd_embedded(
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=water_env,
+        model="pe",
+        frame="vacuum",
+        solver="sqd",
+        seed=0,
+        allow_partial_subspace=True,
+        report_frame_loss=True,
+    )
+
+    calls, times = clock.calls, result.timings_s
+    main_steps = sum(len(stage.energies) for stage in result.history)
+    steps = calls["_solve_sqd"]
+    assert main_steps >= 2 and steps - main_steps >= 2, "both frames must iterate"
+    assert calls["run_reference"] == calls["environment_polarization"] == 1
+    assert set(times) == STAGE_NAMES
+    assert times["reference_scf"] == 2
+    assert times["environment_operator"] == 110 * (steps + 1) + 100 * steps
+    assert times["solver"] == (10**3 + 10**4) * steps
+    assert times["exact_reference"] == 10**4
+    assert times["baseline"] == 10**5
+    assert times["environment_polarization"] == 10**6
+    assert result.wall_s == clock.now == sum(times.values())
+
+
+@pytest.mark.parametrize("solver", ["hf", "casci"])
+def test_stages_without_a_run_are_none(solver) -> None:
+    result = embedded.run_sqd_embedded(
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=None,
+        model=None,
+        frame="vacuum",
+        solver=solver,
+    )
+    times = result.timings_s
+    assert set(times) == STAGE_NAMES
+    absent = {"exact_reference", "baseline", "environment_polarization"}
+    assert {name for name, seconds in times.items() if seconds is None} == absent
+    assert all(times[name] > 0 for name in STAGE_NAMES - absent)
+    with pytest.raises(TypeError):
+        times["solver"] = 0.0
+
+
+def test_vacuum_integrals_have_their_own_stage(monkeypatch) -> None:
+    clock = FakeClock(monkeypatch)
+    clock.wrap(embedded_frame, "_reference_scf", 1)
+    clock.wrap(embedded_frame, "_vacuum_integrals", 10)
+    times = _entry(monkeypatch, EntryStep()).timings_s
+    assert clock.calls == {"_reference_scf": 1, "_vacuum_integrals": 1}
+    assert (times["reference_scf"], times["vacuum_integrals"]) == (1, 10)
+
+
+def test_nested_stage_raises(monkeypatch) -> None:
+    """Stages must not overlap, or their sum counts the same time twice."""
+
+    def nested(problem, d_in):
+        with embedded_frame._stage("solver"):
+            return np.zeros((problem.mol.nao,) * 2)
+
+    monkeypatch.setattr(embedded, "_environment_operator", nested)
+    with pytest.raises(RuntimeError, match="'solver'.*'environment_operator'"):
+        embedded.run_sqd_embedded(
+            _h2(),
+            active=ActiveSpaceSpec.contiguous(2, 2),
+            environment=None,
+            model=None,
+            frame="vacuum",
+            solver="hf",
+        )
+
+
+def test_stage_without_a_run_does_nothing() -> None:
+    with embedded_frame._stage("solver"), embedded_frame._stage("baseline"):
+        assert embedded_frame._CLOCK.get() is None
+
+
+def test_failed_run_removes_the_clock(monkeypatch) -> None:
+    def failed(*args, **kw):
+        assert embedded_frame._CLOCK.get() is not None
+        raise FrameConvergenceError("scripted")
+
+    monkeypatch.setattr(embedded, "build_frame", failed)
+    with pytest.raises(FrameConvergenceError, match="scripted"):
+        _entry(monkeypatch, EntryStep())
+    assert embedded_frame._CLOCK.get() is None
+
+
+def _unreported(times, total: float) -> float:
+    """Share of ``total`` that no entry of ``times`` reports."""
+    return 1 - sum(t for name, t in times.items() if name != "total" and t is not None) / total
+
+
+SQD_TIMING_KEYS = {
+    "geometry",
+    "integrals",
+    "ccsd",
+    "prepare",
+    "sample",
+    "diagonalize",
+    "reference",
+    "comparison",
+    "total",
+    "worker_start",
+    "assemble",
+    "result_return",
+}
+
+
+@pytest.mark.sqd
+def test_real_pe_sqd_run_accounts_for_wall_time(monkeypatch, pyridine_631gs, water_env) -> None:
+    """At most 10 % of the call and of the sampled SQD step may be unreported."""
+    pytest.importorskip("cppe")
+    _single_blas_thread(monkeypatch)
+    result = embedded.run_sqd_embedded(
+        pyridine_631gs,
+        active=ActiveSpaceSpec.contiguous(6, 6),
+        environment=water_env,
+        model="pe",
+        frame="relaxed",
+        solver="sqd",
+        seed=0,
+        allow_partial_subspace=True,
+        report_frame_loss=True,
+    )
+    sqd = result.sqd_result
+    first = _unreported(result.timings_s, result.wall_s)
+    second = _unreported(sqd.timings_s, sqd.timings_s["total"])
+    print(f"wall_s = {result.wall_s:.3f}, unreported = {first:.2%}: {dict(result.timings_s)}")
+    print(f"SQD unreported = {second:.2%}: {dict(sqd.timings_s)}")
+
+    assert all(result.timings_s[name] > 0 for name in STAGE_NAMES)
+    assert 0 <= first <= MAX_UNREPORTED
+    assert 0 <= second <= MAX_UNREPORTED
+    assert set(sqd.timings_s) == SQD_TIMING_KEYS
+    absent = {name for name, seconds in sqd.timings_s.items() if seconds is None}
+    assert absent == {"geometry", "integrals"}
+    reasons = {k: v for k, v in sqd.null_reasons.items() if k.startswith("timings_s.")}
+    assert reasons == {f"timings_s.{name}": "executed_by_caller" for name in absent}
+    assert sqd.validate() is sqd
+    assert len(vars(sqd)) == 40
+    assert not [key for key in sqd.diagnostics if key.startswith("_")]
+
+
+@pytest.mark.sqd
+def test_worker_stage_boundaries(monkeypatch) -> None:
+    """A wait in each worker phase must appear in the stage of that phase."""
+    from time import sleep
+
+    from q2m3.sqd import orchestrator
+
+    _single_blas_thread(monkeypatch)
+    waits = {"worker_start": 0.3, "ccsd": 0.45, "assemble": 0.6, "result_return": 0.75}
+
+    def delay(module, name, seconds):
+        function = getattr(module, name)
+
+        def delayed(*args, **kw):
+            sleep(seconds)
+            return function(*args, **kw)
+
+        monkeypatch.setattr(module, name, delayed)
+
+    delay(embedded, "_seed_guard", waits["worker_start"])
+    delay(embedded, "build_ccsd_seed_from_integrals", waits["ccsd"])
+    delay(orchestrator, "_assemble", waits["assemble"])
+    delay(orchestrator, "_wire", waits["result_return"])  # encoding, in the worker
+    result = embedded.run_sqd_embedded(
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=None,
+        model=None,
+        frame="vacuum",
+        solver="sqd",
+        allow_partial_subspace=True,
+    )
+    times = result.sqd_result.timings_s
+    print(dict(times))
+    assert all(times[name] >= seconds for name, seconds in waits.items())
+    assert 0 <= _unreported(times, times["total"]) <= MAX_UNREPORTED

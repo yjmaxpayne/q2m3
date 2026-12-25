@@ -408,6 +408,43 @@ def test_float32_reference_hf_uses_float64_physical_arithmetic(h2_data):
     assert result.hf_energy == pytest.approx(expected, abs=1e-12, rel=0)
 
 
+@pytest.mark.parametrize("entry", ["geometry", "integrals"])
+@pytest.mark.parametrize("mode", ["full", "reference_only"])
+def test_public_entries_keep_timing_keys_and_reasons(h2_data, entry, mode):
+    """The extra stages of the embedded path must not reach the public entries."""
+    data, seed_data = h2_data
+    if entry == "geometry":
+        result = mod().run_sqd(
+            ["H", "H"],
+            np.array([[0, 0, 0], [0, 0, 0.9]]),
+            active_electrons=2,
+            active_orbitals=4,
+            basis="6-31g",
+            verbose=False,
+            mode=mode,
+        )
+        absent = set()
+    else:
+        result = low(data, seed_data if mode == "full" else None, mode=mode)
+        absent = {"geometry", "integrals", "ccsd"}
+    if mode == "reference_only":
+        absent |= {"ccsd", "prepare", "sample", "diagonalize", "comparison"}
+    assert set(result.timings_s) == {
+        "geometry",
+        "integrals",
+        "ccsd",
+        "prepare",
+        "sample",
+        "diagonalize",
+        "reference",
+        "comparison",
+        "total",
+    }
+    reasons = {k: v for k, v in result.null_reasons.items() if k.startswith("timings_s.")}
+    assert reasons == {f"timings_s.{name}": "not_executed" for name in absent}
+    assert not [key for key in result.diagnostics if key.startswith("_")]
+
+
 THREAD_PROBE = """
 import json, os, pathlib, sys
 import pytest

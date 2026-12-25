@@ -40,6 +40,9 @@ from q2m3.sqd.sampling import FfsimSampler
 from q2m3.sqd.transport import decode_result, encode_result
 
 _transport_state = threading.local()
+# Diagnostics key for the ``monotonic()`` time at which a worker finished ``_execute``.
+# ``_run`` replaces it with the ``result_return`` stage.
+_EXECUTION_END = "_execution_end"
 
 
 _wire = encode_result
@@ -178,6 +181,7 @@ def _run(function, args, kwargs, reference, initial_elapsed=0.0):
 
     def finalize(result, peak):
         diagnostics = dict(result.diagnostics)
+        execution_end = diagnostics.pop(_EXECUTION_END, None)
         diagnostics["resources"] = {
             "peak_rss_mb": peak,
             "rss_budget_mb": cap,
@@ -190,11 +194,11 @@ def _run(function, args, kwargs, reference, initial_elapsed=0.0):
             "under deadline and RSS supervision",
             "policy": "existing_component_caps_remain_at_most_8192_MB",
         }
-        return replace(
-            result,
-            diagnostics=diagnostics,
-            timings_s=dict(result.timings_s) | {"total": monotonic() - start + initial_elapsed},
-        ).validate()
+        end = monotonic()
+        timings = dict(result.timings_s) | {"total": end - start + initial_elapsed}
+        if execution_end is not None:
+            timings["result_return"] = end - execution_end
+        return replace(result, diagnostics=diagnostics, timings_s=timings).validate()
 
     result, _ = _supervise(
         function, args, kwargs, deadline=kwargs["deadline"], cap=cap, finalize=finalize
@@ -549,7 +553,8 @@ def _execute(
             remaining_wall_s=_remaining(deadline),
         )
         timings["comparison"] = monotonic() - start
-    return _assemble(
+    start = monotonic()
+    result = _assemble(
         norb,
         nelec,
         context,
@@ -565,6 +570,9 @@ def _execute(
         comparison,
         diagonalized,
     )
+    # Only the caller's dict gets this stage. The result keeps the nine schema stages.
+    timings["assemble"] = monotonic() - start
+    return result
 
 
 def _assemble(

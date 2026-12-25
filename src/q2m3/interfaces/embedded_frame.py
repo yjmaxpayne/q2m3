@@ -10,7 +10,10 @@ embedding). The active space is selected on that orbital set.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import time
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -23,6 +26,62 @@ if TYPE_CHECKING:
     from q2m3.environment import MMEnvironment
 
 FRAME_SOURCES = {None: "vacuum_rhf", "point_charge": "qmmm_rhf", "pe": "pe_rhf"}
+# Keys of ``EmbeddedSQDResult.timings_s``.
+_STAGES = (
+    "reference_scf",
+    "vacuum_integrals",
+    "environment_operator",
+    "solver",
+    "exact_reference",
+    "baseline",
+    "environment_polarization",
+)
+
+
+class _StageClock:
+    """Wall-clock seconds of each stage of one ``run_sqd_embedded`` call."""
+
+    def __init__(self) -> None:
+        self.seconds: dict[str, float | None] = dict.fromkeys(_STAGES)
+        self.running: str | None = None
+
+
+_CLOCK: ContextVar[_StageClock | None] = ContextVar("q2m3_embedded_stage_clock", default=None)
+
+
+@contextmanager
+def _stage_clock() -> Iterator[_StageClock]:
+    """Install a new clock for the block."""
+    clock = _StageClock()
+    token = _CLOCK.set(clock)
+    try:
+        yield clock
+    finally:
+        _CLOCK.reset(token)
+
+
+@contextmanager
+def _stage(name: str) -> Iterator[None]:
+    """Add the time of the block to the stage ``name``. Without a clock, do nothing.
+
+    Use it at call sites only: the solver functions may call each other.
+
+    Raises:
+        RuntimeError: Another stage is running. Stages must not overlap.
+    """
+    clock = _CLOCK.get()
+    if clock is None:
+        yield
+        return
+    if clock.running is not None:
+        raise RuntimeError(f"Stage {name!r} started inside stage {clock.running!r}")
+    clock.running = name
+    start = time.perf_counter()
+    try:
+        yield
+    finally:
+        clock.seconds[name] = (clock.seconds[name] or 0.0) + time.perf_counter() - start
+        clock.running = None
 
 
 @dataclass(frozen=True)
@@ -225,8 +284,9 @@ def build_frame(
         raise ValueError("the relaxed frame needs a model and an environment")
 
     reference_model = model if frame == "relaxed" else None
-    mf = _reference_scf(mol, reference_model, environment, pe_options)
-    mo, indices, n_core = _select_active(mf, active)
+    with _stage("reference_scf"):
+        mf = _reference_scf(mol, reference_model, environment, pe_options)
+        mo, indices, n_core = _select_active(mf, active)
     frame_data = FrameData(
         mo_coeff=_canonicalize_mo_signs(np.asarray(mo)),
         active_indices=tuple(int(i) for i in indices),
@@ -234,7 +294,8 @@ def build_frame(
         frame_source=FRAME_SOURCES[reference_model],
         scf_energy=float(mf.e_tot),
     )
-    vacuum = _vacuum_integrals(mol, frame_data)
+    with _stage("vacuum_integrals"):
+        vacuum = _vacuum_integrals(mol, frame_data)
     for array in (frame_data.mo_coeff, vacuum.f_core, vacuum.h2):
         array.flags.writeable = False
     return replace(frame_data, vacuum=vacuum)

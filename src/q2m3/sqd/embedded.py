@@ -18,7 +18,7 @@ import math
 import os
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal
@@ -27,7 +27,14 @@ import numpy as np
 
 from q2m3.constants import BANNED_TERMS, HARTREE_TO_KCAL_MOL
 from q2m3.environment import MMEnvironment, PEPotential
-from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData, active_integrals, build_frame
+from q2m3.interfaces.embedded_frame import (
+    ActiveSpaceSpec,
+    FrameData,
+    _stage,
+    _stage_clock,
+    active_integrals,
+    build_frame,
+)
 from q2m3.interfaces.polarizable_embedding import (
     InducedDipoleConvergenceError,
     check_pe_environment,
@@ -43,7 +50,7 @@ from q2m3.sqd.exceptions import (
     SubspaceDomainError,
 )
 from q2m3.sqd.integrals import _frame_id, hamiltonian_id
-from q2m3.sqd.orchestrator import _execute, _run
+from q2m3.sqd.orchestrator import _EXECUTION_END, _execute, _run
 from q2m3.sqd.reference import _rss_mb, run_reference
 from q2m3.sqd.resources import HARD_RSS_MB, guard_allocation
 
@@ -442,8 +449,16 @@ def _sample_in_worker(
     cap,
     deadline,
 ):
-    """Run in the ``_run`` worker: build the CCSD seed of these integrals, then sample."""
+    """Run in the ``_run`` worker: build the CCSD seed of these integrals, then sample.
+
+    The result also reports the stages ``worker_start``, ``ccsd`` and ``assemble``.
+    ``_run`` adds ``result_return``.
+    """
     _seed_guard(norb, nelec, parent_pid=parent_pid, total_cap=total_cap)
+    # ``_run`` sets deadline = start + wall_budget_s. With an earlier start than that one,
+    # the sum of the stages could exceed the total.
+    run_start = deadline - reference.wall_budget_s
+    ccsd_start = time.monotonic()
     seed_data = build_ccsd_seed_from_integrals(
         h1,
         h2,
@@ -454,7 +469,8 @@ def _sample_in_worker(
         host_available_mb=cap,
         rss_budget_mb=cap,
     )
-    return _execute(
+    timings = {"ccsd": time.monotonic() - ccsd_start}
+    result = _execute(
         h1,
         h2,
         e_core,
@@ -469,8 +485,17 @@ def _sample_in_worker(
         mode="full",
         cap=cap,
         deadline=deadline,
-        timings={},
+        timings=timings,
         provenance={"entry": "embedded_step"},
+    )
+    execution_end = time.monotonic()
+    by_caller = {f"timings_s.{name}": "executed_by_caller" for name in ("geometry", "integrals")}
+    return replace(
+        result,
+        timings_s=dict(result.timings_s)
+        | {"worker_start": ccsd_start - run_start, "assemble": timings["assemble"]},
+        null_reasons=dict(result.null_reasons) | by_caller,
+        diagnostics=dict(result.diagnostics) | {_EXECUTION_END: execution_end},
     )
 
 
@@ -569,15 +594,19 @@ def embedded_step(
             determinants, norb, problem.nelec, ValueError, "determinants"
         )
 
-    v = _environment_operator(problem, d_in)
+    with _stage("environment_operator"):
+        v = _environment_operator(problem, d_in)
     h1, h2, vacuum_core, delta_core = active_integrals(problem.mol, fd, v, problem.delta_nuclear)
     strings = sqd_result = None
     if problem.solver == "sqd":
-        e_solver, gamma, strings, sqd_result = _solve_sqd(
-            problem, h1, h2, vacuum_core, delta_core, determinants
-        )
+        with _stage("solver"):
+            e_solver, gamma, strings, sqd_result = _solve_sqd(
+                problem, h1, h2, vacuum_core, delta_core, determinants
+            )
     else:
-        e_solver, gamma = _solve(problem.solver, h1, h2, vacuum_core + delta_core, problem.nelec)
+        e_core = vacuum_core + delta_core
+        with _stage("solver"):
+            e_solver, gamma = _solve(problem.solver, h1, h2, e_core, problem.nelec)
     c_act = fd.active_coeff
     d_out = fd.core_density + c_act @ gamma @ c_act.T
     v_out = float(np.einsum("ij,ji->", v, d_out))
@@ -585,9 +614,10 @@ def embedded_step(
     if problem.model == "pe":
         from q2m3.interfaces.polarizable_embedding import pe_energy_operator
 
-        e_pe, _, parts = pe_energy_operator(
-            problem.mol, problem.pe_potential, d_out, problem.pe_options
-        )
+        with _stage("environment_operator"):
+            e_pe, _, parts = pe_energy_operator(
+                problem.mol, problem.pe_potential, d_out, problem.pe_options
+            )
         qm_term = e_solver - v_out
         e_total = qm_term + e_pe
         components = {
@@ -849,6 +879,9 @@ class EmbeddedSQDResult:
         wall_s: Wall-clock time of the call (s).
         active_orbitals_lowdin: Active orbitals in the symmetrically orthogonalized AO
             basis, S^(1/2) C_act, shape (n_ao, n_active).
+        timings_s: Wall-clock time of each stage (s), summed over both frames when the
+            frame loss is requested. A stage that did not run is None. The stages do not
+            overlap. ``wall_s`` minus their sum is the time that no stage reports.
     """
 
     total_energy: float
@@ -886,6 +919,7 @@ class EmbeddedSQDResult:
     baseline_tier: str | None = None
     baseline_method: str | None = None
     active_orbitals_lowdin: np.ndarray | None = None
+    timings_s: Mapping[str, float | None] = field(default_factory=lambda: MappingProxyType({}))
 
 
 def _lowdin_active_orbitals(mol: Any, frame_data: FrameData) -> np.ndarray:
@@ -927,28 +961,32 @@ def _last_step_report(
     """
     if problem.solver != "sqd":
         return None, None, None
-    v = _environment_operator(problem, loop.d_ins[-1])
+    with _stage("environment_operator"):
+        v = _environment_operator(problem, loop.d_ins[-1])
     h1, h2, vacuum_core, delta_core = active_integrals(
         problem.mol, problem.frame_data, v, problem.delta_nuclear
     )
     e_core = float(vacuum_core + delta_core)
-    e_t0 = _solve("casci", h1, h2, e_core, problem.nelec)[0]
+    with _stage("exact_reference"):
+        e_t0 = _solve("casci", h1, h2, e_core, problem.nelec)[0]
     baseline = None
     if not full:
         reference = (problem.reference or ReferenceConfig()).validate()
         cap = _host_cap_mb(reference)
-        baseline = run_reference(
-            h1,
-            h2,
-            e_core,
-            norb=h1.shape[0],
-            nelec=problem.nelec,
-            context=_integral_context(problem, h1, h2, vacuum_core, delta_core),
-            config=reference,
-            seed=0 if problem.seed is None else problem.seed,
-            host_available_mb=cap,
-            rss_budget_mb=cap,
-        )
+        context = _integral_context(problem, h1, h2, vacuum_core, delta_core)
+        with _stage("baseline"):
+            baseline = run_reference(
+                h1,
+                h2,
+                e_core,
+                norb=h1.shape[0],
+                nelec=problem.nelec,
+                context=context,
+                config=reference,
+                seed=0 if problem.seed is None else problem.seed,
+                host_available_mb=cap,
+                rss_budget_mb=cap,
+            )
     return e_t0, loop.outputs[-1].e_solver - e_t0, baseline
 
 
@@ -1024,25 +1062,29 @@ def run_sqd_embedded(
         seed=seed,
         allow_partial_subspace=allow_partial_subspace,
     )
-    problem = build_embedded_problem(qm, frame=frame, **kwargs)
-    loop = _run_loop(problem)
-    dims, full = _checked_subspace(problem, loop)
-    e_t0, residual, baseline = _last_step_report(problem, loop, full)
-    frame_loss = None
-    if report_frame_loss:
-        other = "relaxed" if frame == "vacuum" else "vacuum"
-        other_problem = build_embedded_problem(qm, frame=other, **kwargs)
-        other_loop = _run_loop(other_problem)
-        _checked_subspace(other_problem, other_loop)
-        energies = {frame: loop.outputs[-1].e_total, other: other_loop.outputs[-1].e_total}
-        frame_loss = energies["vacuum"] - energies["relaxed"]
-    e_pol = None
-    if model == "pe":
-        from q2m3.interfaces import polarizable_embedding
+    with _stage_clock() as clock:
+        problem = build_embedded_problem(qm, frame=frame, **kwargs)
+        loop = _run_loop(problem)
+        dims, full = _checked_subspace(problem, loop)
+        e_t0, residual, baseline = _last_step_report(problem, loop, full)
+        frame_loss = None
+        if report_frame_loss:
+            other = "relaxed" if frame == "vacuum" else "vacuum"
+            other_problem = build_embedded_problem(qm, frame=other, **kwargs)
+            other_loop = _run_loop(other_problem)
+            _checked_subspace(other_problem, other_loop)
+            energies = {frame: loop.outputs[-1].e_total, other: other_loop.outputs[-1].e_total}
+            frame_loss = energies["vacuum"] - energies["relaxed"]
+        e_pol = None
+        if model == "pe":
+            from q2m3.interfaces import polarizable_embedding
 
-        e_pol = float(
-            polarizable_embedding.environment_polarization(problem.pe_potential, problem.pe_options)
-        )
+            with _stage("environment_polarization"):
+                e_pol = float(
+                    polarizable_embedding.environment_polarization(
+                        problem.pe_potential, problem.pe_options
+                    )
+                )
     is_sqd = isinstance(loop, _SQDLoop)
     stages = (loop.phase1, loop) if is_sqd and loop.determinants_frozen_at else (loop,)
     last = loop.outputs[-1]
@@ -1083,6 +1125,7 @@ def run_sqd_embedded(
         baseline_tier=None if baseline is None else baseline.tier,
         baseline_method=None if baseline is None else baseline.method,
         active_orbitals_lowdin=_lowdin_active_orbitals(problem.mol, fd),
+        timings_s=MappingProxyType(clock.seconds),
     )
 
 

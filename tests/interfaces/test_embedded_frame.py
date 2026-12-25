@@ -457,8 +457,14 @@ def test_integral_spec_rejects_invalid_values(make, message) -> None:
         make()
 
 
-@pytest.mark.parametrize("n_core", [18, 0], ids=["core", "no-core"])
-def test_fitted_core_density_is_tagged(pyridine, monkeypatch, n_core) -> None:
+@pytest.mark.parametrize(
+    ("n_core", "frame_kind", "model"),
+    [(18, "vacuum", None), (0, "vacuum", None), (18, "relaxed", "point_charge")],
+    ids=["core", "no-core", "relaxed"],
+)
+def test_fitted_core_density_is_tagged(
+    pyridine, water_env, monkeypatch, n_core, frame_kind, model
+) -> None:
     """The fitted exchange is fast only for a density with ``mo_coeff`` and ``mo_occ``.
 
     The energy does not depend on the tags, so the test reads them. The SCF of
@@ -477,7 +483,9 @@ def test_fitted_core_density_is_tagged(pyridine, monkeypatch, n_core) -> None:
         return get_jk(self, dm, *args, **kwargs)
 
     monkeypatch.setattr(df.DF, "get_jk", recording_get_jk)
-    frame = build_frame(mol, "vacuum", None, None, active, None, IntegralSpec.density_fitting())
+    environment = None if model is None else water_env
+    fitted = IntegralSpec.density_fitting()
+    frame = build_frame(mol, frame_kind, model, environment, active, None, fitted)
 
     assert frame.n_core == n_core
     assert len(densities) == 1

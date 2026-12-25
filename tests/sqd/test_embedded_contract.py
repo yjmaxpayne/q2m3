@@ -6,16 +6,18 @@ import copy
 import dataclasses
 import importlib.metadata
 import json
+import os
 import re
 import subprocess
 import sys
 from collections.abc import Mapping
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from q2m3.environment import MMEnvironment, PlacedMolecule, SolventSpecies
+from q2m3.environment import MMEnvironment, PEParams, PlacedMolecule, SolventSpecies
 from q2m3.interfaces import embedded_frame, polarizable_embedding
 from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, IntegralSpec
 from q2m3.interfaces.polarizable_embedding import InducedDipoleConvergenceError
@@ -369,6 +371,196 @@ def test_input_record_is_independent_of_the_caller(water_env) -> None:
         record.pe_options["induced_thresh"] = 1.0
 
 
+def _polarizable_ions() -> MMEnvironment:
+    """Two ion pairs with PE parameters, one on each side of the origin."""
+    (placed,) = _sodium_chloride().molecules
+    pe = PEParams({0: np.array([1.0, -1.0])}, np.array([[1.0, 0, 0, 1.0, 0, 1.0]] * 2), "test")
+    species = dataclasses.replace(placed.species, pe=pe)
+    return MMEnvironment(
+        tuple(PlacedMolecule(species, np.eye(3), np.array([0.0, 0.0, z])) for z in (4.0, -5.0))
+    )
+
+
+def test_record_and_document_ignore_later_changes() -> None:
+    pytest.importorskip("cppe")
+    environment, options = _polarizable_ions(), {"induced_thresh": 1e-9}
+    result = _run(model="pe", environment=environment, pe_options=options)
+    before = embedded_document(result)
+    environment.molecules[0].species.pe.multipoles[0] = np.array([0.5, -0.5])
+    options["induced_thresh"] = 1.0
+    assert embedded_document(result) == before
+    pe = before["input"]["environment"]["molecules"][0]["species"]["pe"]
+    assert pe["multipoles"]["0"] == [1.0, -1.0]
+
+
+def test_record_copies_nested_containers() -> None:
+    """The record shares no mutable object with the caller, at any depth."""
+    given = dict(
+        active=ActiveSpaceSpec("avas", ao_labels=["C 2p"]),
+        environment=_polarizable_ions(),
+        pe_options={"nested": [1]},
+        lucj=LUCJConfig(shots=10),
+        reference=ReferenceConfig(rss_budget_mb=5000.0),
+    )
+    record = EmbeddedInput(
+        qm=_h2(),
+        cell=None,
+        model="pe",
+        frame="vacuum",
+        solver="sqd",
+        integrals=FITTED,
+        report_frame_loss=False,
+        seed=0,
+        allow_partial_subspace=False,
+        **given,
+    )
+    given["active"].ao_labels.append("N 2p")
+    given["pe_options"]["nested"].append(2)
+    object.__setattr__(given["lucj"], "shots", 20)
+    object.__setattr__(given["reference"], "rss_budget_mb", 1.0)
+    for placed in given["environment"].molecules:
+        placed.species.pe.multipoles.clear()
+    assert record.active.ao_labels == ["C 2p"]
+    assert record.pe_options == {"nested": [1]}
+    assert (record.lucj.shots, record.reference.rss_budget_mb) == (10, 5000.0)
+    for placed in record.environment.molecules:
+        pe = placed.species.pe
+        assert pe.multipoles[0].tolist() == [1.0, -1.0]
+        for array in (placed.origin, placed.species.charges, pe.multipoles[0], pe.polarizability):
+            with pytest.raises(ValueError, match="read-only"):
+                array[...] = 0.0
+
+
+# The cases together give each argument a value that is not its default.
+GIVEN_INPUTS = {
+    "casci": dict(
+        qm=MoleculeConfig("long", ["H", "H"], [[0.0, 0, 0], [0.0, 0, 0.9]], 0, 2, 2, "6-31g"),
+        active=ActiveSpaceSpec.contiguous(2, 1),
+        environment=_polarizable_ions(),
+        model="point_charge",
+        frame="relaxed",
+        solver="casci",
+        integrals=IntegralSpec.density_fitting("weigend"),
+        report_frame_loss=True,
+    ),
+    "casci-pe": dict(
+        environment=_polarizable_ions(),
+        model="pe",
+        solver="casci",
+        pe_options={"induced_thresh": 1e-9},
+    ),
+    "sqd": dict(
+        solver="sqd",
+        lucj=LUCJConfig(shots=1234),
+        reference=ReferenceConfig(rss_budget_mb=5000.0),
+        seed=3,
+        allow_partial_subspace=True,
+    ),
+}
+
+
+@pytest.mark.parametrize("case", GIVEN_INPUTS)
+def test_input_records_every_argument(monkeypatch, case) -> None:
+    assert set().union(*GIVEN_INPUTS.values()) == INPUT_FIELDS - {"schema_version", "cell"}
+    given = GIVEN_INPUTS[case]
+    if case == "casci-pe":
+        pytest.importorskip("cppe")
+    if case == "sqd":
+        monkeypatch.setattr(embedded, "embedded_step", EntryStep(strings=FULL))
+    defaults = dict(
+        schema_version="embedded.input.v1",
+        qm=_h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        frame="vacuum",
+        integrals=IntegralSpec.exact(),
+        report_frame_loss=False,
+    )
+    record = _run(**given).input
+    for name, value in (dict.fromkeys(INPUT_FIELDS) | defaults | given).items():
+        got = getattr(record, name)
+        if isinstance(value, MMEnvironment):
+            np.testing.assert_equal(dataclasses.asdict(got), dataclasses.asdict(value))
+        else:
+            assert got == value, name
+            assert isinstance(value, dict) or type(got) is type(value), name
+
+
+SQD_ONLY = (
+    "determinants determinants_frozen_at freeze_sensitivity_ha freeze_sensitivity_reason "
+    "sampled_iteration subspace_dims full_subspace sqd_result e_t0 residual baseline_energy "
+    "baseline_tier baseline_method input.lucj input.reference input.seed "
+    "input.allow_partial_subspace errors.solver timings_s.exact_reference timings_s.baseline"
+).split()
+PE_ONLY = ["environment_polarization_ha", "timings_s.environment_polarization"]
+OPTIONS = ["pe_options", "input.pe_options"]
+NO_ENVIRONMENT = ["input.environment", "input.model"]
+ONE_STEP = ["last_delta_e", "single_shot_energy", "single_shot_density"]
+# Null reasons of an exact HF run in vacuum.
+HF_REASONS = {
+    **dict.fromkeys(SQD_ONLY, "applies only to solver='sqd'"),
+    **dict.fromkeys(PE_ONLY + OPTIONS, "applies only to model='pe'"),
+    **dict.fromkeys(NO_ENVIRONMENT, "the calculation has no environment"),
+    **dict.fromkeys(ONE_STEP, "the loop ran only one step"),
+    "frame_loss_ha": "report_frame_loss is False",
+    "input.cell": "the calculation is not periodic",
+    "errors.active_space_correlation": "not estimated in this run",
+    "errors.basis": "not estimated in this run",
+    "errors.environment": "not estimated in this run",
+    "errors.sampling": "not estimated in this run",
+    "errors.integral_approximation": "the screening error of exact integrals is not estimated",
+}
+SQD_CHANGES = {
+    **dict.fromkeys(SQD_ONLY),
+    **dict.fromkeys(FREEZE, "the loop did not freeze a determinant set"),
+    "timings_s.solver": "the stage did not run",  # the stand-in step runs no stage
+}
+FULL_SPACE = dict.fromkeys(
+    BASELINE | {"timings_s.baseline"}, "the baseline runs only for a partial subspace"
+)
+
+
+@pytest.mark.parametrize(
+    ("solver", "model", "strings", "changes"),
+    [
+        ("hf", None, None, {}),
+        ("casci", "point_charge", None, dict.fromkeys(NO_ENVIRONMENT)),
+        (
+            "casci",
+            "pe",
+            None,
+            dict.fromkeys(NO_ENVIRONMENT + PE_ONLY + ONE_STEP)
+            | dict.fromkeys(OPTIONS, "the run used the cppe defaults"),
+        ),
+        ("sqd", None, FULL, SQD_CHANGES | FULL_SPACE),
+        ("sqd", None, PARTIAL, SQD_CHANGES),
+    ],
+    ids=["hf", "point-charge", "pe", "sqd-full", "sqd-partial"],
+)
+def test_null_reasons_state_the_cause(
+    monkeypatch, water_env, solver, model, strings, changes
+) -> None:
+    """``changes`` holds the differences to an HF run in vacuum. None removes an entry."""
+    if model == "pe":
+        pytest.importorskip("cppe")
+    if strings is not None:
+        baseline = SimpleNamespace(energy=-7.0, tier="T0", method="exact_casci")
+        monkeypatch.setattr(embedded, "run_reference", lambda *a, **k: baseline)
+        monkeypatch.setattr(embedded, "embedded_step", EntryStep(strings=strings))
+    environment = water_env if model else None
+    partial = strings == PARTIAL
+    result = _run(
+        solver=solver, model=model, environment=environment, allow_partial_subspace=partial
+    )
+    expected = {path: why for path, why in (HF_REASONS | changes).items() if why is not None}
+    assert result.null_reasons == expected
+
+
+def test_point_charge_run_reads_no_cppe_version(water_env) -> None:
+    """The point-charge model also runs without cppe."""
+    versions = _run(model="point_charge", environment=water_env).versions
+    assert set(versions) == {"q2m3", "numpy", "scipy", "pyscf"}
+
+
 def test_input_holds_the_merged_molecule() -> None:
     first = _h2()
     shifted = [[x, y + 5.0, z] for x, y, z in first.coords]
@@ -541,6 +733,22 @@ def test_check_needs_a_reason_for_each_null_value(document, reason) -> None:
         if reason == "missing":
             del edited[path]
         _assert_rejected_at({**document, "null_reasons": edited}, path)
+
+
+@pytest.mark.parametrize("path", ["extra", "input.extra", "errors.extra", "timings_s.extra"])
+def test_extra_null_value_needs_a_reason(document, path) -> None:
+    owner, name = _owner(document, path)
+    owner[name] = None
+    _assert_rejected_at(document, path)
+    document["null_reasons"][path] = "a reason"
+    check_embedded_document(document)
+
+
+def test_version_is_checked_before_the_fields() -> None:
+    """A document of another version can have other fields, so the message names the version."""
+    _assert_rejected_at({"schema_version": "embedded.result.v2"}, "schema_version")
+    with pytest.raises(ValueError, match="must be 'embedded.result.v1'"):
+        check_embedded_document({"schema_version": "embedded.result.v2"})
 
 
 def test_check_rejects_a_reason_for_a_present_value(document) -> None:
@@ -812,6 +1020,22 @@ def test_write_to_a_directory_leaves_no_file(fitted_result, tmp_path) -> None:
     with pytest.raises(OSError):
         write_embedded_result(fitted_result, target)
     assert list(tmp_path.rglob("*")) == [target]
+
+
+def test_write_replaces_the_file(monkeypatch, fitted_result, tmp_path) -> None:
+    """A reader of the old file keeps the old content. The rename stays in one directory."""
+    path, _ = _target(tmp_path, "old content")
+    folders, replace = [], os.replace
+
+    def recording_replace(source, target):
+        folders.append(Path(source).parent)
+        return replace(source, target)
+
+    monkeypatch.setattr(os, "replace", recording_replace)
+    with path.open() as reader:
+        write_embedded_result(fitted_result, path)
+        assert reader.read() == "old content"
+    assert folders == [tmp_path]
 
 
 def test_write_creates_parents_and_replaces_the_target(

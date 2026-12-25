@@ -13,7 +13,7 @@ import math
 import os
 from collections.abc import Mapping
 from copy import deepcopy
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from functools import reduce
 from importlib.metadata import version
 from pathlib import Path
@@ -116,8 +116,10 @@ _NOT_ESTIMATED = "not estimated in this run"
 class EmbeddedInput:
     """Inputs of one ``run_sqd_embedded`` call, with the values that took effect.
 
+    The record holds copies, so later changes to the arguments do not change it.
+
     Attributes:
-        qm: Merged QM region, coordinates in Angstrom. The record holds a copy.
+        qm: Merged QM region, coordinates in Angstrom.
         active: Active-space choice.
         environment: MM environment, or None for ``model=None``.
         cell: Unit cell. Only None is supported.
@@ -163,9 +165,17 @@ class EmbeddedInput:
             raise NotImplementedError(
                 "periodic boundary conditions are not supported; cell must be None"
             )
-        object.__setattr__(self, "qm", deepcopy(self.qm))
+        copies = {n: deepcopy(getattr(self, n)) for n in ("qm", "active", "lucj", "reference")}
+        if self.environment is not None:
+            # The constructors copy the arrays and make them read-only. ``deepcopy`` would
+            # make them writable.
+            copies["environment"] = MMEnvironment(
+                tuple(replace(m, species=replace(m.species)) for m in self.environment.molecules)
+            )
         if self.pe_options is not None:
-            object.__setattr__(self, "pe_options", MappingProxyType(dict(self.pe_options)))
+            copies["pe_options"] = MappingProxyType(deepcopy(dict(self.pe_options)))
+        for name, value in copies.items():
+            object.__setattr__(self, name, value)
 
 
 def error_terms(residual: float | None) -> Mapping[str, float | None]:
@@ -291,14 +301,19 @@ def embedded_document(result: Any) -> dict[str, Any]:
 def check_embedded_document(document: Any) -> None:
     """Check the fields, versions, required numbers and null reasons of a document.
 
-    Extra fields are accepted. The types of other values are not checked.
+    Extra fields are accepted. An extra null value at the top level, or directly in
+    ``input``, ``errors`` or ``timings_s``, also needs a reason. The types of other
+    values are not checked. Fields that occur at the top level and in ``input``, such as
+    ``solver``, are not compared.
 
     Args:
         document: Content of an ``embedded.result.v1`` file.
 
     Raises:
-        ValueError: The document is incomplete or contradicts itself. The message starts
-            with the path of the field, such as ``input.integrals.auxbasis``.
+        ValueError: A required field is missing, a version is unknown, a required number
+            is not finite, the integral choice is invalid, an SQD input is null for
+            ``solver='sqd'``, or the null values and their reasons do not match. The
+            message starts with the path of the field, such as ``input.integrals``.
     """
     # A document of another version can have other fields, so read the version first.
     if isinstance(document, dict) and "schema_version" in document:
@@ -318,7 +333,13 @@ def check_embedded_document(document: Any) -> None:
 
 
 def write_embedded_result(result: Any, path: str | Path) -> None:
-    """Write the document of ``result`` as JSON. A failure leaves ``path`` unchanged.
+    """Write the document of ``result`` as JSON. An exception leaves ``path`` unchanged.
+
+    The function writes a temporary file in the same directory and renames it to ``path``.
+    A symbolic link at ``path`` is replaced itself, and its target keeps the old content.
+    The new file has the default permissions. The content can be lost after a power
+    failure. Two threads of one process must not write the same ``path`` at the same
+    time: a call can then raise ``OSError``.
 
     Args:
         result: ``EmbeddedSQDResult`` of ``run_sqd_embedded``.

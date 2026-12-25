@@ -224,14 +224,14 @@ def _molecule(n_ao: int) -> MoleculeConfig:
     return MoleculeConfig("grid", symbols, coords, charge, 4, 4, "def2-svp")
 
 
-def _fit_size(qm: MoleculeConfig) -> tuple[float, float]:
+def _fit_size(qm: MoleculeConfig, auxbasis: str = AUXBASIS) -> tuple[float, float]:
     """Tensor size and memory increment of a small molecule, from the PySCF basis sizes."""
     from pyscf import df, gto
 
     mol = gto.M(
         atom=list(zip(qm.symbols, qm.coords, strict=True)), basis=qm.basis, charge=qm.charge
     )
-    n_aux = df.addons.make_auxmol(mol, AUXBASIS).nao
+    n_aux = df.addons.make_auxmol(mol, auxbasis).nao
     tensor = n_aux * mol.nao * (mol.nao + 1) / 2 * 8 / 1e6
     increment = n_aux**2 * 8 / 1e6 + 4 * tensor
     assert increment < 3626  # above this value the formula has another branch
@@ -324,7 +324,8 @@ def test_domain_returns_first_matching_box(monkeypatch, method, n_ao, n_sites, b
 
 
 @pytest.mark.parametrize(
-    "n_ao, n_aux, increment", [(112, 655, 136), (300, 1690, 2465), (438, 2479, 3626)]
+    "n_ao, n_aux, increment",
+    [(112, 655, 136), (300, 1690, 2465), (438, 2479, 3626), (200, 16600, 4874)],
 )
 def test_fitting_memory_matches_hand_values(n_ao, n_aux, increment) -> None:
     """The hand values are for a tensor budget of 3700 MB."""
@@ -465,6 +466,60 @@ def test_tensor_budget_is_relative_to_process_rss(monkeypatch, memory_holders, m
         _build(_h3o(), model=model, environment=None if model is None else _far_pe_waters(1))
     print(f"free memory at the tensor build = {free} MB")
     assert free == [pytest.approx(3700, abs=100)]
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_tensor_budget_is_one_reading_plus_the_constant(monkeypatch, model) -> None:
+    """PySCF subtracts its own reading, so a unit error in the budget grows with the RSS."""
+    from pyscf import df, lib
+
+    if model == "pe":
+        pytest.importorskip("cppe")
+    budgets = []
+
+    def stop(self):
+        budgets.append(self.max_memory)
+        raise _Allocated
+
+    monkeypatch.setattr(lib, "current_memory", lambda: (1000.0, 2000.0))
+    monkeypatch.setattr(df.DF, "build", stop)
+    with pytest.raises(_Allocated):
+        _build(_h3o(), model=model, environment=None if model is None else _far_pe_waters(1))
+    assert budgets == [4700.0]
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_fitted_scf_convergence_limit(monkeypatch, model) -> None:
+    """The fitted SCF converges to 1e-10 Ha. PySCF uses 1e-9 Ha by default."""
+    from pyscf import scf
+
+    if model == "pe":
+        pytest.importorskip("cppe")
+    limits = []
+
+    def stop(mf, conv_tol, *args, **kwargs):
+        limits.append((conv_tol, hasattr(mf, "with_df")))
+        raise _Allocated
+
+    monkeypatch.setattr(scf.hf, "kernel", stop)
+    with pytest.raises(_Allocated):
+        _build(_h3o(), model=model, environment=None if model is None else _far_pe_waters(1))
+    assert limits == [(1e-10, True)]
+
+
+def test_fitting_guard_uses_the_auxbasis_of_the_caller(monkeypatch) -> None:
+    """The limit is between the tensor sizes of two auxiliary bases of one molecule."""
+    qm, larger = _h3o(), "cc-pv5z-jkfit"
+    sizes = [_fit_size(qm, auxbasis)[0] for auxbasis in (AUXBASIS, larger)]
+    assert sizes[0] < 0.9 * sizes[1]
+    monkeypatch.setattr(polarizable_embedding, "TENSOR_BUDGET_MB", sum(sizes) / 2 / 0.8)
+    starts = _count_scf(monkeypatch, stop=True)
+    with pytest.raises(_Allocated):
+        _build(qm)
+    assert starts == [1]
+    with pytest.raises(ResourceModelDomainError, match="80% of the tensor budget"):
+        _build(qm, integrals=IntegralSpec.density_fitting(larger))
+    assert starts == [1]
 
 
 @pytest.mark.parametrize("scale, accepted", [(1.001, True), (0.999, False)])

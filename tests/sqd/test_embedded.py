@@ -7,6 +7,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 import weakref
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
@@ -21,7 +23,8 @@ from q2m3.interfaces.polarizable_embedding import (
     InducedDipoleConvergenceError,
 )
 from q2m3.molecule import MoleculeConfig
-from q2m3.sqd import embedded
+from q2m3.sqd import embedded, orchestrator
+from q2m3.sqd.config import ReferenceConfig
 from q2m3.sqd.embedded import StepOutput, build_embedded_problem
 from q2m3.sqd.exceptions import PELoopConvergenceError
 from tests.sqd.conftest import _atoms
@@ -1769,6 +1772,42 @@ def test_failed_run_removes_the_clock(monkeypatch) -> None:
     assert embedded_frame._CLOCK.get() is None
 
 
+def test_failed_stage_keeps_its_time_and_frees_the_clock(monkeypatch) -> None:
+    """The loop handles some errors of a step, so the next stage must start after an error."""
+    fake = FakeClock(monkeypatch)
+    with embedded_frame._stage_clock() as clock:
+        with pytest.raises(InducedDipoleConvergenceError):
+            with embedded_frame._stage("environment_operator"):
+                fake.now += 3.0
+                raise InducedDipoleConvergenceError("scripted")
+        with embedded_frame._stage("solver"):
+            fake.now += 5.0
+    assert (clock.seconds["environment_operator"], clock.seconds["solver"]) == (3.0, 5.0)
+
+
+def test_each_thread_has_its_own_clock() -> None:
+    both, own = threading.Barrier(2, timeout=20), []
+
+    def work():
+        with embedded_frame._stage_clock() as clock:
+            both.wait()  # both clocks are installed
+            own.append(embedded_frame._CLOCK.get() is clock)
+            both.wait()
+
+    threads = [threading.Thread(target=work) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert own == [True, True]
+
+
+def test_active_space_choice_is_in_reference_scf(monkeypatch) -> None:
+    clock = FakeClock(monkeypatch)
+    clock.wrap(embedded_frame, "_select_active", 7)
+    assert _entry(monkeypatch, EntryStep()).timings_s["reference_scf"] == 7
+
+
 def _unreported(times, total: float) -> float:
     """Share of ``total`` that no entry of ``times`` reports."""
     return 1 - sum(t for name, t in times.items() if name != "total" and t is not None) / total
@@ -1863,6 +1902,66 @@ def test_worker_stage_boundaries(monkeypatch) -> None:
     assert 0 <= _unreported(times, times["total"]) <= MAX_UNREPORTED
 
 
+def _sqd_times(monkeypatch, **reference):
+    """Stage times of the sampled step of H2, and the time that no stage reports."""
+    _single_blas_thread(monkeypatch)
+    result = embedded.run_sqd_embedded(
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=None,
+        model=None,
+        frame="vacuum",
+        solver="sqd",
+        allow_partial_subspace=True,
+        reference=ReferenceConfig(**reference),
+    )
+    times = result.sqd_result.timings_s
+    print(dict(times))
+    return times, _unreported(times, times["total"]) * times["total"]
+
+
+@pytest.mark.sqd
+def test_sqd_waits_outside_the_worker_stages(monkeypatch) -> None:
+    """``worker_start`` holds a wait before the fork. No stage holds a wait between stages."""
+    supervise, full_budget = orchestrator._supervise, orchestrator._full_budget
+
+    def late_fork(*args, **kw):
+        time.sleep(0.5)
+        return supervise(*args, **kw)
+
+    def late_budget(*args, **kw):
+        time.sleep(1.0)
+        return full_budget(*args, **kw)
+
+    monkeypatch.setattr(orchestrator, "_supervise", late_fork)
+    monkeypatch.setattr(orchestrator, "_full_budget", late_budget)
+    times, unreported = _sqd_times(monkeypatch)
+    assert times["worker_start"] >= 0.5
+    assert unreported >= 1.0
+
+
+@pytest.mark.sqd
+@pytest.mark.parametrize(
+    ("budget", "phase"),
+    [(900.0, 0.0), (1e15, 0.0), (1e16, 0.5), (1e16, 1.5), (1e300, 0.0), (sys.float_info.max, 0.0)],
+)
+def test_stage_sum_stays_below_total_for_any_budget(monkeypatch, budget, phase) -> None:
+    """The deadline loses the start time when the budget is large.
+
+    Floats near 1e16 are 2 s apart. The phase selects rounding down or rounding up.
+    """
+    run = embedded._run
+
+    def late_run(*args):
+        time.sleep(0.3 + (phase - time.monotonic() - 0.3) % 2.0)
+        return run(*args)
+
+    monkeypatch.setattr(embedded, "_run", late_run)
+    times, unreported = _sqd_times(monkeypatch, wall_budget_s=budget)
+    assert times["worker_start"] >= 0
+    assert unreported >= 0
+
+
 FITTED = IntegralSpec.density_fitting()
 MODEL_FRAMES = [(None, "vacuum"), ("point_charge", "relaxed"), ("pe", "relaxed")]
 MODEL_IDS = ["none", "point_charge", "pe"]
@@ -1906,9 +2005,16 @@ def _pyscf_reference(problem, environment, auxbasis, tmp_path) -> tuple[float, f
     return float(reference.e_tot), float(mc.e_tot)
 
 
-@pytest.mark.parametrize(("model", "frame"), MODEL_FRAMES, ids=MODEL_IDS)
+@pytest.mark.parametrize(
+    ("model", "frame", "active"),
+    [
+        *((*row, ActiveSpaceSpec.contiguous(6, 6)) for row in MODEL_FRAMES),
+        (None, "vacuum", ActiveSpaceSpec.avas(("N 2py", "C 2py"))),
+    ],
+    ids=[*MODEL_IDS, "avas"],
+)
 def test_fitted_run_matches_pyscf(
-    monkeypatch, tmp_path, pyridine_631gs, water_env, model, frame
+    monkeypatch, tmp_path, pyridine_631gs, water_env, model, frame, active
 ) -> None:
     """The reference SCF, the core field and h2 all use the fitted integrals.
 
@@ -1921,13 +2027,19 @@ def test_fitted_run_matches_pyscf(
     result, problem = _entry_with_problem(
         monkeypatch,
         pyridine_631gs,
-        active=ActiveSpaceSpec.contiguous(6, 6),
+        active=active,
         environment=environment,
         model=model,
         frame=frame,
         solver="casci",
         integrals=FITTED,
     )
+    if active.method == "avas":  # the core orbitals must not be the lowest SCF orbitals
+        from pyscf import scf
+
+        fd = problem.frame_data
+        core = scf.RHF(problem.mol).run(verbose=0).mo_coeff[:, : fd.n_core]
+        assert np.max(np.abs(fd.core_density - 2 * core @ core.T)) > 0.1
     fitted = _pyscf_reference(problem, environment, "def2-universal-jkfit", tmp_path)
     exact = _pyscf_reference(problem, environment, None, tmp_path)
     assert min(abs(f - e) for f, e in zip(fitted, exact, strict=True)) > 1e-6
@@ -2181,6 +2293,7 @@ def test_fitted_tensor_released_on_return(monkeypatch, fitted_tensors, model, fr
 SCF_FAILURE = (FrameConvergenceError, "did not converge", {})
 ACTIVE_FAILURE = (ValueError, "active", {"active": ActiveSpaceSpec.contiguous(4, 40)})
 DIPOLE_FAILURE = (InducedDipoleConvergenceError, "induced dipole", {"pe_options": {"maxiter": 1}})
+INTERRUPT = (KeyboardInterrupt, "", {})
 
 
 @pytest.mark.parametrize(
@@ -2190,13 +2303,17 @@ DIPOLE_FAILURE = (InducedDipoleConvergenceError, "induced dipole", {"pe_options"
         for name, failure in (("scf", SCF_FAILURE), ("active", ACTIVE_FAILURE))
         for row, model_id in zip(MODEL_FRAMES, MODEL_IDS, strict=True)
     ]
-    + [pytest.param("pe", "relaxed", DIPOLE_FAILURE, id="pe-dipole")],
+    + [pytest.param("pe", "relaxed", DIPOLE_FAILURE, id="pe-dipole")]
+    + [
+        pytest.param(None, "vacuum", INTERRUPT, id="none-interrupt"),
+        pytest.param("pe", "relaxed", INTERRUPT, id="pe-interrupt"),
+    ],
 )
 def test_fitted_tensor_released_on_error(
     monkeypatch, fitted_tensors, model, frame, failure
 ) -> None:
     """The tensor is gone inside ``except``, where the traceback still holds the frames."""
-    from pyscf import scf
+    from pyscf import df, scf
 
     from q2m3.environment import MMEnvironment
 
@@ -2208,6 +2325,15 @@ def test_fitted_tensor_released_on_error(
     if failure is DIPOLE_FAILURE:  # one water has no coupled dipoles, so it always converges
         waters = _shell_waters(H3O, 2, np.random.default_rng(1))
         options = options | {"environment": MMEnvironment(tuple(waters))}
+    if failure is INTERRUPT:  # the user stops the SCF after the first J/K build
+        get_jk = df.DF.get_jk
+
+        def interrupted(self, *args, **kw):
+            if fitted_tensors:
+                raise KeyboardInterrupt
+            return get_jk(self, *args, **kw)
+
+        monkeypatch.setattr(df.DF, "get_jk", interrupted)
     try:
         _run_h3o_water(model, frame, FITTED, **options)
     except expected as error:
@@ -2242,6 +2368,26 @@ def test_user_auxbasis_sets_fitted_energy(
     print(f"difference to {OTHER_AUXBASIS} and to the default = {errors} Ha")
     assert abs(errors[0]) <= REF_TOL_HA
     assert abs(errors[1]) > 1e-4
+
+
+def test_frame_loss_uses_the_auxbasis_of_the_caller(pyridine_631gs, water_env) -> None:
+    """Both frames use it. A mixture of two bases can change the sign of the frame loss."""
+
+    def run(frame, choice="other auxbasis", **kw):
+        return embedded.run_sqd_embedded(
+            pyridine_631gs,
+            active=ActiveSpaceSpec.contiguous(6, 6),
+            environment=water_env,
+            model="point_charge",
+            frame=frame,
+            solver="hf",
+            integrals=INTEGRAL_CHOICES[choice],
+            **kw,
+        )
+
+    vacuum, relaxed = run("vacuum").total_energy, run("relaxed", report_frame_loss=True)
+    assert abs(run("vacuum", "fitted").total_energy - vacuum) > 1e-4
+    assert abs(relaxed.frame_loss_ha - (vacuum - relaxed.total_energy)) <= 1e-10
 
 
 @pytest.mark.sqd

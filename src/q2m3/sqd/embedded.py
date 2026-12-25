@@ -537,10 +537,11 @@ def _sample_in_worker(
     The result also reports the stages ``worker_start``, ``ccsd`` and ``assemble``.
     ``_run`` adds ``result_return``.
     """
-    _seed_guard(norb, nelec, parent_pid=parent_pid, total_cap=total_cap)
     # ``_run`` sets deadline = start + wall_budget_s. With an earlier start than that one,
-    # the sum of the stages could exceed the total.
-    run_start = deadline - reference.wall_budget_s
+    # the sum of the stages could exceed the total. The sum is rounded, so add one spacing
+    # of floats. For very large budgets, the start of this worker is the only estimate.
+    run_start = min(time.monotonic(), deadline - reference.wall_budget_s + math.ulp(deadline))
+    _seed_guard(norb, nelec, parent_pid=parent_pid, total_cap=total_cap)
     ccsd_start = time.monotonic()
     seed_data = build_ccsd_seed_from_integrals(
         h1,

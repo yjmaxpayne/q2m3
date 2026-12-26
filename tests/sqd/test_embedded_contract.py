@@ -23,6 +23,7 @@ from q2m3.interfaces import embedded_frame, polarizable_embedding
 from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, IntegralSpec
 from q2m3.interfaces.polarizable_embedding import InducedDipoleConvergenceError
 from q2m3.molecule import MoleculeConfig
+from q2m3.solvation.solvent import TIP3P_SPECIES
 from q2m3.sqd import embedded, embedded_contract
 from q2m3.sqd.config import LUCJConfig, ReferenceConfig
 from q2m3.sqd.embedded import EmbeddedSQDResult, run_sqd_embedded
@@ -515,12 +516,112 @@ def test_record_copies_nested_containers() -> None:
                 array[...] = 0.0
 
 
+def _scaled_species(species: SolventSpecies, factor: float) -> SolventSpecies:
+    """The species with each of its numbers multiplied by ``factor``."""
+    names = ("local_coords", "charges", "lj_sigma", "lj_epsilon", "net_charge")
+    orders = {order: value * factor for order, value in species.pe.multipoles.items()}
+    pe = PEParams(orders, species.pe.polarizability * factor, species.pe.source)
+    numbers = {name: getattr(species, name) * factor for name in names}
+    return dataclasses.replace(species, pe=pe, **numbers)
+
+
+def _diverse_environment(*extra: SolventSpecies) -> MMEnvironment:
+    """Molecules of the species A, B, A, C and D, plus one molecule of each ``extra`` species.
+
+    C has the name of A but other values. D has one site and only order-0 multipoles.
+    The numbers have many decimal places.
+    """
+    first, second = _polarizable_ions().molecules
+    a, b = _scaled_species(first.species, 5 / 7), _scaled_species(second.species, 9 / 11)
+    c = _scaled_species(first.species, 10 / 13)
+    d = SolventSpecies(
+        name="na",
+        symbols=("Na",),
+        local_coords=[[1 / 7, -1 / 9, 1 / 3]],
+        charges=[2 / 3],
+        lj_sigma=[7 / 3],
+        lj_epsilon=[1 / 9],
+        net_charge=2 / 3,
+        source="third test species",
+        pe=PEParams(
+            {0: np.array([2 / 3])},
+            np.array([[1 / 3, 1 / 70, 1 / 90, 2 / 7, 1 / 60, 2 / 9]]),
+            "third test multipoles",
+        ),
+    )
+    thirds = [[1, 2, 13], [2, -1, -14], [13, 1, 4], [-14, 5, 7], [5, 16, -1], [8, -16, 1]]
+    turns = (first.rotation, second.rotation) * 3
+    placed = zip((a, b, a, c, d, *extra), turns, np.array(thirds) / 3, strict=False)
+    return MMEnvironment(tuple(PlacedMolecule(*fields) for fields in placed))
+
+
+def test_diverse_environment_breaks_each_regularity() -> None:
+    """The record tests need this fixture: a regular input hides a wrong record."""
+    molecules = _diverse_environment(TIP3P_SPECIES).molecules
+    a, b, again, c, d, water = species = [m.species for m in molecules]
+    assert again is a and a.name != b.name
+    assert c.name == a.name and not np.array_equal(c.charges, a.charges)
+    assert [len(s.symbols) for s in species] == [2, 2, 2, 2, 1, 3]
+    assert [set(s.pe.multipoles) for s in (a, b, c, d)] == [{0, 1, 2}] * 3 + [{0}]
+    assert water.pe is None
+    for placed in molecules[:-1]:
+        for path, value in _field_values(placed).items():
+            if isinstance(value, np.ndarray):
+                assert np.any(np.round(value, 6) != value), path
+
+
+def _unequal_leaves(got, want, path: str = "") -> list[str]:
+    """Paths where two nested values differ in type, keys, length, order or any bit."""
+    if isinstance(want, Mapping):
+        if not isinstance(got, Mapping) or {*map(repr, got)} != {*map(repr, want)}:
+            return [path]
+    elif type(got) is not type(want):
+        return [path]
+    elif dataclasses.is_dataclass(want):
+        return _unequal_leaves(vars(got), vars(want), path)
+    elif isinstance(want, np.ndarray):
+        same = (got.dtype, got.shape, got.tobytes()) == (want.dtype, want.shape, want.tobytes())
+        return [] if same else [path]
+    elif isinstance(want, list | tuple):
+        if len(got) != len(want):
+            return [path]
+        got, want = dict(enumerate(got)), dict(enumerate(want))
+    else:
+        return [] if repr(got) == repr(want) else [path]
+    return [p for key in want for p in _unequal_leaves(got[key], want[key], f"{path}.{key}")]
+
+
+def test_comparison_reports_each_changed_leaf() -> None:
+    want = {"x": 0.0, "n": 1, "row": [1.0, 2.0], "array": np.array([[0.0, 0.1]])}
+    assert _unequal_leaves(copy.deepcopy(want), want) == []
+    for name, wrong in (
+        ("x", -0.0),
+        ("x", 5e-324),
+        ("n", 1.0),
+        ("n", True),
+        ("n", None),
+        ("row", (1.0, 2.0)),
+        ("row", [1.0]),
+        ("row", [1.0, 2.0, 3.0]),
+        ("array", np.array([[-0.0, 0.1]])),
+        ("array", np.array([0.0, 0.1])),
+        ("array", np.array([[0.0, 0.1]], dtype=np.float32)),
+    ):
+        assert _unequal_leaves(want | {name: wrong}, want) == [f".{name}"], (name, wrong)
+    assert _unequal_leaves(want | {"row": [2.0, 1.0]}, want) == [".row.0", ".row.1"]
+    assert _unequal_leaves(want | {"extra": None}, want) == [""]
+    assert _unequal_leaves({"x": 0.0}, want) == [""]
+    changed = _h2()
+    changed.extra = None
+    assert _unequal_leaves({"qm": changed}, {"qm": _h2()}) == [".qm"]
+
+
 # The cases together give each argument a value that is not its default.
 GIVEN_INPUTS = {
     "casci": dict(
         qm=MoleculeConfig("long", ["H", "H"], [[0.0, 0, 0], [0.0, 0, 0.9]], 0, 2, 2, "6-31g"),
         active=ActiveSpaceSpec.contiguous(2, 1),
-        environment=_polarizable_ions(),
+        environment=_diverse_environment(TIP3P_SPECIES),
         model="point_charge",
         frame="relaxed",
         solver="casci",
@@ -528,11 +629,12 @@ GIVEN_INPUTS = {
         report_frame_loss=True,
     ),
     "casci-pe": dict(
-        environment=_polarizable_ions(),
+        environment=_diverse_environment(),
         model="pe",
         solver="casci",
-        pe_options={"induced_thresh": 1e-9},
+        pe_options={"induced_thresh": 1e-9, "maxiter": 77},
     ),
+    "pe-no-options": dict(environment=_diverse_environment(), model="pe", pe_options={}),
     "sqd": dict(
         solver="sqd",
         lucj=LUCJConfig(shots=1234),
@@ -547,7 +649,7 @@ GIVEN_INPUTS = {
 def test_input_records_every_argument(monkeypatch, case) -> None:
     assert set().union(*GIVEN_INPUTS.values()) == INPUT_FIELDS - {"schema_version", "cell"}
     given = GIVEN_INPUTS[case]
-    if case == "casci-pe":
+    if given.get("model") == "pe":
         pytest.importorskip("cppe")
     if case == "sqd":
         monkeypatch.setattr(embedded, "embedded_step", EntryStep(strings=FULL))
@@ -556,11 +658,14 @@ def test_input_records_every_argument(monkeypatch, case) -> None:
         qm=_h2(),
         active=ActiveSpaceSpec.contiguous(2, 2),
         frame="vacuum",
+        solver="hf",
         integrals=IntegralSpec.exact(),
         report_frame_loss=False,
     )
     record = _run(**given).input
-    for name, value in (dict.fromkeys(INPUT_FIELDS) | defaults | given).items():
+    expected = dict.fromkeys(INPUT_FIELDS) | defaults | given
+    assert _unequal_leaves(vars(record), expected) == []
+    for name, value in expected.items():
         got = getattr(record, name)
         if isinstance(value, MMEnvironment):
             np.testing.assert_equal(dataclasses.asdict(got), dataclasses.asdict(value))

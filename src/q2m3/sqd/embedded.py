@@ -98,6 +98,7 @@ class EmbeddedProblem:
     ``frame_data.vacuum`` holds the integrals that do not depend on the environment.
     The terms with V(D_in) are not stored. Each step computes them.
     ``resource_domain`` is the measured (max AO, max PE sites) box that holds the run.
+    The builder sets it. Direct callers from v0.5.0 can omit it.
     """
 
     qm: MoleculeConfig
@@ -112,11 +113,11 @@ class EmbeddedProblem:
     mm_charges: np.ndarray | None
     delta_nuclear: float
     pe_options: Mapping[str, Any] | None
-    resource_domain: tuple[int, int]
     lucj: Any = None
     reference: Any = None
     seed: int | None = None
     allow_partial_subspace: bool = False
+    resource_domain: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)

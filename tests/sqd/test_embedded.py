@@ -38,6 +38,33 @@ def _frame() -> FrameData:
     return FrameData(q, (1, 2, 3, 4), 1, "fake", -1.0)
 
 
+def test_embedded_problem_preserves_v050_positional_arguments():
+    lucj, reference = object(), object()
+    problem = embedded.EmbeddedProblem(
+        _h2(),
+        SimpleNamespace(nao=N_AO),
+        _frame(),
+        NELEC,
+        None,
+        "vacuum",
+        "sqd",
+        None,
+        None,
+        None,
+        0.0,
+        None,
+        lucj,
+        reference,
+        7,
+        True,
+    )
+    assert problem.lucj is lucj
+    assert problem.reference is reference
+    assert problem.seed == 7
+    assert problem.allow_partial_subspace is True
+    assert problem.resource_domain is None
+
+
 def _independent_d0(fd: FrameData, nelec: tuple[int, int]) -> np.ndarray:
     c = fd.active_coeff
     occ = np.zeros(c.shape[1])

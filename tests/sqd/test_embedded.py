@@ -1974,7 +1974,6 @@ def _pyscf_reference(problem, environment, auxbasis, tmp_path) -> tuple[float, f
     orbitals of ``problem``.
     """
     from pyscf import mcscf, qmmm, scf
-    from pyscf.solvent import pol_embed
 
     from q2m3.interfaces.polarizable_embedding import _write_potfile
 
@@ -1990,6 +1989,8 @@ def _pyscf_reference(problem, environment, auxbasis, tmp_path) -> tuple[float, f
     reference, fd = rhf(), problem.frame_data
     mc = mcscf.CASCI(rhf(), len(fd.active_indices), problem.nelec)
     if problem.model == "pe":
+        from pyscf.solvent import pol_embed
+
         path = tmp_path / "environment.pot"
         _write_potfile(problem.pe_potential, path)
         reference = pol_embed.pe_for_scf(reference, {"potfile": str(path)})

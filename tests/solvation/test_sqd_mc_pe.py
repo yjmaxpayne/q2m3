@@ -26,6 +26,7 @@ from q2m3.solvation.solvent import (
     molecules_to_state_array,
     state_array_to_molecules,
 )
+from tests.sqd.conftest import _thread_count
 
 THREAD_VARS = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
 RUN_SQD_KEYS = {"mm_charges", "mm_coords", "embedding_mode", "active_electrons"}
@@ -87,12 +88,6 @@ class _Spy:
 def _states(species, n=2):
     molecules = initialize_solvent_ring(model_from_species(species), n, np.zeros(3), 3.5, 7)
     return molecules, molecules_to_state_array(molecules)
-
-
-def _thread_count() -> int:
-    """Threads of this process, from /proc."""
-    status = Path("/proc/self/status").read_text()
-    return int(next(line.split()[1] for line in status.splitlines() if line.startswith("Threads:")))
 
 
 def _call(config):

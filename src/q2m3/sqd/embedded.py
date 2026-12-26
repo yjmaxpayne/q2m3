@@ -18,7 +18,7 @@ import math
 import os
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal
@@ -27,9 +27,19 @@ import numpy as np
 
 from q2m3.constants import BANNED_TERMS, HARTREE_TO_KCAL_MOL
 from q2m3.environment import MMEnvironment, PEPotential
-from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData, active_integrals, build_frame
+from q2m3.interfaces import polarizable_embedding
+from q2m3.interfaces.embedded_frame import (
+    ActiveSpaceSpec,
+    FrameData,
+    IntegralSpec,
+    _stage,
+    _stage_clock,
+    active_integrals,
+    build_frame,
+)
 from q2m3.interfaces.polarizable_embedding import (
     InducedDipoleConvergenceError,
+    TensorOnDiskError,
     check_pe_environment,
 )
 from q2m3.molecule import MoleculeConfig
@@ -37,13 +47,21 @@ from q2m3.profiling.memory import _proc_rss_bytes, _process_tree_pids
 from q2m3.sqd.ansatz import _SeedInventory, build_ccsd_seed_from_integrals
 from q2m3.sqd.config import IntegralContext, LUCJConfig, ReferenceConfig
 from q2m3.sqd.diagonalize import kernel_fixed_space
+from q2m3.sqd.embedded_contract import (
+    RESULT_SCHEMA,
+    UNITS,
+    EmbeddedInput,
+    error_terms,
+    null_reasons,
+    package_versions,
+)
 from q2m3.sqd.exceptions import (
     PELoopConvergenceError,
     ResourceModelDomainError,
     SubspaceDomainError,
 )
 from q2m3.sqd.integrals import _frame_id, hamiltonian_id
-from q2m3.sqd.orchestrator import _execute, _run
+from q2m3.sqd.orchestrator import _EXECUTION_END, _check_fork_safety, _execute, _run
 from q2m3.sqd.reference import _rss_mb, run_reference
 from q2m3.sqd.resources import HARD_RSS_MB, guard_allocation
 
@@ -68,11 +86,19 @@ _LOOP_MAX_ITER = 15
 # Measured (max AO, max PE sites) boxes; a run is in the domain when one box holds it.
 # Every measured point peaked below 8192 MB, i.e. the 12288 MB cap with a 1.5 margin.
 _RESOURCE_DOMAIN = ((96, 24), (112, 3))
+# The boxes for density fitting. The memory estimate also limits these runs.
+_FITTED_RESOURCE_DOMAIN = ((96, 24), (112, 3), (438, 0))
+_TENSOR_BUDGET_SHARE = 0.8
 
 
 @dataclass(frozen=True)
 class EmbeddedProblem:
-    """Validated inputs of an embedded step. The integrals are not stored."""
+    """Validated inputs of an embedded step.
+
+    ``frame_data.vacuum`` holds the integrals that do not depend on the environment.
+    The terms with V(D_in) are not stored. Each step computes them.
+    ``resource_domain`` is the measured (max AO, max PE sites) box that holds the run.
+    """
 
     qm: MoleculeConfig
     mol: Any
@@ -86,6 +112,7 @@ class EmbeddedProblem:
     mm_charges: np.ndarray | None
     delta_nuclear: float
     pe_options: Mapping[str, Any] | None
+    resource_domain: tuple[int, int]
     lucj: Any = None
     reference: Any = None
     seed: int | None = None
@@ -185,17 +212,67 @@ def _process_tree_rss_mb() -> float:
     return sum(_proc_rss_bytes(pid) for pid in _process_tree_pids(os.getpid())) / 1e6
 
 
-def _check_resource_domain(n_ao: int, n_sites: int) -> None:
-    """Reject a run outside the measured domain or with a process tree at the RSS cap."""
-    if not any(n_ao <= ao and n_sites <= sites for ao, sites in _RESOURCE_DOMAIN):
-        boxes = ", or ".join(f"AO <= {ao} and sites <= {sites}" for ao, sites in _RESOURCE_DOMAIN)
+def _check_resource_domain(n_ao: int, n_sites: int, method: str = "exact") -> tuple[int, int]:
+    """Return the first measured box that holds the run, or reject the run.
+
+    With exact integrals, also reject a process tree at the RSS cap. A fitted run
+    needs ``_check_fitting_memory`` for its memory.
+    """
+    domain = _RESOURCE_DOMAIN if method == "exact" else _FITTED_RESOURCE_DOMAIN
+    box = next((b for b in domain if n_ao <= b[0] and n_sites <= b[1]), None)
+    if box is None:
+        boxes = ", or ".join(f"AO <= {ao} and sites <= {sites}" for ao, sites in domain)
         raise ResourceModelDomainError(
             f"{n_ao} AO and {n_sites} PE sites are outside the measured domain ({boxes})"
         )
+    if method != "exact":
+        return box
     rss_mb = _process_tree_rss_mb()
     if not rss_mb < HARD_RSS_MB:
         raise ResourceModelDomainError(
             f"process tree RSS {rss_mb:.0f} MB reaches the {HARD_RSS_MB:.0f} MB cap"
+        )
+    return box
+
+
+def _fitting_memory_mb(n_ao: int, n_aux: int) -> tuple[float, float]:
+    """Return the size of the three-center tensor and the peak memory increment, decimal MB.
+
+    PySCF ``cholesky_eri`` allocates the tensor first. Then it gives the rest of 98% of
+    its budget to at most three buffers, and together they are at most 3 tensors large.
+    """
+    tensor = n_aux * n_ao * (n_ao + 1) / 2 * 8 / 1e6
+    metric = n_aux**2 * 8 / 1e6
+    free = 0.98 * polarizable_embedding.TENSOR_BUDGET_MB - metric - tensor
+    return tensor, metric + tensor + min(3 * tensor, max(free, 0.0))
+
+
+def _check_fitting_memory(mol: Any, auxbasis: str, solver: str, reference: Any) -> None:
+    """Reject a fitted frame that could exceed its memory limits, before any allocation.
+
+    Raises:
+        ValueError: The auxiliary basis is unknown or does not cover every element,
+            or ``reference`` is not valid.
+        ResourceModelDomainError: The tensor needs more than 80% of its budget, or the
+            process tree RSS plus the estimated increment reaches the cap of the solver.
+    """
+    n_aux = polarizable_embedding._auxiliary_mol(mol, auxbasis).nao
+    tensor_mb, increment_mb = _fitting_memory_mb(mol.nao, n_aux)
+    rss_mb = _process_tree_rss_mb()
+    limit_mb = _TENSOR_BUDGET_SHARE * polarizable_embedding.TENSOR_BUDGET_MB
+    if not tensor_mb <= limit_mb:
+        raise ResourceModelDomainError(
+            f"the fitted three-center tensor needs an estimated {tensor_mb:.0f} MB, above "
+            f"{limit_mb:.0f} MB ({_TENSOR_BUDGET_SHARE:.0%} of the tensor budget); "
+            f"process tree RSS is {rss_mb:.0f} MB"
+        )
+    cap_mb = HARD_RSS_MB
+    if solver == "sqd":
+        cap_mb = _host_cap_mb((reference or ReferenceConfig()).validate())
+    if not rss_mb + increment_mb < cap_mb:
+        raise ResourceModelDomainError(
+            f"density fitting needs an estimated {increment_mb:.0f} MB; with the process tree "
+            f"RSS of {rss_mb:.0f} MB it reaches the {cap_mb:.0f} MB cap for solver={solver!r}"
         )
 
 
@@ -212,17 +289,25 @@ def build_embedded_problem(
     reference: Any = None,
     seed: int | None = None,
     allow_partial_subspace: bool = False,
+    integrals: IntegralSpec = IntegralSpec.exact(),
 ) -> EmbeddedProblem:
     """Validate an embedded calculation and build its reference frame.
 
     Raises:
         ValueError: The (model, environment, frame) row is not legal, the solver
-            is unknown, or a non-SQD solver gets an SQD-only argument.
+            is unknown, a non-SQD solver gets an SQD-only argument, or the auxiliary
+            basis is unknown or does not cover every element.
         FrameConvergenceError: The reference SCF did not converge.
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
         ResourceModelDomainError: The AO and PE site counts are outside the measured
-            domain, or the process tree RSS reaches 12288 MB. Checked before any
-            SCF or integral allocation.
+            domain of the integral method, or the process tree RSS reaches 12288 MB.
+            With density fitting, the RSS includes the estimated increment of the
+            frame, and SQD uses the lower cap of its reference configuration. The
+            estimated tensor must also fit in 80% of its budget.
+            Checked before any SCF or integral allocation. Also raised after the
+            SCF, when PySCF stored the fitted tensor on disk.
+        RuntimeError: ``solver="sqd"``, and ffsim already started its thread pool in
+            this process. Checked before the SCF.
     """
     from pyscf import gto, qmmm, scf
 
@@ -248,7 +333,12 @@ def build_embedded_problem(
         unit="Angstrom",
         verbose=0,
     )
-    _check_resource_domain(mol.nao, 0 if potential is None else len(potential.coords))
+    n_sites = 0 if potential is None else len(potential.coords)
+    box = _check_resource_domain(mol.nao, n_sites, integrals.method)
+    if integrals.auxbasis is not None:
+        _check_fitting_memory(mol, integrals.auxbasis, solver, reference)
+    if solver == "sqd":
+        _check_fork_safety()
     coords = charges = None
     delta_nuclear = 0.0
     if model == "point_charge":
@@ -256,7 +346,13 @@ def build_embedded_problem(
         coords.flags.writeable = charges.flags.writeable = False
         mf = qmmm.mm_charge(scf.RHF(mol), coords, charges, unit="Angstrom")
         delta_nuclear = float(mf.energy_nuc() - mol.energy_nuc())
-    frame_data = build_frame(mol, frame, model, environment, active, options)
+    try:
+        frame_data = build_frame(mol, frame, model, environment, active, options, integrals)
+    except TensorOnDiskError as error:
+        raise ResourceModelDomainError(
+            f"{error}, because too little of the {polarizable_embedding.TENSOR_BUDGET_MB:.0f} MB "
+            "tensor budget was free"
+        ) from error
     n_active_electrons = mol.nelectron - 2 * frame_data.n_core
     if n_active_electrons % 2:
         raise ValueError(
@@ -275,6 +371,7 @@ def build_embedded_problem(
         mm_charges=charges,
         delta_nuclear=delta_nuclear,
         pe_options=options,
+        resource_domain=box,
         **sqd_only,
     )
 
@@ -314,6 +411,8 @@ def _integral_context(
             "pyscf_version": pyscf.__version__,
             "frame_source": fd.frame_source,
             "tensor_convention": "chemist",
+            "integral_method": fd.integrals.method,
+            "auxbasis": fd.integrals.auxbasis,
         },
     )
 
@@ -438,8 +537,17 @@ def _sample_in_worker(
     cap,
     deadline,
 ):
-    """Run in the ``_run`` worker: build the CCSD seed of these integrals, then sample."""
+    """Run in the ``_run`` worker: build the CCSD seed of these integrals, then sample.
+
+    The result also reports the stages ``worker_start``, ``ccsd`` and ``assemble``.
+    ``_run`` adds ``result_return``.
+    """
+    # ``_run`` sets deadline = start + wall_budget_s. With an earlier start than that one,
+    # the sum of the stages could exceed the total. The sum is rounded, so add one spacing
+    # of floats. For very large budgets, the start of this worker is the only estimate.
+    run_start = min(time.monotonic(), deadline - reference.wall_budget_s + math.ulp(deadline))
     _seed_guard(norb, nelec, parent_pid=parent_pid, total_cap=total_cap)
+    ccsd_start = time.monotonic()
     seed_data = build_ccsd_seed_from_integrals(
         h1,
         h2,
@@ -450,7 +558,8 @@ def _sample_in_worker(
         host_available_mb=cap,
         rss_budget_mb=cap,
     )
-    return _execute(
+    timings = {"ccsd": time.monotonic() - ccsd_start}
+    result = _execute(
         h1,
         h2,
         e_core,
@@ -465,8 +574,17 @@ def _sample_in_worker(
         mode="full",
         cap=cap,
         deadline=deadline,
-        timings={},
+        timings=timings,
         provenance={"entry": "embedded_step"},
+    )
+    execution_end = time.monotonic()
+    by_caller = {f"timings_s.{name}": "executed_by_caller" for name in ("geometry", "integrals")}
+    return replace(
+        result,
+        timings_s=dict(result.timings_s)
+        | {"worker_start": ccsd_start - run_start, "assemble": timings["assemble"]},
+        null_reasons=dict(result.null_reasons) | by_caller,
+        diagnostics=dict(result.diagnostics) | {_EXECUTION_END: execution_end},
     )
 
 
@@ -565,15 +683,19 @@ def embedded_step(
             determinants, norb, problem.nelec, ValueError, "determinants"
         )
 
-    v = _environment_operator(problem, d_in)
+    with _stage("environment_operator"):
+        v = _environment_operator(problem, d_in)
     h1, h2, vacuum_core, delta_core = active_integrals(problem.mol, fd, v, problem.delta_nuclear)
     strings = sqd_result = None
     if problem.solver == "sqd":
-        e_solver, gamma, strings, sqd_result = _solve_sqd(
-            problem, h1, h2, vacuum_core, delta_core, determinants
-        )
+        with _stage("solver"):
+            e_solver, gamma, strings, sqd_result = _solve_sqd(
+                problem, h1, h2, vacuum_core, delta_core, determinants
+            )
     else:
-        e_solver, gamma = _solve(problem.solver, h1, h2, vacuum_core + delta_core, problem.nelec)
+        e_core = vacuum_core + delta_core
+        with _stage("solver"):
+            e_solver, gamma = _solve(problem.solver, h1, h2, e_core, problem.nelec)
     c_act = fd.active_coeff
     d_out = fd.core_density + c_act @ gamma @ c_act.T
     v_out = float(np.einsum("ij,ji->", v, d_out))
@@ -581,9 +703,10 @@ def embedded_step(
     if problem.model == "pe":
         from q2m3.interfaces.polarizable_embedding import pe_energy_operator
 
-        e_pe, _, parts = pe_energy_operator(
-            problem.mol, problem.pe_potential, d_out, problem.pe_options
-        )
+        with _stage("environment_operator"):
+            e_pe, _, parts = pe_energy_operator(
+                problem.mol, problem.pe_potential, d_out, problem.pe_options
+            )
         qm_term = e_solver - v_out
         e_total = qm_term + e_pe
         components = {
@@ -845,6 +968,19 @@ class EmbeddedSQDResult:
         wall_s: Wall-clock time of the call (s).
         active_orbitals_lowdin: Active orbitals in the symmetrically orthogonalized AO
             basis, S^(1/2) C_act, shape (n_ao, n_active).
+        timings_s: Wall-clock time of each stage (s), summed over both frames when the
+            frame loss is requested. A stage that did not run is None. The stages do not
+            overlap. ``wall_s`` minus their sum is the time that no stage reports.
+        schema_version: ``"embedded.result.v1"``.
+        units: Units of the energies, coordinates, densities and times.
+        input: Inputs of the call, with the values that took effect.
+        resource_domain: Measured (max AO, max PE sites) box that holds the main frame.
+        errors: Error terms (Hartree). Only ``solver`` of an SQD run has a value, which
+            is ``residual``. The error of fitted integrals is never estimated here.
+        versions: Package versions, read during the call. cppe only for PE.
+        null_reasons: Dotted path of each null value -> reason. It covers the fields of
+            this class and the entries of ``input``, ``errors`` and ``timings_s``.
+            ``sqd_result`` has its own ``null_reasons``.
     """
 
     total_energy: float
@@ -882,6 +1018,14 @@ class EmbeddedSQDResult:
     baseline_tier: str | None = None
     baseline_method: str | None = None
     active_orbitals_lowdin: np.ndarray | None = None
+    timings_s: Mapping[str, float | None] = field(default_factory=lambda: MappingProxyType({}))
+    schema_version: str = RESULT_SCHEMA
+    units: Mapping[str, str] = field(default_factory=lambda: UNITS)
+    input: EmbeddedInput | None = None
+    resource_domain: tuple[int, int] | None = None
+    errors: Mapping[str, float | None] = field(default_factory=lambda: MappingProxyType({}))
+    versions: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    null_reasons: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 def _lowdin_active_orbitals(mol: Any, frame_data: FrameData) -> np.ndarray:
@@ -923,28 +1067,32 @@ def _last_step_report(
     """
     if problem.solver != "sqd":
         return None, None, None
-    v = _environment_operator(problem, loop.d_ins[-1])
+    with _stage("environment_operator"):
+        v = _environment_operator(problem, loop.d_ins[-1])
     h1, h2, vacuum_core, delta_core = active_integrals(
         problem.mol, problem.frame_data, v, problem.delta_nuclear
     )
     e_core = float(vacuum_core + delta_core)
-    e_t0 = _solve("casci", h1, h2, e_core, problem.nelec)[0]
+    with _stage("exact_reference"):
+        e_t0 = _solve("casci", h1, h2, e_core, problem.nelec)[0]
     baseline = None
     if not full:
         reference = (problem.reference or ReferenceConfig()).validate()
         cap = _host_cap_mb(reference)
-        baseline = run_reference(
-            h1,
-            h2,
-            e_core,
-            norb=h1.shape[0],
-            nelec=problem.nelec,
-            context=_integral_context(problem, h1, h2, vacuum_core, delta_core),
-            config=reference,
-            seed=0 if problem.seed is None else problem.seed,
-            host_available_mb=cap,
-            rss_budget_mb=cap,
-        )
+        context = _integral_context(problem, h1, h2, vacuum_core, delta_core)
+        with _stage("baseline"):
+            baseline = run_reference(
+                h1,
+                h2,
+                e_core,
+                norb=h1.shape[0],
+                nelec=problem.nelec,
+                context=context,
+                config=reference,
+                seed=0 if problem.seed is None else problem.seed,
+                host_available_mb=cap,
+                rss_budget_mb=cap,
+            )
     return e_t0, loop.outputs[-1].e_solver - e_t0, baseline
 
 
@@ -970,6 +1118,8 @@ def run_sqd_embedded(
     reference: Any = None,
     seed: int | None = None,
     allow_partial_subspace: bool = False,
+    integrals: IntegralSpec = IntegralSpec.exact(),
+    cell: Any = None,
 ) -> EmbeddedSQDResult:
     """Run the self-consistent embedded active-space workflow.
 
@@ -986,13 +1136,17 @@ def run_sqd_embedded(
         reference: Reference configuration (SQD only).
         seed: Sampling seed (SQD only).
         allow_partial_subspace: Accept an SQD set smaller than the full CI space.
+        integrals: Exact or fitted two-electron integrals, for both frames.
+        cell: Unit cell. Periodic systems are not supported, so it must be None.
 
     Returns:
         The ``EmbeddedSQDResult`` of the main frame.
 
     Raises:
-        ValueError: The arguments are not a legal combination, or
-            ``report_frame_loss`` is True for ``model=None``.
+        ValueError: The arguments are not a legal combination,
+            ``report_frame_loss`` is True for ``model=None``, or the auxiliary basis
+            is unknown or does not cover every element.
+        NotImplementedError: ``cell`` is not None. Checked before any SCF.
         SubspaceDomainError: The SQD set is not the full CI space and
             ``allow_partial_subspace`` is False.
         PELoopConvergenceError: The polarizable loop did not converge.
@@ -1000,15 +1154,37 @@ def run_sqd_embedded(
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
         ImportError: ``model="pe"`` and the polarizable-embedding backend is missing.
         ResourceModelDomainError: The AO and PE site counts are outside the measured
-            domain, or the process tree RSS reaches 12288 MB.
+            domain of the integral method. Exact integrals: the process tree RSS
+            reaches 12288 MB. Density fitting: the estimated memory exceeds a limit,
+            or PySCF stored the fitted tensor on disk.
         ReferenceTimeoutError: The SQD worker exceeds the wall budget.
         ResourceLimitError: The SQD worker exceeds the memory budget.
+        RuntimeError: ``solver="sqd"``, and ffsim already started its thread pool in
+            this process.
     """
     start = time.perf_counter()
     if model == "pe":
         check_pe_environment()
     if report_frame_loss and model is None:
         raise ValueError("report_frame_loss=True needs an environment model, got model=None")
+    qm = qm if isinstance(qm, MoleculeConfig) else _merge_qm(list(qm))
+    samples = solver == "sqd"
+    record = EmbeddedInput(
+        qm=qm,
+        active=active,
+        environment=environment,
+        cell=cell,
+        model=model,
+        frame=frame,
+        solver=solver,
+        integrals=integrals,
+        report_frame_loss=report_frame_loss,
+        pe_options=pe_options,
+        lucj=(lucj or LUCJConfig()) if samples else None,
+        reference=(reference or ReferenceConfig()) if samples else None,
+        seed=(0 if seed is None else seed) if samples else None,
+        allow_partial_subspace=allow_partial_subspace if samples else None,
+    )
     kwargs = dict(
         active=active,
         environment=environment,
@@ -1019,31 +1195,34 @@ def run_sqd_embedded(
         reference=reference,
         seed=seed,
         allow_partial_subspace=allow_partial_subspace,
+        integrals=integrals,
     )
-    problem = build_embedded_problem(qm, frame=frame, **kwargs)
-    loop = _run_loop(problem)
-    dims, full = _checked_subspace(problem, loop)
-    e_t0, residual, baseline = _last_step_report(problem, loop, full)
-    frame_loss = None
-    if report_frame_loss:
-        other = "relaxed" if frame == "vacuum" else "vacuum"
-        other_problem = build_embedded_problem(qm, frame=other, **kwargs)
-        other_loop = _run_loop(other_problem)
-        _checked_subspace(other_problem, other_loop)
-        energies = {frame: loop.outputs[-1].e_total, other: other_loop.outputs[-1].e_total}
-        frame_loss = energies["vacuum"] - energies["relaxed"]
-    e_pol = None
-    if model == "pe":
-        from q2m3.interfaces import polarizable_embedding
-
-        e_pol = float(
-            polarizable_embedding.environment_polarization(problem.pe_potential, problem.pe_options)
-        )
+    with _stage_clock() as clock:
+        problem = build_embedded_problem(qm, frame=frame, **kwargs)
+        loop = _run_loop(problem)
+        dims, full = _checked_subspace(problem, loop)
+        e_t0, residual, baseline = _last_step_report(problem, loop, full)
+        frame_loss = None
+        if report_frame_loss:
+            other = "relaxed" if frame == "vacuum" else "vacuum"
+            other_problem = build_embedded_problem(qm, frame=other, **kwargs)
+            other_loop = _run_loop(other_problem)
+            _checked_subspace(other_problem, other_loop)
+            energies = {frame: loop.outputs[-1].e_total, other: other_loop.outputs[-1].e_total}
+            frame_loss = energies["vacuum"] - energies["relaxed"]
+        e_pol = None
+        if model == "pe":
+            with _stage("environment_polarization"):
+                e_pol = float(
+                    polarizable_embedding.environment_polarization(
+                        problem.pe_potential, problem.pe_options
+                    )
+                )
     is_sqd = isinstance(loop, _SQDLoop)
     stages = (loop.phase1, loop) if is_sqd and loop.determinants_frozen_at else (loop,)
     last = loop.outputs[-1]
     fd = problem.frame_data
-    return EmbeddedSQDResult(
+    values = dict(
         total_energy=last.e_total,
         components=last.components,
         density_in=_read_only(loop.d_ins[-1]),
@@ -1079,7 +1258,15 @@ def run_sqd_embedded(
         baseline_tier=None if baseline is None else baseline.tier,
         baseline_method=None if baseline is None else baseline.method,
         active_orbitals_lowdin=_lowdin_active_orbitals(problem.mol, fd),
+        timings_s=MappingProxyType(clock.seconds),
+        schema_version=RESULT_SCHEMA,
+        units=UNITS,
+        input=record,
+        resource_domain=problem.resource_domain,
+        errors=error_terms(residual),
+        versions=package_versions(model),
     )
+    return EmbeddedSQDResult(**values, null_reasons=null_reasons(values))
 
 
 def _energy(label: str, value_ha: float | None) -> str:

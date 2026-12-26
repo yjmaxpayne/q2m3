@@ -2,22 +2,32 @@
 
 from __future__ import annotations
 
+import gc
+import json
 import os
+import subprocess
+import sys
+import threading
+import time
+import weakref
+from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 
 import numpy as np
 import pytest
 
-from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData
+from q2m3.interfaces import embedded_frame
+from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, FrameData, IntegralSpec
 from q2m3.interfaces.polarizable_embedding import (
     FrameConvergenceError,
     InducedDipoleConvergenceError,
 )
 from q2m3.molecule import MoleculeConfig
-from q2m3.sqd import embedded
+from q2m3.sqd import embedded, orchestrator
+from q2m3.sqd.config import ReferenceConfig
 from q2m3.sqd.embedded import StepOutput, build_embedded_problem
 from q2m3.sqd.exceptions import PELoopConvergenceError
-from tests.sqd.conftest import _atoms
+from tests.sqd.conftest import _atoms, _thread_count
 
 N_AO = 6
 NELEC = (2, 2)
@@ -455,10 +465,10 @@ def test_real_sqd_phase1_records_entry_seed(pyridine_631gs, water_env, monkeypat
         solver="sqd",
         seed=1,
     )
-    threads = len(os.listdir("/proc/self/task"))
+    threads = _thread_count()
     loop = embedded._run_loop(problem)
     # A rayon pool in the parent makes later forks hang: no new parent threads.
-    assert len(os.listdir("/proc/self/task")) == threads
+    assert _thread_count() == threads
     assert loop.determinants_frozen_at is None, "converged in phase 1 before"
     n = len(loop.outputs)
     assert n >= 2
@@ -1064,10 +1074,10 @@ def test_real_partial_subspace_baseline_matches_casci(monkeypatch) -> None:
 
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         monkeypatch.setenv(name, "1")
-    threads = len(os.listdir("/proc/self/task"))
+    threads = _thread_count()
     step = EntryStep(strings=([1, 2], [2]))
     result = _entry(monkeypatch, step, solver="sqd", allow_partial_subspace=True)
-    assert len(os.listdir("/proc/self/task")) == threads
+    assert _thread_count() == threads
     problem = build_embedded_problem(
         _h2(),
         active=ActiveSpaceSpec.contiguous(2, 2),
@@ -1249,12 +1259,12 @@ def _fixture_b(monkeypatch, tmp_path):
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         monkeypatch.setenv(name, "1")
     qm, env = _h3o_contact()
-    threads = len(os.listdir("/proc/self/task"))
+    threads = _thread_count()
     result, problem = _pe_entry(
         monkeypatch, qm, ActiveSpaceSpec.contiguous(4, 4), env, "vacuum", "sqd", seed=1
     )
     # A rayon pool in the parent makes later forks hang: no new parent threads.
-    assert len(os.listdir("/proc/self/task")) == threads
+    assert _thread_count() == threads
     return result, _pyscf_pe_casci(problem, tmp_path)
 
 
@@ -1359,7 +1369,7 @@ def test_vacuum_frame_matches_run_sqd_t0(monkeypatch, model) -> None:
     _single_blas_thread(monkeypatch)
     qm, env = _h3o_contact()
     env = env if model else None
-    threads = len(os.listdir("/proc/self/task"))
+    threads = _thread_count()
     result = embedded.run_sqd_embedded(
         qm,
         active=ActiveSpaceSpec.contiguous(4, 4),
@@ -1387,7 +1397,7 @@ def test_vacuum_frame_matches_run_sqd_t0(monkeypatch, model) -> None:
     diff = result.total_energy - t0.baseline_energy
     print(f"E - E_T0(run_sqd) = {diff:.3e} Ha")
     assert abs(diff) <= REF_TOL_HA
-    assert len(os.listdir("/proc/self/task")) == threads
+    assert _thread_count() == threads
 
 
 @pytest.mark.parametrize("model", ["point_charge", "pe"])
@@ -1453,3 +1463,944 @@ def test_same_seed_repeats_energy(monkeypatch) -> None:
     diff = energies[0] - energies[1]
     print(f"E1 - E2 = {diff:.3e} Ha")
     assert abs(diff) <= REPEAT_TOL_HA
+
+
+def _count_two_electron_builds(monkeypatch) -> dict[str, int]:
+    """Count the J/K and MO-integral builds that q2m3 code requests from PySCF.
+
+    PySCF modules call the same functions during an SCF. Those calls do not count.
+    """
+    from pyscf import ao2mo, scf
+
+    counts = {"get_jk": 0, "full": 0}
+
+    def count(module, name):
+        original = getattr(module, name)
+
+        def wrapped(*args, **kw):
+            if sys._getframe(1).f_globals["__name__"].startswith("q2m3."):
+                counts[name] += 1
+            return original(*args, **kw)
+
+        monkeypatch.setattr(module, name, wrapped)
+
+    count(scf.hf, "get_jk")
+    count(ao2mo, "full")
+    return counts
+
+
+@pytest.mark.parametrize("solver", ["hf", "casci", pytest.param("sqd", marks=pytest.mark.sqd)])
+def test_vacuum_integrals_built_once_per_frame(monkeypatch, pyridine_631gs, solver) -> None:
+    """Two frames need two builds, whatever the number of steps and reports.
+
+    All solvers and the baseline run on the shared read-only two-electron array.
+    """
+    pytest.importorskip("cppe")
+    from tests.sqd.test_embedded_baseline import BASELINE, _environment
+
+    waters = json.loads(BASELINE.read_text(encoding="utf-8"))["waters"]
+    assert len(waters) == 8
+    used = []
+    integrals = embedded.active_integrals
+
+    def recording_integrals(mol, frame_data, v_ao, delta_nuclear):
+        out = integrals(mol, frame_data, v_ao, delta_nuclear)
+        used.append((frame_data, out[1]))
+        return out
+
+    monkeypatch.setattr(embedded, "active_integrals", recording_integrals)
+    counts = _count_two_electron_builds(monkeypatch)
+    result = embedded.run_sqd_embedded(
+        pyridine_631gs,
+        active=ActiveSpaceSpec.contiguous(6, 6),
+        environment=_environment(waters),
+        model="pe",
+        frame="relaxed",
+        solver=solver,
+        report_frame_loss=True,
+        **({"seed": 0, "allow_partial_subspace": True} if solver == "sqd" else {}),
+    )
+
+    uses = [sum(fd is frame for fd, _ in used) for frame in {id(fd): fd for fd, _ in used}.values()]
+    print(f"{solver}: uses per frame = {uses}, builds = {counts}")
+    assert len(uses) == 2 and min(uses) >= 2
+    if solver == "sqd":
+        # The main frame runs first. Its last-step report adds one use, and the baseline ran.
+        assert uses[0] == 1 + sum(len(stage.energies) for stage in result.history)
+        assert result.baseline_energy is not None
+    assert counts == {"get_jk": 2, "full": 2}
+    for frame_data, h2 in used:
+        assert h2 is frame_data.vacuum.h2
+        assert not h2.flags.writeable
+
+
+# Every entry changes one input of the "base" run.
+HYDRONIUM_INPUTS = {
+    "base": {},
+    "geometry": {"shift": 1e-3},
+    "basis": {"basis": "6-31g"},
+    "charge": {"charge": -1},
+    "frame": {"frame": "relaxed"},
+    "active space": {"active": (6, 4)},
+}
+FRESH_RUN = """
+import sys
+from tests.sqd import test_embedded as t
+result = t._run_hydronium(**t.HYDRONIUM_INPUTS[sys.argv[1]])
+print(t.embedded.__file__, result.total_energy.hex(), sep="\\n")
+"""
+
+
+def _run_hydronium(
+    *, shift=0.0, basis="sto-3g", charge=1, active=(4, 4), frame="vacuum", report_frame_loss=False
+):
+    """Run CASCI on H3O with one point-charge water. ``shift`` moves one H atom along z (Å)."""
+    from q2m3.environment import PE_WATER_PNA6W1, MMEnvironment, PlacedMolecule
+
+    coords = [[0.0, 0.0, 0.1], [0.0, 0.95, -0.25 + shift], [0.82, -0.47, -0.25]]
+    coords.append([-0.82, -0.47, -0.25])
+    water = PlacedMolecule(PE_WATER_PNA6W1, np.eye(3), np.array([0.0, 0.0, 3.0]))
+    return embedded.run_sqd_embedded(
+        MoleculeConfig("h3o", ["O", "H", "H", "H"], coords, charge, *active, basis),
+        active=ActiveSpaceSpec.contiguous(*active),
+        environment=MMEnvironment((water,)),
+        model="point_charge",
+        frame=frame,
+        solver="casci",
+        report_frame_loss=report_frame_loss,
+    )
+
+
+@pytest.fixture(scope="module")
+def fresh_energies() -> dict[str, float]:
+    """Total energy of every input, each from its own interpreter."""
+    env = {**os.environ, "OMP_NUM_THREADS": "1"}
+    pipes = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    root = Path(__file__).parents[2]
+    processes = {
+        name: subprocess.Popen([sys.executable, "-c", FRESH_RUN, name], cwd=root, env=env, **pipes)
+        for name in HYDRONIUM_INPUTS
+    }
+    energies = {}
+    try:
+        for name, process in processes.items():
+            out, err = process.communicate(timeout=120)
+            assert process.returncode == 0, err
+            package, energy = out.splitlines()[-2:]
+            assert package == embedded.__file__
+            energies[name] = float.fromhex(energy)
+    finally:
+        for process in processes.values():
+            process.kill()
+            process.wait()
+    return energies
+
+
+def test_changed_input_matches_fresh_process(fresh_energies) -> None:
+    """No run may reuse integrals of an earlier run with another input.
+
+    The base input runs before every change, so two successive runs differ in one input.
+    """
+    errors = {}
+    for name in list(HYDRONIUM_INPUTS)[1:]:
+        assert abs(fresh_energies[name] - fresh_energies["base"]) > 1e-6, name
+        for label, key in ((f"base before {name}", "base"), (name, name)):
+            try:
+                energy = _run_hydronium(**HYDRONIUM_INPUTS[key]).total_energy
+            except ValueError as error:  # integrals of another basis have the wrong shape
+                errors[label] = repr(error)
+            else:
+                errors[label] = abs(energy - fresh_energies[key])
+    print(f"|E - E_fresh| in Ha: {errors}")
+    assert len(errors) == 10
+    wrong = {k: e for k, e in errors.items() if isinstance(e, str) or not e <= 1e-10}
+    assert not wrong
+
+
+@pytest.mark.parametrize("frame", ["vacuum", "relaxed"])
+def test_frame_loss_matches_fresh_processes(fresh_energies, frame) -> None:
+    """The two frames of one call must not share integrals."""
+    loss = _run_hydronium(frame=frame, report_frame_loss=True).frame_loss_ha
+    expected = fresh_energies["base"] - fresh_energies["frame"]
+    print(f"frame loss = {loss} Ha, from fresh processes = {expected} Ha")
+    assert abs(expected) > 1e-6
+    assert abs(loss - expected) <= 1e-10
+
+
+STAGE_NAMES = {
+    "reference_scf",
+    "vacuum_integrals",
+    "environment_operator",
+    "solver",
+    "exact_reference",
+    "baseline",
+    "environment_polarization",
+}
+# Upper bound for the share of a total time that no stage reports.
+MAX_UNREPORTED = 0.10
+
+
+class FakeClock:
+    """Clock that only the wrapped functions move, each by its own number of seconds."""
+
+    def __init__(self, monkeypatch):
+        self.now, self.calls, self._monkeypatch = 0.0, {}, monkeypatch
+        for module in (embedded, embedded_frame):
+            monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=lambda: self.now))
+
+    def wrap(self, module, name, seconds, replacement=None):
+        function = replacement or getattr(module, name)
+        self.calls[name] = 0
+
+        def wrapped(*args, **kw):
+            self.now += seconds
+            self.calls[name] += 1
+            return function(*args, **kw)
+
+        self._monkeypatch.setattr(module, name, wrapped)
+
+
+def test_stage_times_follow_calls(monkeypatch, water_env) -> None:
+    """Each stage reports exactly the time of its own calls, summed over both frames."""
+    pytest.importorskip("cppe")
+    from q2m3.interfaces import polarizable_embedding
+
+    def solve_sqd(problem, h1, h2, vacuum_core, delta_core, determinants):
+        energy, gamma = embedded._solve(
+            "casci", h1, h2, float(vacuum_core + delta_core), problem.nelec
+        )
+        return energy, gamma, (np.array([1, 2]), np.array([2])), SimpleNamespace(seed=0)
+
+    def reference(*args, **kw):
+        return SimpleNamespace(energy=-7.0, tier="T0", method="exact_casci")
+
+    clock = FakeClock(monkeypatch)
+    clock.wrap(embedded_frame, "_reference_scf", 1)
+    clock.wrap(embedded, "_environment_operator", 10)
+    clock.wrap(polarizable_embedding, "pe_energy_operator", 100)
+    clock.wrap(embedded, "_solve_sqd", 10**3, solve_sqd)
+    clock.wrap(embedded, "_solve", 10**4)
+    clock.wrap(embedded, "run_reference", 10**5, reference)
+    clock.wrap(polarizable_embedding, "environment_polarization", 10**6)
+    result = embedded.run_sqd_embedded(
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=water_env,
+        model="pe",
+        frame="vacuum",
+        solver="sqd",
+        seed=0,
+        allow_partial_subspace=True,
+        report_frame_loss=True,
+    )
+
+    calls, times = clock.calls, result.timings_s
+    main_steps = sum(len(stage.energies) for stage in result.history)
+    steps = calls["_solve_sqd"]
+    assert main_steps >= 2 and steps - main_steps >= 2, "both frames must iterate"
+    assert calls["run_reference"] == calls["environment_polarization"] == 1
+    assert set(times) == STAGE_NAMES
+    assert times["reference_scf"] == 2
+    assert times["environment_operator"] == 110 * (steps + 1) + 100 * steps
+    assert times["solver"] == (10**3 + 10**4) * steps
+    assert times["exact_reference"] == 10**4
+    assert times["baseline"] == 10**5
+    assert times["environment_polarization"] == 10**6
+    assert result.wall_s == clock.now == sum(times.values())
+
+
+@pytest.mark.parametrize("solver", ["hf", "casci"])
+def test_stages_without_a_run_are_none(solver) -> None:
+    result = embedded.run_sqd_embedded(
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=None,
+        model=None,
+        frame="vacuum",
+        solver=solver,
+    )
+    times = result.timings_s
+    assert set(times) == STAGE_NAMES
+    absent = {"exact_reference", "baseline", "environment_polarization"}
+    assert {name for name, seconds in times.items() if seconds is None} == absent
+    assert all(times[name] > 0 for name in STAGE_NAMES - absent)
+    with pytest.raises(TypeError):
+        times["solver"] = 0.0
+
+
+def test_vacuum_integrals_have_their_own_stage(monkeypatch) -> None:
+    clock = FakeClock(monkeypatch)
+    clock.wrap(embedded_frame, "_reference_scf", 1)
+    clock.wrap(embedded_frame, "_vacuum_integrals", 10)
+    times = _entry(monkeypatch, EntryStep()).timings_s
+    assert clock.calls == {"_reference_scf": 1, "_vacuum_integrals": 1}
+    assert (times["reference_scf"], times["vacuum_integrals"]) == (1, 10)
+
+
+def test_nested_stage_raises(monkeypatch) -> None:
+    """Stages must not overlap, or their sum counts the same time twice."""
+
+    def nested(problem, d_in):
+        with embedded_frame._stage("solver"):
+            return np.zeros((problem.mol.nao,) * 2)
+
+    monkeypatch.setattr(embedded, "_environment_operator", nested)
+    with pytest.raises(RuntimeError, match="'solver'.*'environment_operator'"):
+        embedded.run_sqd_embedded(
+            _h2(),
+            active=ActiveSpaceSpec.contiguous(2, 2),
+            environment=None,
+            model=None,
+            frame="vacuum",
+            solver="hf",
+        )
+
+
+def test_stage_without_a_run_does_nothing() -> None:
+    with embedded_frame._stage("solver"), embedded_frame._stage("baseline"):
+        assert embedded_frame._CLOCK.get() is None
+
+
+def test_failed_run_removes_the_clock(monkeypatch) -> None:
+    def failed(*args, **kw):
+        assert embedded_frame._CLOCK.get() is not None
+        raise FrameConvergenceError("scripted")
+
+    monkeypatch.setattr(embedded, "build_frame", failed)
+    with pytest.raises(FrameConvergenceError, match="scripted"):
+        _entry(monkeypatch, EntryStep())
+    assert embedded_frame._CLOCK.get() is None
+
+
+def test_failed_stage_keeps_its_time_and_frees_the_clock(monkeypatch) -> None:
+    """The loop handles some errors of a step, so the next stage must start after an error."""
+    fake = FakeClock(monkeypatch)
+    with embedded_frame._stage_clock() as clock:
+        with pytest.raises(InducedDipoleConvergenceError):
+            with embedded_frame._stage("environment_operator"):
+                fake.now += 3.0
+                raise InducedDipoleConvergenceError("scripted")
+        with embedded_frame._stage("solver"):
+            fake.now += 5.0
+    assert (clock.seconds["environment_operator"], clock.seconds["solver"]) == (3.0, 5.0)
+
+
+def test_each_thread_has_its_own_clock() -> None:
+    both, own = threading.Barrier(2, timeout=20), []
+
+    def work():
+        with embedded_frame._stage_clock() as clock:
+            both.wait()  # both clocks are installed
+            own.append(embedded_frame._CLOCK.get() is clock)
+            both.wait()
+
+    threads = [threading.Thread(target=work) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert own == [True, True]
+
+
+def test_active_space_choice_is_in_reference_scf(monkeypatch) -> None:
+    clock = FakeClock(monkeypatch)
+    clock.wrap(embedded_frame, "_select_active", 7)
+    assert _entry(monkeypatch, EntryStep()).timings_s["reference_scf"] == 7
+
+
+def _unreported(times, total: float) -> float:
+    """Share of ``total`` that no entry of ``times`` reports."""
+    return 1 - sum(t for name, t in times.items() if name != "total" and t is not None) / total
+
+
+SQD_TIMING_KEYS = {
+    "geometry",
+    "integrals",
+    "ccsd",
+    "prepare",
+    "sample",
+    "diagonalize",
+    "reference",
+    "comparison",
+    "total",
+    "worker_start",
+    "assemble",
+    "result_return",
+}
+
+
+@pytest.mark.sqd
+def test_real_pe_sqd_run_accounts_for_wall_time(monkeypatch, pyridine_631gs, water_env) -> None:
+    """At most 10 % of the call and of the sampled SQD step may be unreported."""
+    pytest.importorskip("cppe")
+    _single_blas_thread(monkeypatch)
+    result = embedded.run_sqd_embedded(
+        pyridine_631gs,
+        active=ActiveSpaceSpec.contiguous(6, 6),
+        environment=water_env,
+        model="pe",
+        frame="relaxed",
+        solver="sqd",
+        seed=0,
+        allow_partial_subspace=True,
+        report_frame_loss=True,
+    )
+    sqd = result.sqd_result
+    first = _unreported(result.timings_s, result.wall_s)
+    second = _unreported(sqd.timings_s, sqd.timings_s["total"])
+    print(f"wall_s = {result.wall_s:.3f}, unreported = {first:.2%}: {dict(result.timings_s)}")
+    print(f"SQD unreported = {second:.2%}: {dict(sqd.timings_s)}")
+
+    assert all(result.timings_s[name] > 0 for name in STAGE_NAMES)
+    assert 0 <= first <= MAX_UNREPORTED
+    assert 0 <= second <= MAX_UNREPORTED
+    assert set(sqd.timings_s) == SQD_TIMING_KEYS
+    absent = {name for name, seconds in sqd.timings_s.items() if seconds is None}
+    assert absent == {"geometry", "integrals"}
+    reasons = {k: v for k, v in sqd.null_reasons.items() if k.startswith("timings_s.")}
+    assert reasons == {f"timings_s.{name}": "executed_by_caller" for name in absent}
+    assert sqd.validate() is sqd
+    assert len(vars(sqd)) == 40
+    assert not [key for key in sqd.diagnostics if key.startswith("_")]
+
+
+@pytest.mark.sqd
+def test_worker_stage_boundaries(monkeypatch) -> None:
+    """A wait in each worker phase must appear in the stage of that phase."""
+    from time import sleep
+
+    from q2m3.sqd import orchestrator
+
+    _single_blas_thread(monkeypatch)
+    waits = {"worker_start": 0.3, "ccsd": 0.45, "assemble": 0.6, "result_return": 0.75}
+
+    def delay(module, name, seconds):
+        function = getattr(module, name)
+
+        def delayed(*args, **kw):
+            sleep(seconds)
+            return function(*args, **kw)
+
+        monkeypatch.setattr(module, name, delayed)
+
+    delay(embedded, "_seed_guard", waits["worker_start"])
+    delay(embedded, "build_ccsd_seed_from_integrals", waits["ccsd"])
+    delay(orchestrator, "_assemble", waits["assemble"])
+    delay(orchestrator, "_wire", waits["result_return"])  # encoding, in the worker
+    result = embedded.run_sqd_embedded(
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=None,
+        model=None,
+        frame="vacuum",
+        solver="sqd",
+        allow_partial_subspace=True,
+    )
+    times = result.sqd_result.timings_s
+    print(dict(times))
+    assert all(times[name] >= seconds for name, seconds in waits.items())
+    assert 0 <= _unreported(times, times["total"]) <= MAX_UNREPORTED
+
+
+def _sqd_times(monkeypatch, **reference):
+    """Stage times of the sampled step of H2, and the time that no stage reports."""
+    _single_blas_thread(monkeypatch)
+    result = embedded.run_sqd_embedded(
+        _h2(),
+        active=ActiveSpaceSpec.contiguous(2, 2),
+        environment=None,
+        model=None,
+        frame="vacuum",
+        solver="sqd",
+        allow_partial_subspace=True,
+        reference=ReferenceConfig(**reference),
+    )
+    times = result.sqd_result.timings_s
+    print(dict(times))
+    return times, _unreported(times, times["total"]) * times["total"]
+
+
+@pytest.mark.sqd
+def test_sqd_waits_outside_the_worker_stages(monkeypatch) -> None:
+    """``worker_start`` holds a wait before the fork. No stage holds a wait between stages."""
+    supervise, full_budget = orchestrator._supervise, orchestrator._full_budget
+
+    def late_fork(*args, **kw):
+        time.sleep(0.5)
+        return supervise(*args, **kw)
+
+    def late_budget(*args, **kw):
+        time.sleep(1.0)
+        return full_budget(*args, **kw)
+
+    monkeypatch.setattr(orchestrator, "_supervise", late_fork)
+    monkeypatch.setattr(orchestrator, "_full_budget", late_budget)
+    times, unreported = _sqd_times(monkeypatch)
+    assert times["worker_start"] >= 0.5
+    assert unreported >= 1.0
+
+
+@pytest.mark.sqd
+@pytest.mark.parametrize(
+    ("budget", "phase"),
+    [(900.0, 0.0), (1e15, 0.0), (1e16, 0.5), (1e16, 1.5), (1e300, 0.0), (sys.float_info.max, 0.0)],
+)
+def test_stage_sum_stays_below_total_for_any_budget(monkeypatch, budget, phase) -> None:
+    """The deadline loses the start time when the budget is large.
+
+    Floats near 1e16 are 2 s apart. The phase selects rounding down or rounding up.
+    """
+    run = embedded._run
+
+    def late_run(*args):
+        time.sleep(0.3 + (phase - time.monotonic() - 0.3) % 2.0)
+        return run(*args)
+
+    monkeypatch.setattr(embedded, "_run", late_run)
+    times, unreported = _sqd_times(monkeypatch, wall_budget_s=budget)
+    assert times["worker_start"] >= 0
+    assert unreported >= 0
+
+
+FITTED = IntegralSpec.density_fitting()
+MODEL_FRAMES = [(None, "vacuum"), ("point_charge", "relaxed"), ("pe", "relaxed")]
+MODEL_IDS = ["none", "point_charge", "pe"]
+
+
+def _pyscf_reference(problem, environment, auxbasis, tmp_path) -> tuple[float, float]:
+    """PySCF RHF and CASCI energies in the environment of ``problem``.
+
+    With ``auxbasis``, PySCF builds its own fitted integrals. CASCI uses the frame
+    orbitals of ``problem``.
+    """
+    from pyscf import mcscf, qmmm, scf
+
+    from q2m3.interfaces.polarizable_embedding import _write_potfile
+
+    def rhf():
+        mf = scf.RHF(problem.mol)
+        if auxbasis is not None:
+            mf = mf.density_fit(auxbasis=auxbasis)
+        if problem.model == "point_charge":
+            coords, charges = environment.qmmm_charges()
+            mf = qmmm.mm_charge(mf, coords, charges, unit="Angstrom")
+        return mf
+
+    reference, fd = rhf(), problem.frame_data
+    mc = mcscf.CASCI(rhf(), len(fd.active_indices), problem.nelec)
+    if problem.model == "pe":
+        from pyscf.solvent import pol_embed
+
+        path = tmp_path / "environment.pot"
+        _write_potfile(problem.pe_potential, path)
+        reference = pol_embed.pe_for_scf(reference, {"potfile": str(path)})
+        reference.with_solvent.conv_tol = 1e-12
+        mc = pol_embed.pe_for_casci(mc, {"potfile": str(path)})
+        mc.with_solvent.conv_tol = 1e-12
+        mc.with_solvent.max_cycle = 200
+    reference.conv_tol, reference.verbose = 1e-12, 0
+    reference.kernel()
+    assert reference.converged
+    mc.verbose, mc.fcisolver.conv_tol = 0, 1e-12
+    mc.kernel(fd.mo_coeff)
+    return float(reference.e_tot), float(mc.e_tot)
+
+
+@pytest.mark.parametrize(
+    ("model", "frame", "active"),
+    [
+        *((*row, ActiveSpaceSpec.contiguous(6, 6)) for row in MODEL_FRAMES),
+        (None, "vacuum", ActiveSpaceSpec.avas(("N 2py", "C 2py"))),
+    ],
+    ids=[*MODEL_IDS, "avas"],
+)
+def test_fitted_run_matches_pyscf(
+    monkeypatch, tmp_path, pyridine_631gs, water_env, model, frame, active
+) -> None:
+    """The reference SCF, the core field and h2 all use the fitted integrals.
+
+    The SCF energy does not show an exact core field or h2. The CASCI energy on
+    the frame orbitals does not show an exact SCF. The test needs both.
+    """
+    if model == "pe":
+        pytest.importorskip("cppe")
+    environment = None if model is None else water_env
+    result, problem = _entry_with_problem(
+        monkeypatch,
+        pyridine_631gs,
+        active=active,
+        environment=environment,
+        model=model,
+        frame=frame,
+        solver="casci",
+        integrals=FITTED,
+    )
+    if active.method == "avas":  # the core orbitals must not be the lowest SCF orbitals
+        from pyscf import scf
+
+        fd = problem.frame_data
+        core = scf.RHF(problem.mol).run(verbose=0).mo_coeff[:, : fd.n_core]
+        assert np.max(np.abs(fd.core_density - 2 * core @ core.T)) > 0.1
+    fitted = _pyscf_reference(problem, environment, "def2-universal-jkfit", tmp_path)
+    exact = _pyscf_reference(problem, environment, None, tmp_path)
+    assert min(abs(f - e) for f, e in zip(fitted, exact, strict=True)) > 1e-6
+
+    scf_error = result.reference_scf_energy - fitted[0]
+    casci_error = result.total_energy - fitted[1]
+    print(f"SCF error = {scf_error:.1e} Ha, CASCI error = {casci_error:.1e} Ha")
+    assert abs(scf_error) <= REF_TOL_HA
+    assert abs(casci_error) <= REF_TOL_HA
+
+
+def _run_h3o_water(model, frame, integrals, **kw):
+    """Run H3O+ (4e, 4o) in STO-3G with one water, unless ``model`` is None."""
+    qm, environment = _h3o_contact()
+    options = dict(
+        active=ActiveSpaceSpec.contiguous(4, 4),
+        environment=None if model is None else environment,
+        solver="casci",
+    )
+    return embedded.run_sqd_embedded(
+        qm, model=model, frame=frame, integrals=integrals, **(options | kw)
+    )
+
+
+@pytest.mark.parametrize(("model", "frame"), MODEL_FRAMES, ids=MODEL_IDS)
+def test_fitted_run_builds_no_exact_integrals(monkeypatch, model, frame) -> None:
+    """A fitted run never builds four-center integrals. An exact run uses every counter."""
+    from pyscf.ao2mo import _ao2mo
+    from pyscf.gto import moleintor
+    from pyscf.scf import _vhf
+
+    if model == "pe":
+        pytest.importorskip("cppe")
+    counts = {}
+
+    def count(module, name, applies=lambda args: True):
+        original = getattr(module, name)
+
+        def wrapped(*args, **kw):
+            counts[name] += applies(args)
+            return original(*args, **kw)
+
+        counts[name] = 0
+        monkeypatch.setattr(module, name, wrapped)
+
+    count(moleintor, "getints", lambda args: "int2e" in args[0])
+    count(_vhf, "direct")
+    count(_vhf, "incore")
+    count(_ao2mo, "nr_e1fill")
+
+    _run_h3o_water(model, frame, FITTED)
+    fitted = dict(counts)
+    _run_h3o_water(model, frame, IntegralSpec.exact())
+    exact = {name: counts[name] - fitted[name] for name in counts}
+    print(f"fitted: {fitted}, exact: {exact}")
+    assert set(fitted.values()) == {0}
+    assert min(exact.values()) > 0
+
+
+@pytest.mark.parametrize(
+    ("model", "frame", "frame_loss", "n_frames"),
+    [
+        (None, "vacuum", False, 1),
+        ("point_charge", "relaxed", False, 1),
+        ("pe", "relaxed", False, 1),
+        ("point_charge", "relaxed", True, 2),
+        ("pe", "vacuum", True, 2),
+    ],
+)
+def test_fitted_tensor_built_once_per_frame(
+    monkeypatch, model, frame, frame_loss, n_frames
+) -> None:
+    """The SCF, the core field and h2 of a frame share one three-center tensor."""
+    from pyscf.df import incore
+
+    if model == "pe":
+        pytest.importorskip("cppe")
+    stages = []
+    cholesky_eri = incore.cholesky_eri
+
+    def recording(*args, **kw):
+        stages.append(embedded_frame._CLOCK.get().running)
+        return cholesky_eri(*args, **kw)
+
+    monkeypatch.setattr(incore, "cholesky_eri", recording)
+    _run_h3o_water(model, frame, FITTED, report_frame_loss=frame_loss)
+    assert stages == ["reference_scf"] * n_frames
+
+
+@pytest.mark.sqd
+def test_fitted_full_subspace_residual(monkeypatch) -> None:
+    """On the full CI space, SQD and the last-step report solve the same integrals."""
+    pytest.importorskip("cppe")
+    _single_blas_thread(monkeypatch)
+    result = _run_h3o_water("pe", "vacuum", FITTED, solver="sqd", seed=1)
+    print(f"residual = {result.residual:.1e} Ha")
+    assert result.full_subspace is True
+    assert abs(result.residual) <= REF_TOL_HA
+
+
+@pytest.mark.sqd
+def test_fitted_baseline_matches_pyscf(monkeypatch, tmp_path, pyridine_631gs, water_env) -> None:
+    """The baseline of a partial subspace is the CASCI energy with the fitted integrals."""
+    _single_blas_thread(monkeypatch)
+    result, problem = _entry_with_problem(
+        monkeypatch,
+        pyridine_631gs,
+        active=ActiveSpaceSpec.contiguous(6, 6),
+        environment=water_env,
+        model="point_charge",
+        frame="relaxed",
+        solver="sqd",
+        seed=0,
+        allow_partial_subspace=True,
+        integrals=FITTED,
+    )
+    assert result.full_subspace is False and result.baseline_energy is not None
+    expected = _pyscf_reference(problem, water_env, "def2-universal-jkfit", tmp_path)[1]
+    exact = _pyscf_reference(problem, water_env, None, tmp_path)[1]
+    assert abs(expected - exact) > 1e-6
+    print(f"baseline error = {result.baseline_energy - expected:.1e} Ha")
+    assert abs(result.baseline_energy - expected) <= REF_TOL_HA
+    assert abs(result.e_t0 - expected) <= REF_TOL_HA
+
+
+OTHER_AUXBASIS = "weigend"
+INTEGRAL_CHOICES = {
+    "exact": IntegralSpec.exact(),
+    "fitted": FITTED,
+    "other auxbasis": IntegralSpec.density_fitting(OTHER_AUXBASIS),
+}
+FRESH_INTEGRALS_RUN = """
+import sys
+from tests.sqd import test_embedded as t
+spec = t.INTEGRAL_CHOICES[sys.argv[1]]
+result = t._run_h3o_water("point_charge", "vacuum", spec)
+print(t.embedded.__file__, result.total_energy.hex(), sep="\\n")
+"""
+
+
+def test_changed_integrals_match_fresh_process() -> None:
+    """No run may reuse integrals of an earlier run with another method or auxiliary basis."""
+    env = {**os.environ, "OMP_NUM_THREADS": "1"}
+    pipes = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    root = Path(__file__).parents[2]
+    command = [sys.executable, "-c", FRESH_INTEGRALS_RUN]
+    processes = {
+        name: subprocess.Popen([*command, name], cwd=root, env=env, **pipes)
+        for name in INTEGRAL_CHOICES
+    }
+    fresh = {}
+    try:
+        for name, process in processes.items():
+            out, err = process.communicate(timeout=120)
+            assert process.returncode == 0, err
+            package, energy = out.splitlines()[-2:]
+            assert package == embedded.__file__
+            fresh[name] = float.fromhex(energy)
+    finally:
+        for process in processes.values():
+            process.kill()
+            process.wait()
+    assert np.min(np.diff(sorted(fresh.values()))) > 1e-6
+
+    errors = []
+    for name in ("exact", "fitted", "other auxbasis", "exact"):
+        energy = _run_h3o_water("point_charge", "vacuum", INTEGRAL_CHOICES[name]).total_energy
+        errors.append(abs(energy - fresh[name]))
+    print(f"|E - E_fresh| in Ha: {errors}")
+    assert all(error <= 1e-10 for error in errors)
+
+
+def test_fitted_interaction_energy_error() -> None:
+    """Counterpoise-corrected HF interaction energy of the S66 #18 water-pyridine dimer."""
+    from pyscf import gto, scf
+
+    atoms = _atoms()
+    water, pyridine = set(range(3)), set(range(3, len(atoms)))
+    fitted, exact = [], []
+    for real, active in ((water | pyridine, (6, 6)), (water, (4, 4)), (pyridine, (6, 6))):
+        symbols = [s if i in real else f"ghost-{s}" for i, (s, _) in enumerate(atoms)]
+        coords = [xyz.tolist() for _, xyz in atoms]
+        result = embedded.run_sqd_embedded(
+            MoleculeConfig("s66_18", symbols, coords, 0, *active, "6-31g*"),
+            active=ActiveSpaceSpec.contiguous(*active),
+            environment=None,
+            model=None,
+            frame="vacuum",
+            solver="hf",
+            integrals=FITTED,
+        )
+        fitted.append(result.total_energy)
+        mol = gto.M(atom=list(zip(symbols, coords, strict=True)), basis="6-31g*", verbose=0)
+        assert mol.nao == 112
+        mf = scf.RHF(mol).set(conv_tol=1e-10)
+        exact.append(mf.kernel())
+        assert mf.converged
+    assert abs(fitted[0] - exact[0]) > 1e-6
+    interaction = [(e[0] - e[1] - e[2]) * 627.5094740631 for e in (fitted, exact)]
+    print(f"interaction energy, fitted and exact = {interaction} kcal/mol")
+    assert abs(interaction[0] - interaction[1]) <= 0.05
+
+
+@pytest.fixture
+def fitted_tensors(monkeypatch):
+    """Weak references to every three-center tensor of a test that runs without GC."""
+    from pyscf import df
+
+    tensors = []
+    build = df.DF.build
+
+    def recording_build(self, *args, **kw):
+        out = build(self, *args, **kw)
+        assert type(self._cderi) is np.ndarray
+        tensors.append(weakref.ref(self._cderi))
+        return out
+
+    monkeypatch.setattr(df.DF, "build", recording_build)
+    enabled = gc.isenabled()
+    gc.disable()
+    yield tensors
+    if enabled:
+        gc.enable()
+
+
+def _alive(tensors) -> int:
+    return sum(tensor() is not None for tensor in tensors)
+
+
+@pytest.mark.parametrize(("model", "frame"), MODEL_FRAMES, ids=MODEL_IDS)
+def test_fitted_tensor_released_on_return(monkeypatch, fitted_tensors, model, frame) -> None:
+    """The tensor is gone when ``build_frame`` returns, so the loop and SQD run without it."""
+    if model == "pe":
+        pytest.importorskip("cppe")
+    alive = []
+    build_frame = embedded.build_frame
+
+    def recording_build_frame(*args, **kw):
+        out = build_frame(*args, **kw)
+        alive.append(_alive(fitted_tensors))
+        return out
+
+    monkeypatch.setattr(embedded, "build_frame", recording_build_frame)
+    n_frames = 1 if model is None else 2
+    _run_h3o_water(model, frame, FITTED, report_frame_loss=n_frames == 2)
+    assert len(fitted_tensors) == n_frames
+    assert alive == [0] * n_frames
+    assert _alive(fitted_tensors) == 0
+
+
+SCF_FAILURE = (FrameConvergenceError, "did not converge", {})
+ACTIVE_FAILURE = (ValueError, "active", {"active": ActiveSpaceSpec.contiguous(4, 40)})
+DIPOLE_FAILURE = (InducedDipoleConvergenceError, "induced dipole", {"pe_options": {"maxiter": 1}})
+INTERRUPT = (KeyboardInterrupt, "", {})
+
+
+@pytest.mark.parametrize(
+    ("model", "frame", "failure"),
+    [
+        pytest.param(*row, failure, id=f"{model_id}-{name}")
+        for name, failure in (("scf", SCF_FAILURE), ("active", ACTIVE_FAILURE))
+        for row, model_id in zip(MODEL_FRAMES, MODEL_IDS, strict=True)
+    ]
+    + [pytest.param("pe", "relaxed", DIPOLE_FAILURE, id="pe-dipole")]
+    + [
+        pytest.param(None, "vacuum", INTERRUPT, id="none-interrupt"),
+        pytest.param("pe", "relaxed", INTERRUPT, id="pe-interrupt"),
+    ],
+)
+def test_fitted_tensor_released_on_error(
+    monkeypatch, fitted_tensors, model, frame, failure
+) -> None:
+    """The tensor is gone inside ``except``, where the traceback still holds the frames."""
+    from pyscf import df, scf
+
+    from q2m3.environment import MMEnvironment
+
+    if model == "pe":
+        pytest.importorskip("cppe")
+    expected, message, options = failure
+    if failure is SCF_FAILURE:
+        monkeypatch.setattr(scf.hf.SCF, "max_cycle", 1)
+    if failure is DIPOLE_FAILURE:  # one water has no coupled dipoles, so it always converges
+        waters = _shell_waters(H3O, 2, np.random.default_rng(1))
+        options = options | {"environment": MMEnvironment(tuple(waters))}
+    if failure is INTERRUPT:  # the user stops the SCF after the first J/K build
+        get_jk = df.DF.get_jk
+
+        def interrupted(self, *args, **kw):
+            if fitted_tensors:
+                raise KeyboardInterrupt
+            return get_jk(self, *args, **kw)
+
+        monkeypatch.setattr(df.DF, "get_jk", interrupted)
+    try:
+        _run_h3o_water(model, frame, FITTED, **options)
+    except expected as error:
+        built, alive = len(fitted_tensors), _alive(fitted_tensors)
+        assert type(error) is expected and message in str(error)
+    else:
+        pytest.fail(f"{expected.__name__} was not raised")
+    assert (built, alive) == (1, 0)
+
+
+@pytest.mark.parametrize(("model", "frame"), MODEL_FRAMES, ids=MODEL_IDS)
+def test_user_auxbasis_sets_fitted_energy(
+    monkeypatch, tmp_path, pyridine_631gs, water_env, model, frame
+) -> None:
+    """The run uses the auxiliary basis of the caller, not the default one."""
+    if model == "pe":
+        pytest.importorskip("cppe")
+    environment = None if model is None else water_env
+    result, problem = _entry_with_problem(
+        monkeypatch,
+        pyridine_631gs,
+        active=ActiveSpaceSpec.contiguous(6, 6),
+        environment=environment,
+        model=model,
+        frame=frame,
+        solver="hf",
+        integrals=INTEGRAL_CHOICES["other auxbasis"],
+    )
+    expected = _pyscf_reference(problem, environment, OTHER_AUXBASIS, tmp_path)[0]
+    default = _pyscf_reference(problem, environment, "def2-universal-jkfit", tmp_path)[0]
+    errors = [result.reference_scf_energy - e for e in (expected, default)]
+    print(f"difference to {OTHER_AUXBASIS} and to the default = {errors} Ha")
+    assert abs(errors[0]) <= REF_TOL_HA
+    assert abs(errors[1]) > 1e-4
+
+
+def test_frame_loss_uses_the_auxbasis_of_the_caller(pyridine_631gs, water_env) -> None:
+    """Both frames use it. A mixture of two bases can change the sign of the frame loss."""
+
+    def run(frame, choice="other auxbasis", **kw):
+        return embedded.run_sqd_embedded(
+            pyridine_631gs,
+            active=ActiveSpaceSpec.contiguous(6, 6),
+            environment=water_env,
+            model="point_charge",
+            frame=frame,
+            solver="hf",
+            integrals=INTEGRAL_CHOICES[choice],
+            **kw,
+        )
+
+    vacuum, relaxed = run("vacuum").total_energy, run("relaxed", report_frame_loss=True)
+    assert abs(run("vacuum", "fitted").total_energy - vacuum) > 1e-4
+    assert abs(relaxed.frame_loss_ha - (vacuum - relaxed.total_energy)) <= 1e-10
+
+
+@pytest.mark.sqd
+@pytest.mark.parametrize(
+    ("choice", "method", "auxbasis"),
+    [("exact", "exact", None), ("other auxbasis", "density_fitting", OTHER_AUXBASIS)],
+    ids=["exact", "fitted"],
+)
+def test_sqd_source_names_integrals(monkeypatch, choice, method, auxbasis) -> None:
+    """An SQD result records the integral method and the auxiliary basis of its run."""
+    _single_blas_thread(monkeypatch)
+    result = _run_h3o_water(None, "vacuum", INTEGRAL_CHOICES[choice], solver="sqd", seed=1)
+    source = result.sqd_result.provenance["context"]["source"]
+    assert source["integral_method"] == method
+    assert source["auxbasis"] == auxbasis

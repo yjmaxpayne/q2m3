@@ -6,17 +6,20 @@
 from __future__ import annotations
 
 import ast
+import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
-from pyscf import fci, gto, mcscf, qmmm, scf
+from pyscf import df, fci, gto, lib, mcscf, qmmm, scf
 
 from q2m3.environment import PE_WATER_PNA6W1, MMEnvironment, PEPotential, PlacedMolecule
 from q2m3.environment import _kabsch_rotation as kabsch_rotation
 from q2m3.interfaces.embedded_frame import (
     ActiveSpaceSpec,
     FrameData,
+    IntegralSpec,
     active_integrals,
     build_frame,
 )
@@ -335,6 +338,222 @@ def test_active_integrals_rejects_invalid_input(
     n = pyridine.nao - v_shape_offset
     with pytest.raises(ValueError):
         active_integrals(pyridine, vacuum_frame, np.full((n, n), v_fill), delta_nuclear)
+
+
+def _recomputed_integrals(mol, frame_data, v_ao, delta_nuclear):
+    """Reference copy of ``active_integrals`` that rebuilds every term on each call."""
+    from pyscf import ao2mo, scf
+
+    n_ao = frame_data.mo_coeff.shape[0]
+    v = np.asarray(v_ao, dtype=float)
+    if mol.nao != n_ao or v.shape != (n_ao, n_ao):
+        raise ValueError(f"v_ao must have shape ({n_ao}, {n_ao}), got {v.shape}")
+    if not (np.all(np.isfinite(v)) and np.isfinite(delta_nuclear)):
+        raise ValueError("v_ao and delta_nuclear must be finite")
+
+    c_act = frame_data.active_coeff
+    n_act = c_act.shape[1]
+    d_core = frame_data.core_density
+    h_vacuum = scf.hf.get_hcore(mol)
+    j_core, k_core = scf.hf.get_jk(mol, d_core)
+    g_core = j_core - 0.5 * k_core
+
+    h1 = c_act.T @ (h_vacuum + g_core + v) @ c_act
+    h2 = ao2mo.full(mol, c_act, compact=False).reshape(n_act, n_act, n_act, n_act)
+    vacuum_core = mol.energy_nuc() + np.einsum("ij,ji->", d_core, h_vacuum + 0.5 * g_core)
+    delta_core = np.einsum("ij,ji->", v, d_core) + float(delta_nuclear)
+    return h1, h2, float(vacuum_core), float(delta_core)
+
+
+@pytest.mark.parametrize("stored", [True, False], ids=["stored", "not-stored"])
+@pytest.mark.parametrize(
+    "frame_kind, model", [("vacuum", None), ("relaxed", "point_charge"), ("relaxed", "pe")]
+)
+def test_active_integrals_equal_previous_version(
+    pyridine, water_env, frame_kind, model, stored
+) -> None:
+    """Stored vacuum integrals give the same bits as a rebuild, for changing V.
+
+    Threaded J/K sums have no fixed order, so the comparison uses one thread.
+    """
+    if model == "pe":
+        pytest.importorskip("cppe")
+    rng = np.random.default_rng(5)
+    with lib.with_omp_threads(1):
+        frame = build_frame(
+            pyridine, frame_kind, model, water_env, ActiveSpaceSpec.contiguous(6, 6), None
+        )
+        if not stored:
+            frame = replace(frame, vacuum=None)
+        assert (frame.vacuum is not None) is stored
+        for delta_nuclear in (0.3, -0.7):
+            v = 0.1 * rng.normal(size=(pyridine.nao, pyridine.nao))
+            actual = active_integrals(pyridine, frame, v, delta_nuclear)
+            expected = _recomputed_integrals(pyridine, frame, v, delta_nuclear)
+            for name, a, e in zip(
+                ("h1", "h2", "vacuum_core", "delta_core"), actual, expected, strict=True
+            ):
+                assert np.shape(a) == np.shape(e), name
+                assert np.asarray(a).tobytes() == np.asarray(e).tobytes(), name
+
+
+def test_frame_rejects_vacuum_of_other_orbitals(pyridine, water_env, vacuum_frame) -> None:
+    """The vacuum integrals must come from the orbitals and active space of the frame."""
+    relaxed = build_frame(
+        pyridine, "relaxed", "point_charge", water_env, ActiveSpaceSpec.contiguous(6, 6), None
+    )
+    assert np.max(np.abs(relaxed.mo_coeff - vacuum_frame.mo_coeff)) > 1e-4
+    changes = [
+        ("mo_coeff", {"mo_coeff": vacuum_frame.mo_coeff.copy()}),
+        ("active_indices", {"active_indices": vacuum_frame.active_indices[::-1]}),
+        ("n_core", {"n_core": vacuum_frame.n_core - 1}),
+        ("mo_coeff", {"vacuum": relaxed.vacuum}),
+    ]
+    for field, change in changes:
+        with pytest.raises(ValueError, match=f"vacuum integrals.*{field}"):
+            replace(vacuum_frame, **change)
+
+    assert replace(vacuum_frame, scf_energy=0.0).vacuum is vacuum_frame.vacuum
+
+
+def test_active_integrals_rejects_other_molecule(pyridine, vacuum_frame) -> None:
+    """An equal copy of the molecule is rejected: the check compares objects."""
+    zero = np.zeros((pyridine.nao, pyridine.nao))
+    other = pyridine.copy()
+    assert other.nao == pyridine.nao
+    with pytest.raises(ValueError, match="molecule"):
+        active_integrals(other, vacuum_frame, zero, 0.0)
+
+
+@pytest.mark.parametrize(
+    "active",
+    [ActiveSpaceSpec.contiguous(6, 6), ActiveSpaceSpec.avas(PI_LABELS)],
+    ids=["contiguous", "avas"],
+)
+def test_shared_frame_arrays_are_read_only(pyridine, active) -> None:
+    """Every step of a loop shares these arrays, so a write must fail."""
+    frame = build_frame(pyridine, "vacuum", None, None, active, None)
+    zero = np.zeros((pyridine.nao, pyridine.nao))
+    h2 = active_integrals(pyridine, frame, zero, 0.0)[1]
+    for array in (frame.mo_coeff, frame.vacuum.mo_coeff, frame.vacuum.f_core, frame.vacuum.h2, h2):
+        with pytest.raises(ValueError, match="read-only"):
+            array[(0,) * array.ndim] = 1.0
+
+
+@pytest.mark.parametrize(
+    "make, message",
+    [
+        (lambda: IntegralSpec("cholesky"), "unknown integral method"),
+        (lambda: IntegralSpec("exact", "weigend"), "exact integrals"),
+        (lambda: IntegralSpec("density_fitting"), "auxiliary basis"),
+        (lambda: IntegralSpec.density_fitting(" "), "auxiliary basis"),
+    ],
+    ids=["unknown-method", "exact-with-auxbasis", "no-auxbasis", "blank-auxbasis"],
+)
+def test_integral_spec_rejects_invalid_values(make, message) -> None:
+    assert IntegralSpec.exact().auxbasis is None
+    assert IntegralSpec.density_fitting().auxbasis == "def2-universal-jkfit"
+    with pytest.raises(ValueError, match=message):
+        make()
+
+
+@pytest.mark.parametrize(
+    ("n_core", "frame_kind", "model"),
+    [(18, "vacuum", None), (0, "vacuum", None), (18, "relaxed", "point_charge")],
+    ids=["core", "no-core", "relaxed"],
+)
+def test_fitted_core_density_is_tagged(
+    pyridine, water_env, monkeypatch, n_core, frame_kind, model
+) -> None:
+    """The fitted exchange is fast only for a density with ``mo_coeff`` and ``mo_occ``.
+
+    The energy does not depend on the tags, so the test reads them. The SCF of
+    PySCF also calls ``get_jk``. Only the calls from q2m3 code count.
+    """
+    mol, active = pyridine, ActiveSpaceSpec.contiguous(6, 6)
+    if n_core == 0:
+        mol = gto.M(atom=_s66_atoms()[:3], basis="sto-3g", verbose=0)
+        active = ActiveSpaceSpec.contiguous(10, 7)
+    densities = []
+    get_jk = df.DF.get_jk
+
+    def recording_get_jk(self, dm, *args, **kwargs):
+        if sys._getframe(1).f_globals["__name__"].startswith("q2m3."):
+            densities.append(dm)
+        return get_jk(self, dm, *args, **kwargs)
+
+    monkeypatch.setattr(df.DF, "get_jk", recording_get_jk)
+    environment = None if model is None else water_env
+    fitted = IntegralSpec.density_fitting()
+    frame = build_frame(mol, frame_kind, model, environment, active, None, fitted)
+
+    assert frame.n_core == n_core
+    assert len(densities) == 1
+    (density,) = densities
+    assert np.array_equal(density.mo_coeff, frame.mo_coeff)
+    assert density.mo_occ.tolist() == [2.0] * n_core + [0.0] * (mol.nao - n_core)
+    assert np.array_equal(np.asarray(density), frame.core_density)
+    if n_core == 0:
+        assert np.max(np.abs(frame.vacuum.f_core - scf.hf.get_hcore(mol))) <= 1e-12
+        assert abs(frame.vacuum.core_energy - mol.energy_nuc()) <= 1e-12
+
+
+def test_fitted_frame_needs_vacuum_integrals(pyridine) -> None:
+    """The fitted tensor is gone after ``build_frame``: a rebuild would be exact."""
+    fitted = build_frame(
+        pyridine,
+        "vacuum",
+        None,
+        None,
+        ActiveSpaceSpec.contiguous(6, 6),
+        None,
+        IntegralSpec.density_fitting(),
+    )
+    zero = np.zeros((pyridine.nao, pyridine.nao))
+    active_integrals(pyridine, fitted, zero, 0.0)
+    with pytest.raises(ValueError, match="fitted frame.*vacuum integrals"):
+        active_integrals(pyridine, replace(fitted, vacuum=None), zero, 0.0)
+
+
+def test_frame_data_rejects_vacuum_of_other_integrals(vacuum_frame) -> None:
+    """The integral method and the auxiliary basis both identify the vacuum integrals."""
+    fitted, other = IntegralSpec.density_fitting(), IntegralSpec.density_fitting("weigend")
+    assert vacuum_frame.integrals == IntegralSpec.exact()
+    with pytest.raises(ValueError, match="vacuum integrals.*integrals="):
+        replace(vacuum_frame, integrals=fitted)
+
+    vacuum = replace(vacuum_frame.vacuum, integrals=fitted)
+    assert replace(vacuum_frame, integrals=fitted, vacuum=vacuum).vacuum is vacuum
+    with pytest.raises(ValueError, match="vacuum integrals.*integrals="):
+        replace(vacuum_frame, integrals=other, vacuum=vacuum)
+
+
+@pytest.mark.parametrize(
+    "frame_kind, model", [("vacuum", None), ("relaxed", "point_charge"), ("relaxed", "pe")]
+)
+def test_invalid_auxbasis_stops_before_scf(water_env, monkeypatch, frame_kind, model) -> None:
+    """An unknown name and a missing element (Li) both stop the run before the SCF."""
+    if model == "pe":
+        pytest.importorskip("cppe")
+    mol = gto.M(atom="Li 0 0 0; H 0 0 1.6", basis="sto-3g", verbose=0)
+    runs = []
+    kernel = scf.hf.kernel
+    monkeypatch.setattr(scf.hf, "kernel", lambda *a, **k: runs.append(1) or kernel(*a, **k))
+
+    def build(auxbasis):
+        spec = IntegralSpec.density_fitting(auxbasis)
+        active = ActiveSpaceSpec.contiguous(2, 2)
+        return build_frame(mol, frame_kind, model, water_env, active, None, spec)
+
+    # PySCF raises FileNotFoundError for the second name.
+    for auxbasis in ("not-a-basis", "6-31g(zz)", "cc-pvdz-jkfit"):
+        with pytest.raises(ValueError, match="auxiliary basis") as info:
+            build(auxbasis)
+        assert auxbasis in str(info.value)
+        assert info.value.__cause__ is not None
+    assert runs == []
+    build("def2-universal-jkfit")
+    assert runs == [1]
 
 
 INTERFACES = Path(__file__).parents[2] / "src" / "q2m3" / "interfaces"

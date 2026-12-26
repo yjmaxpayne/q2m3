@@ -146,6 +146,20 @@ def test_pe_options_passed_through_without_mutation(mol, potential) -> None:
     assert default.with_solvent.cppe_state.options["damp_multipole"] is False
 
 
+def test_pe_rhf_with_density_fitting_matches_pyscf(mol, potential, reference) -> None:
+    """With an auxiliary basis, the SCF is the PySCF DF-PE-RHF on the raw potfile."""
+    fitted = scf.RHF(mol).density_fit(auxbasis="def2-universal-jkfit")
+    expected = pol_embed.pe_for_scf(fitted, {"potfile": str(RAW_POTFILE)})
+    expected.conv_tol = 1e-10
+    expected.kernel()
+    assert abs(expected.e_tot - reference.e_tot) > 1e-6
+
+    mf = pe.pe_rhf(mol, potential, None, auxbasis="def2-universal-jkfit")
+
+    assert mf.converged
+    assert abs(mf.e_tot - expected.e_tot) <= TOL_HA
+
+
 def test_pe_rhf_raises_frame_convergence_error(mol, potential, monkeypatch) -> None:
     """An unconverged PE-RHF must not be returned as a frame."""
     monkeypatch.setattr(scf.hf.SCF, "max_cycle", 1)

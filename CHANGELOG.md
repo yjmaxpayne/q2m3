@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Feat
+
+- **sqd**: write and read versioned embedded result documents
+- **sqd**: record inputs, domain, errors and versions in embedded results
+- **sqd**: open the fitted 438 AO domain without PE sites behind a memory guard
+- **sqd**: add optional density fitting to embedded runs
+- **sqd**: report a two-level stage clock for embedded runs
+
+### Fix
+
+- **sqd**: raise an error when a started ffsim thread pool would block the SQD worker
+- **sqd**: close review findings in embedded density fitting
+
+### Perf
+
+- **sqd**: build the vacuum integrals once per embedded frame
+
+### Docs
+
+- document density fitting and the embedded result contract
+
 ## v0.5.0 (2026-12-17)
 
 ### Feat

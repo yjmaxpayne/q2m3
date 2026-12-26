@@ -1,21 +1,39 @@
 """Sampling integrity and independent determinant/bit-order oracles."""
 
+import subprocess
+import sys
 from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
+import q2m3
+
 pytestmark = pytest.mark.sqd
 
 
-def test_h2_prepare_and_seeded_samples():
+def save_h2_state(path):
+    """Prepare the H2 state in this interpreter and save it."""
     import ffsim
 
     from q2m3.sqd.sampling import FfsimSampler
 
     operator = ffsim.UCJOpSpinBalanced.from_t_amplitudes(np.full((1, 1, 1, 1), 0.2), n_reps=2)
     sampler = FfsimSampler(host_available_mb=4096, rss_budget_mb=4096)
-    state = sampler.prepare(operator, 2, (1, 1))
+    np.savez(path, state=sampler.prepare(operator, 2, (1, 1)), package=q2m3.__file__)
+
+
+def test_h2_prepare_and_seeded_samples(tmp_path):
+    from q2m3.sqd.sampling import FfsimSampler
+
+    # ``prepare`` starts the ffsim thread pool. A fork does not copy its threads, so a later
+    # supervised run in the same process would wait forever in its forked worker.
+    path = tmp_path / "state.npz"
+    subprocess.run([sys.executable, __file__, str(path)], check=True, timeout=120)
+    saved = np.load(path)
+    assert saved["package"] == q2m3.__file__
+    state = saved["state"]
+    sampler = FfsimSampler(host_available_mb=4096, rss_budget_mb=4096)
     assert state.shape == (4,)
     assert np.linalg.norm(state) == pytest.approx(1, abs=1e-12)
     first = sampler.sample(state, 2, (1, 1), shots=4000, seed=17)
@@ -198,3 +216,7 @@ def test_hf_generation_numerical_error_has_context(monkeypatch):
     with pytest.raises(SamplingIntegrityError, match="backend=ffsim stage=prepare") as error:
         FfsimSampler(host_available_mb=4096, rss_budget_mb=4096).prepare(operator, 2, (1, 1))
     assert error.value.__cause__ is failure
+
+
+if __name__ == "__main__":
+    save_h2_state(sys.argv[1])

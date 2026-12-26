@@ -17,6 +17,10 @@ The default embedding model is electrostatic point-charge embedding. The SQD
 path can also use polarizable embedding (PE) through ``run_sqd_embedded`` and
 SQD Monte Carlo with ``model="pe"``. The QPE path uses point charges only.
 
+``run_sqd_embedded`` uses exact two-electron integrals by default. It can use
+density fitting instead. The two methods give different total energies, so do not
+mix them in an energy difference. See :doc:`sqd` for the measured limits.
+
 QPE Workflow
 ------------
 

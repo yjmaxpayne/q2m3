@@ -7,6 +7,7 @@ import multiprocessing
 import os
 import platform
 import signal
+import sys
 import threading
 import warnings
 from dataclasses import fields, replace
@@ -40,6 +41,11 @@ from q2m3.sqd.sampling import FfsimSampler
 from q2m3.sqd.transport import decode_result, encode_result
 
 _transport_state = threading.local()
+# Diagnostics key for the ``monotonic()`` time at which a worker finished ``_execute``.
+# ``_run`` replaces it with the ``result_return`` stage.
+_EXECUTION_END = "_execution_end"
+# The probe of ``_check_fork_safety`` needs some milliseconds. The margin covers a busy host.
+_FORK_PROBE_S = 10.0
 
 
 _wire = encode_result
@@ -155,7 +161,39 @@ def _supervise(function, args, kwargs, *, deadline, cap, finalize=None):
         process.close()
 
 
-def _run(function, args, kwargs, reference, initial_elapsed=0.0):
+def _pool_operation():
+    """Run the smallest ffsim operation that needs the thread pool."""
+    import ffsim
+
+    state = np.full(4, 0.5, dtype=complex)
+    ffsim.apply_diag_coulomb_evolution(state, np.zeros((2, 2)), 0.0, 2, (1, 1))
+
+
+def _check_fork_safety():
+    """Raise when a forked worker would wait forever for the ffsim thread pool.
+
+    A fork copies the state of a started pool, but not its threads. No interface shows
+    whether the pool started, so a forked probe runs one operation that needs it.
+    """
+    if "ffsim" not in sys.modules:
+        return
+    probe = multiprocessing.get_context("fork").Process(target=_pool_operation, daemon=True)
+    probe.start()
+    probe.join(_FORK_PROBE_S)
+    blocked = probe.is_alive()
+    if blocked:
+        probe.kill()
+        probe.join()
+    probe.close()
+    if blocked:
+        raise RuntimeError(
+            "ffsim already started its thread pool in this process, and a forked SQD worker "
+            "cannot use that pool. Run SQD in a new process, or before the first direct "
+            "ffsim simulation"
+        )
+
+
+def _run(function, args, kwargs, reference, initial_elapsed=0.0, *, samples=True):
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise ValueError("SQD supervisor requires Linux x86_64 /proc and fork")
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
@@ -171,6 +209,8 @@ def _run(function, args, kwargs, reference, initial_elapsed=0.0):
     worker_cap = cap - _rss_mb(os.getpid())
     if worker_cap <= 0:
         raise ResourceLimitError("SQD parent already reaches RSS cap")
+    if samples:
+        _check_fork_safety()
     kwargs = kwargs | {
         "cap": worker_cap,
         "deadline": start + reference.wall_budget_s - initial_elapsed,
@@ -178,6 +218,7 @@ def _run(function, args, kwargs, reference, initial_elapsed=0.0):
 
     def finalize(result, peak):
         diagnostics = dict(result.diagnostics)
+        execution_end = diagnostics.pop(_EXECUTION_END, None)
         diagnostics["resources"] = {
             "peak_rss_mb": peak,
             "rss_budget_mb": cap,
@@ -190,11 +231,11 @@ def _run(function, args, kwargs, reference, initial_elapsed=0.0):
             "under deadline and RSS supervision",
             "policy": "existing_component_caps_remain_at_most_8192_MB",
         }
-        return replace(
-            result,
-            diagnostics=diagnostics,
-            timings_s=dict(result.timings_s) | {"total": monotonic() - start + initial_elapsed},
-        ).validate()
+        end = monotonic()
+        timings = dict(result.timings_s) | {"total": end - start + initial_elapsed}
+        if execution_end is not None:
+            timings["result_return"] = end - execution_end
+        return replace(result, diagnostics=diagnostics, timings_s=timings).validate()
 
     result, _ = _supervise(
         function, args, kwargs, deadline=kwargs["deadline"], cap=cap, finalize=finalize
@@ -249,6 +290,7 @@ def run_sqd(
         ValueError: Inputs or execution environment are unsupported.
         ResourceLimitError: Allocation or observed process RSS reaches a cap.
         ReferenceTimeoutError: The total shared deadline expires.
+        RuntimeError: ffsim already started its thread pool in this process.
     """
     started = monotonic()
     molecule = MoleculeConfig(
@@ -285,6 +327,7 @@ def run_sqd(
         },
         config.reference,
         initial_elapsed=geometry_elapsed,
+        samples=config.mode == "full",
     )
     if verbose:
         print(
@@ -382,6 +425,7 @@ def run_sqd_from_integrals(
         ValueError: The declared integral contract is invalid.
         ResourceLimitError: Predicted or actual resources exceed the budget.
         ReferenceTimeoutError: The total shared deadline expires.
+        RuntimeError: ffsim already started its thread pool in this process.
     """
     if isinstance(context, IntegralContext) and context.embedding_mode == "polarizable":
         raise ValueError("run_sqd_from_integrals does not accept polarizable embedding")
@@ -403,6 +447,7 @@ def run_sqd_from_integrals(
             provenance={"entry": "integrals"},
         ),
         reference,
+        samples=mode == "full",
     )
 
 
@@ -549,7 +594,8 @@ def _execute(
             remaining_wall_s=_remaining(deadline),
         )
         timings["comparison"] = monotonic() - start
-    return _assemble(
+    start = monotonic()
+    result = _assemble(
         norb,
         nelec,
         context,
@@ -565,6 +611,9 @@ def _execute(
         comparison,
         diagonalized,
     )
+    # Only the caller's dict gets this stage. The result keeps the nine schema stages.
+    timings["assemble"] = monotonic() - start
+    return result
 
 
 def _assemble(

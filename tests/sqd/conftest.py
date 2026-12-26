@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import os
+import time
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +40,19 @@ def _atoms() -> list[tuple[str, np.ndarray]]:
     """Atoms of the S66 #18 water-pyridine dimer: water first, then pyridine."""
     rows = [line.split() for line in S66_18.read_text().splitlines()[2:] if line.strip()]
     return [(r[0], np.array([float(x) for x in r[1:4]])) for r in rows]
+
+
+def _thread_count() -> int:
+    """Least number of threads of this process in a window of about 0.1 s.
+
+    Linux can list a joined Python thread in ``/proc/self/task`` for some milliseconds.
+    One reading can count such a thread, for example a finished PySCF worker.
+    """
+    counts = []
+    for _ in range(11):
+        counts.append(len(os.listdir("/proc/self/task")))
+        time.sleep(0.01)
+    return min(counts)
 
 
 @pytest.fixture(scope="module")

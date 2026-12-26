@@ -382,3 +382,167 @@ Known limits:
   memory about three times. It can therefore reject a run that would fit.
 - ``SQDMCResult.sqd_results`` and ``StepResult.sqd_result`` keep at most 256
   points of each ``unique_dets_vs_shots`` curve.
+
+Density fitting for embedded runs
+---------------------------------
+
+``run_sqd_embedded`` uses exact two-electron integrals by default. Pass
+``integrals=IntegralSpec.density_fitting()`` to fit the reference SCF, the core
+field and the active-space integrals. Density fitting shortens the calculation of
+large systems, but it uses more memory. Use exact integrals when memory is the
+limit. SQD Monte Carlo has no option for density fitting.
+
+This example runs in vacuum:
+
+.. code-block:: python
+
+   from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, IntegralSpec
+   from q2m3.molecule import MoleculeConfig
+   from q2m3.sqd import run_sqd_embedded
+
+   water = MoleculeConfig(
+       name="H2O", symbols=["O", "H", "H"],
+       coords=[[0.0, 0.0, 0.117], [0.0, 0.757, -0.469], [0.0, -0.757, -0.469]],
+       charge=0, active_electrons=4, active_orbitals=4, basis="6-31g*",
+   )
+   options = dict(
+       active=ActiveSpaceSpec.contiguous(4, 4),
+       environment=None, model=None, frame="vacuum", solver="casci",
+   )
+   exact = run_sqd_embedded(water, **options)
+   fitted = run_sqd_embedded(
+       water, integrals=IntegralSpec.density_fitting(), **options
+   )
+   assert exact.input.integrals == IntegralSpec.exact()
+   assert fitted.input.integrals.auxbasis == "def2-universal-jkfit"
+   assert fitted.resource_domain == (96, 24)
+   assert fitted.errors["integral_approximation"] is None
+   print(fitted.timings_s["reference_scf"], fitted.wall_s)
+
+The default auxiliary basis is ``def2-universal-jkfit``. q2m3 checks that the
+basis is known and covers every element. It does not check the purpose of the
+basis. Use a set for Coulomb and exchange fitting (JK-fit).
+
+.. warning::
+
+   Do not subtract the total energy of a fitted run from the total energy of an
+   exact run. The two energies contain different integral errors. For the dimer
+   below, the total SCF energies differ by 0.99 mHa. Use one integral method and
+   one auxiliary basis for all terms of an energy difference.
+
+Measured example. The system is one modeled dimer with 438 AO in 6-31G*. The
+geometry is not a crystal structure, so do not use its energies for scientific
+conclusions. Each run used one thread and ran once:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Quantity
+     - Exact
+     - Density fitting
+   * - SCF time
+     - 513.7 s
+     - 127.0 s
+   * - Peak memory
+     - 174 MB
+     - 2917 MB
+
+- The ratio of the SCF times was 4.04. Three other runs of the study ran at the
+  same time as the fitted run. The exact run was the only run of the study at its
+  time.
+- The peak memory of the exact run covers the SCF only. The value of the fitted
+  run covers the process tree of the complete call.
+- With the default auxiliary basis, the counterpoise-corrected HF interaction
+  energy differed from the exact value by 0.027 kcal/mol. With the
+  Coulomb-fitting set ``weigend``, the difference was 0.076 kcal/mol.
+
+These values describe this dimer only. They do not give an error bound or a speed
+for other systems.
+
+A run must fit in one of these measured boxes. Only polarizable (PE) sites count
+as sites. Point charges do not count:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Integrals
+     - Maximum AO
+     - Maximum PE sites
+   * - Exact or fitted
+     - 96
+     - 24
+   * - Exact or fitted
+     - 112
+     - 3
+   * - Fitted only
+     - 438
+     - 0
+
+A run outside every box raises ``ResourceModelDomainError`` before the SCF. The
+438 AO box does not permit PE sites. An exact run also raises this error when the
+memory of the process tree reaches 12288 MB. A fitted run also raises
+``ResourceModelDomainError`` in these cases:
+
+- The estimated size of the three-center tensor is above 2960 MB.
+- The memory of the process tree plus the estimated increment reaches the cap. The
+  cap is 12288 MB for ``"hf"`` and ``"casci"``. For ``"sqd"``, it is the smallest
+  of ``ReferenceConfig.rss_budget_mb``, the available memory and 8192 MB.
+- PySCF stored the tensor on disk. q2m3 can detect this only after the SCF.
+
+An auxiliary basis that is unknown, or that does not cover every element, raises
+``ValueError``.
+
+The memory estimate covers only the construction of the reference frame. It does
+not include the SQD worker process. The complete call can therefore use more memory
+than the estimate. The SQD supervisor applies its own limit.
+
+Embedded result documents
+-------------------------
+
+``EmbeddedSQDResult`` records the inputs that took effect, the stage times, the
+package versions and the error terms. ``write_embedded_result`` writes this record
+as JSON. This code continues the previous example:
+
+.. code-block:: python
+
+   from q2m3.sqd.embedded_contract import read_embedded_result, write_embedded_result
+
+   write_embedded_result(fitted, "water-embedded.json")
+   document = read_embedded_result("water-embedded.json")
+   assert document["schema_version"] == "embedded.result.v1"
+   assert document["total_energy"] == fitted.total_energy
+   assert document["input"]["integrals"]["method"] == "density_fitting"
+   print(document["null_reasons"]["errors.integral_approximation"])
+
+Read the fields as follows:
+
+- ``resource_domain`` is the measured box that holds the run, as (maximum AO,
+  maximum PE sites). It describes resources only. It does not mean that the error
+  of the energy was validated.
+- ``errors`` has six terms. Only ``solver`` can have a value, and only for
+  ``solver="sqd"``. The other terms are ``None`` because the run does not estimate
+  them. ``None`` does not mean that the error is zero.
+- ``null_reasons`` gives the reason of each null value by path, for example
+  ``errors.basis``.
+- ``timings_s`` gives the wall time of each stage. For SQD,
+  ``sqd_result.timings_s`` divides the step that sampled the final determinant set.
+- ``input.cell`` is always ``None``. Periodic systems are not supported, and any
+  other ``cell`` value raises ``NotImplementedError``.
+
+``read_embedded_result`` returns the checked document as a dictionary. It does not
+rebuild an ``EmbeddedSQDResult``. Arrays are nested lists. The reader raises
+``ValueError`` for these files:
+
+- The text is not UTF-8, is not strict JSON or is nested too deeply.
+- An object has a duplicate key.
+- A number is not finite or is outside the float range.
+- A required field is missing, or a schema version is unknown.
+- The integral choice is invalid, or an SQD input is null for an SQD run.
+- A null value has no reason, or a reason belongs to a value that is not null.
+
+The check accepts additional fields. It does not check the types of all values, and
+it does not compare fields that occur twice, such as ``solver`` and
+``input.solver``.
+
+``write_embedded_result`` applies the same check before it writes. If the function
+raises an exception, an existing file at the path keeps its content.

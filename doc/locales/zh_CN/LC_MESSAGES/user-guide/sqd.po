@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.4.2.dev36+g960308225.d20261216\n"
+"Project-Id-Version: q2m3 0.5.1.dev17+g968cac293.d20261226\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-16 18:43+0800\n"
-"PO-Revision-Date: 2026-12-16 10:43+0000\n"
+"POT-Creation-Date: 2026-12-26 20:39+0800\n"
+"PO-Revision-Date: 2026-12-26 12:39+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -645,6 +645,288 @@ msgid ""
 msgstr ""
 "``SQDMCResult.sqd_results`` 与 ``StepResult.sqd_result`` 对每条 ``unique_dets_vs_shots`` 曲线最多保留 256 "
 "个点。"
+
+#: ../../source/user-guide/sqd.rst:387
+msgid "Density fitting for embedded runs"
+msgstr "嵌入运行的密度拟合"
+
+#: ../../source/user-guide/sqd.rst:389
+msgid ""
+"``run_sqd_embedded`` uses exact two-electron integrals by default. Pass "
+"``integrals=IntegralSpec.density_fitting()`` to fit the reference SCF, the core field and the "
+"active-space integrals. Density fitting shortens the calculation of large systems, but it uses "
+"more memory. Use exact integrals when memory is the limit. SQD Monte Carlo has no option for "
+"density fitting."
+msgstr ""
+"``run_sqd_embedded`` 默认使用精确双电子积分。传入 ``integrals=IntegralSpec.density_fitting()`` 后，参考 "
+"SCF、芯场与活性空间积分都使用拟合。密度拟合缩短大体系的计算时间，但使用更多内存。内存是瓶颈时，请使用精确积分。SQD 蒙特卡洛没有密度拟合选项。"
+
+#: ../../source/user-guide/sqd.rst:395
+msgid "This example runs in vacuum:"
+msgstr "本例在真空中运行："
+
+#: ../../source/user-guide/sqd.rst:422
+msgid ""
+"The default auxiliary basis is ``def2-universal-jkfit``. q2m3 checks that the basis is known and "
+"covers every element. It does not check the purpose of the basis. Use a set for Coulomb and "
+"exchange fitting (JK-fit)."
+msgstr "默认辅助基组为 ``def2-universal-jkfit``。q2m3 检查该基组是否已知，以及是否覆盖每个元素。它不检查基组的用途。请使用用于库仑与交换拟合（JK-fit）的基组。"
+
+#: ../../source/user-guide/sqd.rst:428
+msgid ""
+"Do not subtract the total energy of a fitted run from the total energy of an exact run. The two "
+"energies contain different integral errors. For the dimer below, the total SCF energies differ by"
+" 0.99 mHa. Use one integral method and one auxiliary basis for all terms of an energy difference."
+msgstr "不要把拟合运行的总能量与精确运行的总能量相减。两个能量含有不同的积分误差。对下文的二聚体，两者的 SCF 总能量相差 0.99 mHa。计算能量差时，所有项都使用同一种积分方法与同一个辅助基组。"
+
+#: ../../source/user-guide/sqd.rst:433
+msgid ""
+"Measured example. The system is one modeled dimer with 438 AO in 6-31G*. The geometry is not a "
+"crystal structure, so do not use its energies for scientific conclusions. Each run used one "
+"thread and ran once:"
+msgstr "实测示例。体系为一个建模二聚体，6-31G* 下有 438 个 AO。该几何不是晶体结构，所以不要把它的能量用于科学结论。每个运行使用单线程，各运行 1 次："
+
+#: ../../source/user-guide/sqd.rst:440
+msgid "Quantity"
+msgstr "量"
+
+#: ../../source/user-guide/sqd.rst:441
+msgid "Exact"
+msgstr "精确"
+
+#: ../../source/user-guide/sqd.rst:442
+msgid "Density fitting"
+msgstr "密度拟合"
+
+#: ../../source/user-guide/sqd.rst:443
+msgid "SCF time"
+msgstr "SCF 时间"
+
+#: ../../source/user-guide/sqd.rst:444
+msgid "513.7 s"
+msgstr "513.7 s"
+
+#: ../../source/user-guide/sqd.rst:445
+msgid "127.0 s"
+msgstr "127.0 s"
+
+#: ../../source/user-guide/sqd.rst:446
+msgid "Peak memory"
+msgstr "峰值内存"
+
+#: ../../source/user-guide/sqd.rst:447
+msgid "174 MB"
+msgstr "174 MB"
+
+#: ../../source/user-guide/sqd.rst:448
+msgid "2917 MB"
+msgstr "2917 MB"
+
+#: ../../source/user-guide/sqd.rst:450
+msgid ""
+"The ratio of the SCF times was 4.04. Three other runs of the study ran at the same time as the "
+"fitted run. The exact run was the only run of the study at its time."
+msgstr "SCF 时间之比为 4.04。拟合运行期间，本研究的另外三个运行同时进行。精确运行期间，本研究没有其他运行。"
+
+#: ../../source/user-guide/sqd.rst:453
+msgid ""
+"The peak memory of the exact run covers the SCF only. The value of the fitted run covers the "
+"process tree of the complete call."
+msgstr "精确运行的峰值内存只覆盖 SCF。拟合运行的值覆盖完整调用的进程树。"
+
+#: ../../source/user-guide/sqd.rst:455
+msgid ""
+"With the default auxiliary basis, the counterpoise-corrected HF interaction energy differed from "
+"the exact value by 0.027 kcal/mol. With the Coulomb-fitting set ``weigend``, the difference was "
+"0.076 kcal/mol."
+msgstr ""
+"使用默认辅助基组时，经均衡校正（counterpoise）的 HF 相互作用能与精确值相差 0.027 kcal/mol。使用库仑拟合基组 ``weigend`` 时，相差 0.076 "
+"kcal/mol。"
+
+#: ../../source/user-guide/sqd.rst:459
+msgid ""
+"These values describe this dimer only. They do not give an error bound or a speed for other "
+"systems."
+msgstr "这些值只描述该二聚体。它们不给出其他体系的误差界或速度。"
+
+#: ../../source/user-guide/sqd.rst:462
+msgid ""
+"A run must fit in one of these measured boxes. Only polarizable (PE) sites count as sites. Point "
+"charges do not count:"
+msgstr "运行必须落在下列实测盒子之一。只有极化（PE）位点计为位点，点电荷不计入："
+
+#: ../../source/user-guide/sqd.rst:468
+msgid "Integrals"
+msgstr "积分"
+
+#: ../../source/user-guide/sqd.rst:469
+msgid "Maximum AO"
+msgstr "最大 AO 数"
+
+#: ../../source/user-guide/sqd.rst:470
+msgid "Maximum PE sites"
+msgstr "最大 PE 位点数"
+
+#: ../../source/user-guide/sqd.rst:471 ../../source/user-guide/sqd.rst:474
+msgid "Exact or fitted"
+msgstr "精确或拟合"
+
+#: ../../source/user-guide/sqd.rst:472
+msgid "96"
+msgstr "96"
+
+#: ../../source/user-guide/sqd.rst:473
+msgid "24"
+msgstr "24"
+
+#: ../../source/user-guide/sqd.rst:475
+msgid "112"
+msgstr "112"
+
+#: ../../source/user-guide/sqd.rst:476
+msgid "3"
+msgstr "3"
+
+#: ../../source/user-guide/sqd.rst:477
+msgid "Fitted only"
+msgstr "仅拟合"
+
+#: ../../source/user-guide/sqd.rst:478
+msgid "438"
+msgstr "438"
+
+#: ../../source/user-guide/sqd.rst:479
+msgid "0"
+msgstr "0"
+
+#: ../../source/user-guide/sqd.rst:481
+msgid ""
+"A run outside every box raises ``ResourceModelDomainError`` before the SCF. The 438 AO box does "
+"not permit PE sites. An exact run also raises this error when the memory of the process tree "
+"reaches 12288 MB. A fitted run also raises ``ResourceModelDomainError`` in these cases:"
+msgstr ""
+"不在任何盒子内的运行，在 SCF 之前抛出 ``ResourceModelDomainError``。438 AO 的盒子不允许 PE 位点。进程树内存达到 12288 MB "
+"时，精确运行也抛出该错误。拟合运行在下列情况下也抛出 ``ResourceModelDomainError``："
+
+#: ../../source/user-guide/sqd.rst:486
+msgid "The estimated size of the three-center tensor is above 2960 MB."
+msgstr "三中心张量的估算大小超过 2960 MB。"
+
+#: ../../source/user-guide/sqd.rst:487
+msgid ""
+"The memory of the process tree plus the estimated increment reaches the cap. The cap is 12288 MB "
+"for ``\"hf\"`` and ``\"casci\"``. For ``\"sqd\"``, it is the smallest of "
+"``ReferenceConfig.rss_budget_mb``, the available memory and 8192 MB."
+msgstr ""
+"进程树内存加上估算增量达到上限。``\"hf\"`` 与 ``\"casci\"`` 的上限为 12288 MB。``\"sqd\"`` 的上限取 "
+"``ReferenceConfig.rss_budget_mb``、可用内存与 8192 MB 三者中的最小值。"
+
+#: ../../source/user-guide/sqd.rst:490
+msgid "PySCF stored the tensor on disk. q2m3 can detect this only after the SCF."
+msgstr "PySCF 把张量存到了磁盘。q2m3 只能在 SCF 之后检测到这种情况。"
+
+#: ../../source/user-guide/sqd.rst:492
+msgid "An auxiliary basis that is unknown, or that does not cover every element, raises ``ValueError``."
+msgstr "辅助基组未知，或没有覆盖每个元素时，抛出 ``ValueError``。"
+
+#: ../../source/user-guide/sqd.rst:495
+msgid ""
+"The memory estimate covers only the construction of the reference frame. It does not include the "
+"SQD worker process. The complete call can therefore use more memory than the estimate. The SQD "
+"supervisor applies its own limit."
+msgstr "内存估算只覆盖参考框架的构造，不包含 SQD 子进程。因此，完整调用使用的内存可能超过估算值。SQD 监督器使用自己的上限。"
+
+#: ../../source/user-guide/sqd.rst:500
+msgid "Embedded result documents"
+msgstr "嵌入结果文档"
+
+#: ../../source/user-guide/sqd.rst:502
+msgid ""
+"``EmbeddedSQDResult`` records the inputs that took effect, the stage times, the package versions "
+"and the error terms. ``write_embedded_result`` writes this record as JSON. This code continues "
+"the previous example:"
+msgstr ""
+"``EmbeddedSQDResult`` 记录实际生效的输入、各阶段时间、软件包版本与误差项。``write_embedded_result`` 把该记录写为 "
+"JSON。下面的代码接续上一个示例："
+
+#: ../../source/user-guide/sqd.rst:517
+msgid "Read the fields as follows:"
+msgstr "按下列说明解读各字段："
+
+#: ../../source/user-guide/sqd.rst:519
+msgid ""
+"``resource_domain`` is the measured box that holds the run, as (maximum AO, maximum PE sites). It"
+" describes resources only. It does not mean that the error of the energy was validated."
+msgstr "``resource_domain`` 是容纳该运行的实测盒子，形式为（最大 AO 数，最大 PE 位点数）。它只描述资源，不表示能量的误差已经验证。"
+
+#: ../../source/user-guide/sqd.rst:522
+msgid ""
+"``errors`` has six terms. Only ``solver`` can have a value, and only for ``solver=\"sqd\"``. The "
+"other terms are ``None`` because the run does not estimate them. ``None`` does not mean that the "
+"error is zero."
+msgstr ""
+"``errors`` 有六项。只有 ``solver`` 可能有值，并且只在 ``solver=\"sqd\"`` 时有值。其他项为 ``None``，因为运行不估算它们。``None`` "
+"不表示误差为零。"
+
+#: ../../source/user-guide/sqd.rst:525
+msgid "``null_reasons`` gives the reason of each null value by path, for example ``errors.basis``."
+msgstr "``null_reasons`` 按路径给出每个空值的原因，例如 ``errors.basis``。"
+
+#: ../../source/user-guide/sqd.rst:527
+msgid ""
+"``timings_s`` gives the wall time of each stage. For SQD, ``sqd_result.timings_s`` divides the "
+"step that sampled the final determinant set."
+msgstr "``timings_s`` 给出每个阶段的墙钟时间。对于 SQD，``sqd_result.timings_s`` 细分采样最终行列式集合的那一步。"
+
+#: ../../source/user-guide/sqd.rst:529
+msgid ""
+"``input.cell`` is always ``None``. Periodic systems are not supported, and any other ``cell`` "
+"value raises ``NotImplementedError``."
+msgstr "``input.cell`` 总是 ``None``。不支持周期体系，``cell`` 取其他值时抛出 ``NotImplementedError``。"
+
+#: ../../source/user-guide/sqd.rst:532
+msgid ""
+"``read_embedded_result`` returns the checked document as a dictionary. It does not rebuild an "
+"``EmbeddedSQDResult``. Arrays are nested lists. The reader raises ``ValueError`` for these files:"
+msgstr ""
+"``read_embedded_result`` 以字典形式返回已检查的文档。它不重建 ``EmbeddedSQDResult``。数组为嵌套列表。对于下列文件，读取函数抛出 "
+"``ValueError``："
+
+#: ../../source/user-guide/sqd.rst:536
+msgid "The text is not UTF-8, is not strict JSON or is nested too deeply."
+msgstr "文本不是 UTF-8，不是严格的 JSON，或嵌套过深。"
+
+#: ../../source/user-guide/sqd.rst:537
+msgid "An object has a duplicate key."
+msgstr "某个对象有重复的键。"
+
+#: ../../source/user-guide/sqd.rst:538
+msgid "A number is not finite or is outside the float range."
+msgstr "某个数不是有限值，或超出浮点范围。"
+
+#: ../../source/user-guide/sqd.rst:539
+msgid "A required field is missing, or a schema version is unknown."
+msgstr "缺少必需字段，或 schema 版本未知。"
+
+#: ../../source/user-guide/sqd.rst:540
+msgid "The integral choice is invalid, or an SQD input is null for an SQD run."
+msgstr "积分选择无效，或 SQD 运行的某个 SQD 输入为空值。"
+
+#: ../../source/user-guide/sqd.rst:541
+msgid "A null value has no reason, or a reason belongs to a value that is not null."
+msgstr "某个空值没有原因，或某个原因对应的值不是空值。"
+
+#: ../../source/user-guide/sqd.rst:543
+msgid ""
+"The check accepts additional fields. It does not check the types of all values, and it does not "
+"compare fields that occur twice, such as ``solver`` and ``input.solver``."
+msgstr "检查接受多余的字段。它不检查所有值的类型，也不比较出现两次的字段，例如 ``solver`` 与 ``input.solver``。"
+
+#: ../../source/user-guide/sqd.rst:547
+msgid ""
+"``write_embedded_result`` applies the same check before it writes. If the function raises an "
+"exception, an existing file at the path keeps its content."
+msgstr "``write_embedded_result`` 在写入之前执行同样的检查。如果该函数抛出异常，该路径上已有的文件保留原内容。"
 
 #~ msgid ""
 #~ "All solver arms share the same active span, "

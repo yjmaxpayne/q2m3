@@ -25,6 +25,7 @@
 > - 环境模型：新模块 `q2m3.environment` 描述溶剂物种、放置的分子与 PE 参数。包内附带一组 LGPL-3.0 的 PE 水参数。
 > - 标定示例：吡啶与一个水分子（S66 #18，HF/6-31G\*）中，PE 回收超分子弛豫能的 0.675，点电荷回收 0.118。
 >   见 [`pe_water_calibration.py`](examples/sqd/pe_water_calibration.py)。
+> - 尚未发布，仅源码检出可用：`run_sqd_embedded` 可选密度拟合，嵌入结果可以按带版本的 JSON 写出和读回。
 >
 > 全部结果均为经典模拟。已知限制见 [SQD 指南](https://yjmaxpayne.github.io/q2m3/zh_CN/user-guide/sqd.html)。
 

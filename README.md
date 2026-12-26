@@ -29,6 +29,8 @@
 > - Calibration example: for pyridine with one water (S66 #18, HF/6-31G\*), PE recovers 0.675 of
 >   the supermolecular relaxation energy and point charges recover 0.118. See
 >   [`pe_water_calibration.py`](examples/sqd/pe_water_calibration.py).
+> - Unreleased, source checkout only: `run_sqd_embedded` accepts optional density fitting, and
+>   embedded results can be written and read as versioned JSON.
 >
 > All results are classical simulations. The
 > [SQD guide](https://yjmaxpayne.github.io/q2m3/user-guide/sqd.html) lists the known limits.

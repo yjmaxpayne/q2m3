@@ -134,7 +134,10 @@ tier, downgrade reason and warnings beside the reference energy.
    * - ``timings_s``
      - s
      - Required geometry/integrals/ccsd/prepare/sample/diagonalize/reference/comparison/total keys.
-       Unexecuted stages are absent with reasons, not fabricated zero timings
+       Unexecuted stages are absent with reasons, not fabricated zero timings.
+       Results of ``run_sqd_embedded`` add three optional keys: ``worker_start``,
+       ``assemble`` and ``result_return``. Their geometry and integrals values are
+       absent with the reason ``executed_by_caller``
    * - ``null_reasons``
      - mapping
      - Required reasons for missing values, including ``reference_only``, ``not_applicable`` or the

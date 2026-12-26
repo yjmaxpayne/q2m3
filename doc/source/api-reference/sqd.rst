@@ -33,7 +33,31 @@ The ``active`` argument takes an ``ActiveSpaceSpec`` from
 .. autoclass:: q2m3.interfaces.embedded_frame.ActiveSpaceSpec
    :members: contiguous, avas
 
+The ``integrals`` argument takes an ``IntegralSpec`` from the same module. The
+default is ``IntegralSpec.exact()``. See :doc:`/user-guide/sqd` for the measured
+domain and the memory limits of density fitting.
+
+.. autoclass:: q2m3.interfaces.embedded_frame.IntegralSpec
+   :members: exact, density_fitting
+
 .. autoclass:: q2m3.sqd.embedded.EmbeddedSQDResult
+
+Embedded Result Documents
+-------------------------
+
+Import these names from ``q2m3.sqd.embedded_contract``. The functions convert an
+``EmbeddedSQDResult`` to an ``embedded.result.v1`` document and check it. The reader
+returns the document, not a result object.
+
+.. autoclass:: q2m3.sqd.embedded_contract.EmbeddedInput
+
+.. autofunction:: q2m3.sqd.embedded_contract.embedded_document
+
+.. autofunction:: q2m3.sqd.embedded_contract.check_embedded_document
+
+.. autofunction:: q2m3.sqd.embedded_contract.write_embedded_result
+
+.. autofunction:: q2m3.sqd.embedded_contract.read_embedded_result
 
 Configuration Contracts
 -----------------------

@@ -50,12 +50,13 @@ The diagram shows their main computational dependencies.
    * - ``q2m3.fragments``
      - Fragment inputs, counterpoise subsystems, active spaces, interaction energies, and reports.
    * - ``q2m3.sqd``
-     - LUCJ sampling, subspace solvers, reference tiers, input provenance, and resource guards.
+     - LUCJ sampling, subspace solvers, reference tiers, input provenance, resource guards,
+       and versioned documents of embedded results.
    * - ``q2m3.core``
      - QPE circuits, QM/MM orchestration, RDMs, quantum resource estimates, and device selection.
    * - ``q2m3.interfaces``
      - Chemistry conversion, fixed-MO embedding, the cppe polarizable-embedding adapter,
-       embedding frames, and density matrices.
+       embedding frames with exact or fitted integrals, and density matrices.
    * - ``q2m3.environment``
      - Solvent species, placed molecules, PE parameters, and the MM environment model.
    * - ``q2m3.solvation``
@@ -178,7 +179,8 @@ The geometry entry constructs a vacuum RHF frame, active-space integrals, and a 
 The integral entry accepts those data with an authenticated ``IntegralContext`` and ``CCSDSeed``.
 Fragments uses the integral entry with its AVAS-selected subsystem Hamiltonians.
 The embedded entry ``run_sqd_embedded`` builds a vacuum or relaxed frame in an MM environment.
-It repeats the active-space solve until the QM density and the environment response are self-consistent.
+The frame holds the integrals that do not depend on the environment, so the loop steps share them.
+The embedded entry repeats the active-space solve until the QM density and the environment response are self-consistent.
 The geometry and integral entries share the SQD executor.
 With ``solver="sqd"``, the embedded entry calls the same executor.
 

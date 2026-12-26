@@ -47,6 +47,7 @@
     "_modules/q2m3/sqd/ansatz.html",
     "_modules/q2m3/sqd/config.html",
     "_modules/q2m3/sqd/embedded.html",
+    "_modules/q2m3/sqd/embedded_contract.html",
     "_modules/q2m3/sqd/exceptions.html",
     "_modules/q2m3/sqd/integrals.html",
     "_modules/q2m3/sqd/orchestrator.html",

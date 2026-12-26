@@ -16,16 +16,16 @@
 [![Catalyst](https://img.shields.io/badge/Catalyst-%3E%3D0.14.0-01A982)](https://github.com/PennyLaneAI/catalyst)
 [![PySCF](https://img.shields.io/badge/PySCF-%3E%3D2.0.0-blue)](https://pyscf.org/)
 
-> **v0.5.0 更新亮点**
+> **v0.6.0 更新亮点**
 >
-> - 自洽嵌入 SQD：`q2m3.sqd.run_sqd_embedded` 在 MM 环境中求解 SQD 活性空间，迭代至 QM 密度与环境响应自洽。
->   `model="point_charge"` 使用固定 MM 电荷，`model="pe"` 经 cppe 使用极化嵌入（PE）。QM 区可以包含多个分子。
-> - SQD 蒙特卡洛支持 PE：`SQDSolvationConfig` 接受 `model`、`frame` 与 `solvent`。
->   `q2m3.solvation.ensemble` 把独立种子合并为系综统计。
-> - 环境模型：新模块 `q2m3.environment` 描述溶剂物种、放置的分子与 PE 参数。包内附带一组 LGPL-3.0 的 PE 水参数。
-> - 标定示例：吡啶与一个水分子（S66 #18，HF/6-31G\*）中，PE 回收超分子弛豫能的 0.675，点电荷回收 0.118。
->   见 [`pe_water_calibration.py`](examples/sqd/pe_water_calibration.py)。
-> - 尚未发布，仅源码检出可用：`run_sqd_embedded` 可选密度拟合，嵌入结果可以按带版本的 JSON 写出和读回。
+> - `run_sqd_embedded` 默认使用精确积分。
+>   传入 `integrals=IntegralSpec.density_fitting()` 可启用密度拟合。
+>   无可极化位点时，密度拟合最多支持 438 个原子轨道。
+>   计算还需通过内存检查。
+> - 每帧复用真空积分。分阶段计时可帮助定位耗时步骤。
+> - `write_embedded_result` 写出带版本号的 JSON 记录。
+>   `read_embedded_result` 读取并检查记录。
+>   记录包含输入、资源范围、误差项和软件包版本。
 >
 > 全部结果均为经典模拟。已知限制见 [SQD 指南](https://yjmaxpayne.github.io/q2m3/zh_CN/user-guide/sqd.html)。
 

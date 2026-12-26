@@ -16,21 +16,14 @@
 [![Catalyst](https://img.shields.io/badge/Catalyst-%3E%3D0.14.0-01A982)](https://github.com/PennyLaneAI/catalyst)
 [![PySCF](https://img.shields.io/badge/PySCF-%3E%3D2.0.0-blue)](https://pyscf.org/)
 
-> **v0.5.0 highlights**
+> **v0.6.0 highlights**
 >
-> - Self-consistent embedded SQD: `q2m3.sqd.run_sqd_embedded` solves an SQD active space in an MM
->   environment until the QM density and the environment response are self-consistent.
->   `model="point_charge"` uses fixed MM charges. `model="pe"` uses polarizable embedding (PE)
->   through cppe. QM regions can hold more than one molecule.
-> - PE in SQD Monte Carlo: `SQDSolvationConfig` accepts `model`, `frame` and `solvent`.
->   `q2m3.solvation.ensemble` combines independent seeds into ensemble statistics.
-> - Environment model: the new `q2m3.environment` module holds solvent species, placed molecules
->   and PE parameters. It ships one PE water parameter set under LGPL-3.0.
-> - Calibration example: for pyridine with one water (S66 #18, HF/6-31G\*), PE recovers 0.675 of
->   the supermolecular relaxation energy and point charges recover 0.118. See
->   [`pe_water_calibration.py`](examples/sqd/pe_water_calibration.py).
-> - Unreleased, source checkout only: `run_sqd_embedded` accepts optional density fitting, and
->   embedded results can be written and read as versioned JSON.
+> - `run_sqd_embedded` still uses exact integrals by default.
+>   Pass `integrals=IntegralSpec.density_fitting()` to enable density fitting.
+>   The fitted calculation supports up to 438 atomic orbitals without polarizable sites, subject to memory checks.
+> - Each frame now reuses its vacuum integrals. Stage timings show where the calculation spends time.
+> - Use `write_embedded_result` and `read_embedded_result` to save and check versioned JSON records.
+>   Each record includes inputs, resource limits, error terms and package versions.
 >
 > All results are classical simulations. The
 > [SQD guide](https://yjmaxpayne.github.io/q2m3/user-guide/sqd.html) lists the known limits.

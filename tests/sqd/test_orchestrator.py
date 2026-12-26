@@ -445,6 +445,84 @@ def test_public_entries_keep_timing_keys_and_reasons(h2_data, entry, mode):
     assert not [key for key in result.diagnostics if key.startswith("_")]
 
 
+POOL_SCRIPT = """
+import json, sys, time
+import ffsim
+import numpy as np
+from q2m3.interfaces.embedded_frame import ActiveSpaceSpec
+from q2m3.molecule import MoleculeConfig
+from q2m3.sqd import embedded, orchestrator
+from q2m3.sqd.config import ReferenceConfig
+
+def h2_run(mode):
+    return orchestrator.run_sqd(
+        ["H", "H"], np.array([[0, 0, 0], [0, 0, 0.74]]), active_electrons=2,
+        active_orbitals=2, reference=ReferenceConfig(wall_budget_s=60), verbose=False, mode=mode,
+    )
+
+def build(solver):
+    h2 = MoleculeConfig("h2", ["H", "H"], [[0.0, 0.0, 0.0], [0.0, 0.0, 0.74]], 0, 2, 2, "sto-3g")
+    return embedded.build_embedded_problem(
+        h2, active=ActiveSpaceSpec.contiguous(2, 2), environment=None, model=None,
+        frame="vacuum", solver=solver,
+    )
+
+def failure(call, *args):
+    start = time.monotonic()
+    try:
+        call(*args)
+    except Exception as error:
+        return [type(error).__name__, str(error), time.monotonic() - start]
+    return ["no error", "", time.monotonic() - start]
+
+frames = []
+build_frame = embedded.build_frame
+embedded.build_frame = lambda *args: frames.append(args) or build_frame(*args)
+if sys.argv[1] == "started":
+    state = ffsim.hartree_fock_state(2, (1, 1))
+    ffsim.apply_diag_coulomb_evolution(state, np.eye(2), 0.1, 2, (1, 1))
+    report = dict(run=failure(h2_run, "full"), build=failure(build, "sqd"), frames=len(frames))
+    report["reference_status"] = h2_run("reference_only").status
+    report["casci_solver"] = build("casci").solver
+else:
+    report = dict(energy=h2_run("full").sqd_energy, solver=build("sqd").solver)
+print(json.dumps(report))
+"""
+
+
+def _pool_report(state):
+    """Run POOL_SCRIPT in a new interpreter: a pool in this process would stop later tests."""
+    process = subprocess.run(
+        [sys.executable, "-c", POOL_SCRIPT, state],
+        cwd=Path(__file__).parents[2],
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert process.returncode == 0, process.stdout + process.stderr
+    return json.loads(process.stdout.splitlines()[-1])
+
+
+def test_started_ffsim_pool_raises_before_work():
+    """A forked worker cannot use the pool of its parent, so the entries must not wait for it."""
+    report = _pool_report("started")
+    for entry in ("run", "build"):
+        kind, message, seconds = report[entry]
+        assert kind == "RuntimeError", report[entry]
+        assert "thread pool" in message and "new process" in message
+        assert seconds < 40  # the wall budget of the run is 60 s
+    assert report["frames"] == 0
+    assert report["reference_status"] == "reference_only"
+    assert report["casci_solver"] == "casci"
+
+
+def test_imported_ffsim_without_pool_runs():
+    """The import alone starts no pool, so it must not block an SQD run."""
+    report = _pool_report("imported")
+    assert report["energy"] == pytest.approx(-1.1372838344885, abs=1e-6)
+    assert report["solver"] == "sqd"
+
+
 THREAD_PROBE = """
 import json, os, pathlib, sys
 import pytest

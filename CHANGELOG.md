@@ -12,6 +12,7 @@
 
 ### Fix
 
+- **sqd**: raise an error when a started ffsim thread pool would block the SQD worker
 - **sqd**: close review findings in embedded density fitting
 
 ### Perf

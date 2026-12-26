@@ -21,6 +21,11 @@ The public supervisor requires Linux x86_64 because it uses ``/proc`` and
 ``multiprocessing`` with ``fork``. The supervisor rejects other platforms before
 execution.
 
+A direct ffsim simulation can start a thread pool in your process. A forked SQD
+worker cannot use that pool. A full SQD run then raises ``RuntimeError`` after about
+10 seconds. Run SQD in a new process, or before the first direct ffsim simulation.
+Reference-only runs do not use ffsim, so this limit does not apply to them.
+
 The ``sqd`` extra installs ffsim and qiskit-addon-sqd.
 Catalyst is optional. Use ``uv.lock`` to reproduce the dependency versions.
 

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.5.1.dev17+g968cac293.d20261226\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-26 20:47+0800\n"
-"PO-Revision-Date: 2026-12-26 12:48+0000\n"
+"POT-Creation-Date: 2026-12-26 22:27+0800\n"
+"PO-Revision-Date: 2026-12-26 14:27+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -130,6 +130,10 @@ msgstr "内存分配量或观测到的进程 RSS 达到上限。"
 #: of q2m3.sqd.orchestrator.run_sqd:24 q2m3.sqd.orchestrator.run_sqd_from_integrals:20
 msgid "The total shared deadline expires."
 msgstr "共享的总执行时限到期。"
+
+#: of q2m3.sqd.orchestrator.run_sqd:25 q2m3.sqd.orchestrator.run_sqd_from_integrals:21
+msgid "ffsim already started its thread pool in this process."
+msgstr "ffsim 已在本进程中启动线程池。"
 
 #: ../../source/api-reference/sqd.rst of q2m3.interfaces.embedded_frame.ActiveSpaceSpec.avas
 #: q2m3.interfaces.embedded_frame.ActiveSpaceSpec.contiguous
@@ -324,6 +328,10 @@ msgstr "SQD 工作进程超出墙钟预算。"
 #: of q2m3.sqd.embedded.run_sqd_embedded:29
 msgid "The SQD worker exceeds the memory budget."
 msgstr "SQD 工作进程超出内存预算。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:30
+msgid "``solver=\"sqd\"``, and ffsim already started its thread pool in     this process."
+msgstr "``solver=\"sqd\"``，且 ffsim 已在本进程中启动线程池。"
 
 #: ../../source/api-reference/sqd.rst:30
 msgid "The ``active`` argument takes an ``ActiveSpaceSpec`` from ``q2m3.interfaces.embedded_frame``."

@@ -61,7 +61,7 @@ from q2m3.sqd.exceptions import (
     SubspaceDomainError,
 )
 from q2m3.sqd.integrals import _frame_id, hamiltonian_id
-from q2m3.sqd.orchestrator import _EXECUTION_END, _execute, _run
+from q2m3.sqd.orchestrator import _EXECUTION_END, _check_fork_safety, _execute, _run
 from q2m3.sqd.reference import _rss_mb, run_reference
 from q2m3.sqd.resources import HARD_RSS_MB, guard_allocation
 
@@ -306,6 +306,8 @@ def build_embedded_problem(
             estimated tensor must also fit in 80% of its budget.
             Checked before any SCF or integral allocation. Also raised after the
             SCF, when PySCF stored the fitted tensor on disk.
+        RuntimeError: ``solver="sqd"``, and ffsim already started its thread pool in
+            this process. Checked before the SCF.
     """
     from pyscf import gto, qmmm, scf
 
@@ -335,6 +337,8 @@ def build_embedded_problem(
     box = _check_resource_domain(mol.nao, n_sites, integrals.method)
     if integrals.auxbasis is not None:
         _check_fitting_memory(mol, integrals.auxbasis, solver, reference)
+    if solver == "sqd":
+        _check_fork_safety()
     coords = charges = None
     delta_nuclear = 0.0
     if model == "point_charge":
@@ -1155,6 +1159,8 @@ def run_sqd_embedded(
             or PySCF stored the fitted tensor on disk.
         ReferenceTimeoutError: The SQD worker exceeds the wall budget.
         ResourceLimitError: The SQD worker exceeds the memory budget.
+        RuntimeError: ``solver="sqd"``, and ffsim already started its thread pool in
+            this process.
     """
     start = time.perf_counter()
     if model == "pe":

@@ -302,7 +302,8 @@ def build_embedded_problem(
         ResourceModelDomainError: The AO and PE site counts are outside the measured
             domain of the integral method, or the process tree RSS reaches 12288 MB.
             With density fitting, the RSS includes the estimated increment of the
-            frame, and SQD uses the lower cap of its reference configuration.
+            frame, and SQD uses the lower cap of its reference configuration. The
+            estimated tensor must also fit in 80% of its budget.
             Checked before any SCF or integral allocation. Also raised after the
             SCF, when PySCF stored the fitted tensor on disk.
     """
@@ -1149,7 +1150,9 @@ def run_sqd_embedded(
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles.
         ImportError: ``model="pe"`` and the polarizable-embedding backend is missing.
         ResourceModelDomainError: The AO and PE site counts are outside the measured
-            domain, or the process tree RSS reaches 12288 MB.
+            domain of the integral method. Exact integrals: the process tree RSS
+            reaches 12288 MB. Density fitting: the estimated memory exceeds a limit,
+            or PySCF stored the fitted tensor on disk.
         ReferenceTimeoutError: The SQD worker exceeds the wall budget.
         ResourceLimitError: The SQD worker exceeds the memory budget.
     """

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.5.1.dev17+g968cac293.d20261226\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-26 20:39+0800\n"
-"PO-Revision-Date: 2026-12-26 12:39+0000\n"
+"POT-Creation-Date: 2026-12-26 20:47+0800\n"
+"PO-Revision-Date: 2026-12-26 12:48+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -357,26 +357,34 @@ msgid "``fragments/sqd_stage.py``, ``fragments/_sqd_child.py``, ``sqd/transport.
 msgstr "``fragments/sqd_stage.py``, ``fragments/_sqd_child.py``, ``sqd/transport.py``"
 
 #: ../../source/architecture.rst:210
+msgid "Embedded SQD workflow, frames, and result documents"
+msgstr "嵌入 SQD 工作流、框架与结果文档"
+
+#: ../../source/architecture.rst:211
+msgid "``sqd/embedded.py``, ``interfaces/embedded_frame.py``, ``sqd/embedded_contract.py``"
+msgstr "``sqd/embedded.py``, ``interfaces/embedded_frame.py``, ``sqd/embedded_contract.py``"
+
+#: ../../source/architecture.rst:212
 msgid "Results, imported references, and reports"
 msgstr "结果、导入参考与报告"
 
-#: ../../source/architecture.rst:211
+#: ../../source/architecture.rst:213
 msgid "``fragments/result.py``, ``fragments/importers.py``, ``fragments/report.py``"
 msgstr "``fragments/result.py``, ``fragments/importers.py``, ``fragments/report.py``"
 
-#: ../../source/architecture.rst:212
+#: ../../source/architecture.rst:214
 msgid "Resource estimates"
 msgstr "资源估算"
 
-#: ../../source/architecture.rst:213
+#: ../../source/architecture.rst:215
 msgid "``fragments/resources.py``, ``core/resource_estimation.py``, ``sqd/resources.py``"
 msgstr "``fragments/resources.py``, ``core/resource_estimation.py``, ``sqd/resources.py``"
 
-#: ../../source/architecture.rst:214
+#: ../../source/architecture.rst:216
 msgid "QPE and solvation entry points"
 msgstr "QPE 与溶剂化入口"
 
-#: ../../source/architecture.rst:215
+#: ../../source/architecture.rst:217
 msgid "``core/quantum_qmmm.py``, ``solvation/orchestrator.py``"
 msgstr "``core/quantum_qmmm.py``, ``solvation/orchestrator.py``"
 

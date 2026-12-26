@@ -207,6 +207,8 @@ Paths below are relative to ``src/q2m3``.
      - ``fragments/integrals.py``, ``fragments/references.py``
    * - SQD child process and transport
      - ``fragments/sqd_stage.py``, ``fragments/_sqd_child.py``, ``sqd/transport.py``
+   * - Embedded SQD workflow, frames, and result documents
+     - ``sqd/embedded.py``, ``interfaces/embedded_frame.py``, ``sqd/embedded_contract.py``
    * - Results, imported references, and reports
      - ``fragments/result.py``, ``fragments/importers.py``, ``fragments/report.py``
    * - Resource estimates

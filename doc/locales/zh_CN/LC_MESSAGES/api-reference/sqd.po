@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.5.1.dev17+g968cac293.d20261226\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-26 20:39+0800\n"
-"PO-Revision-Date: 2026-12-26 12:39+0000\n"
+"POT-Creation-Date: 2026-12-26 20:47+0800\n"
+"PO-Revision-Date: 2026-12-26 12:48+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -312,9 +312,10 @@ msgstr "``model=\"pe\"`` 且缺少极化嵌入后端时。"
 
 #: of q2m3.sqd.embedded.run_sqd_embedded:27
 msgid ""
-"The AO and PE site counts are outside the measured     domain, or the process tree RSS reaches "
-"12288 MB."
-msgstr "AO 数与 PE 位点数超出实测域，或进程树 RSS 达到 12288 MB。"
+"The AO and PE site counts are outside the measured     domain of the integral method. Exact "
+"integrals: the process tree RSS     reaches 12288 MB. Density fitting: the estimated memory "
+"exceeds a limit,     or PySCF stored the fitted tensor on disk."
+msgstr "AO 数与 PE 位点数超出该积分方法的实测域。精确积分：进程树 RSS 达到 12288 MB。密度拟合：估计内存超出某个限制，或 PySCF 把拟合张量存到了磁盘。"
 
 #: of q2m3.sqd.embedded.run_sqd_embedded:28
 msgid "The SQD worker exceeds the wall budget."
@@ -1367,8 +1368,8 @@ msgid "A run exceeds its allowed resource budget."
 msgstr "运行超出允许的资源预算。"
 
 #: of q2m3.sqd.exceptions.ResourceModelDomainError:1
-msgid "No calibrated resource bound applies to the requested operation."
-msgstr "没有适用于所请求操作的已校准资源上界。"
+msgid "No calibrated or measured resource bound permits the requested operation."
+msgstr "没有允许所请求操作的已校准或实测资源上界。"
 
 #: of q2m3.sqd.exceptions.CCSDConvergenceError:1
 msgid "The ansatz seed did not converge."
@@ -1440,3 +1441,12 @@ msgstr "cppe 没有使环境的诱导偶极矩收敛。"
 #~ "The arguments are not a legal combination, or"
 #~ "     ``report_frame_loss`` is True for ``model=None``."
 #~ msgstr "参数组合不合法时；或 ``model=None`` 时 ``report_frame_loss`` 为 True。"
+
+#~ msgid ""
+#~ "The AO and PE site counts are outside the "
+#~ "measured     domain, or the process tree RSS reaches"
+#~ " 12288 MB."
+#~ msgstr "AO 数与 PE 位点数超出实测域，或进程树 RSS 达到 12288 MB。"
+
+#~ msgid "No calibrated resource bound applies to the requested operation."
+#~ msgstr "没有适用于所请求操作的已校准资源上界。"

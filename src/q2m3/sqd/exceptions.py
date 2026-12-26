@@ -6,7 +6,7 @@ class ResourceLimitError(RuntimeError):
 
 
 class ResourceModelDomainError(ResourceLimitError):
-    """No calibrated resource bound applies to the requested operation."""
+    """No calibrated or measured resource bound permits the requested operation."""
 
 
 class CCSDConvergenceError(RuntimeError):

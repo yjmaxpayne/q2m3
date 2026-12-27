@@ -138,10 +138,12 @@ known-third-party = ["pyscf", "pennylane", "numpy", "scipy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
+# Serial by default. Each xdist worker can fork SQD children, so "-n auto" can use all
+# memory when several pytest runs start together. Pass "-n 2" to run in parallel.
 addopts = [
     "--verbose",
     "-n",
-    "auto",
+    "0",
     "--dist",
     "loadfile",
     "--cov=src/q2m3",

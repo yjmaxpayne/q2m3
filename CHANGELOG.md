@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.1 (2026-12-28)
+
+### Fix
+
+- **sqd**: end forked workers when their parent ends
+
 ## v0.6.0 (2026-12-27)
 
 ### Feat

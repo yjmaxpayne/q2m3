@@ -41,12 +41,9 @@ keywords:
   - PennyLane
   - EFTQC
 license: MIT
-version: 0.6.0
-date-released: "2026-12-27"
+version: 0.6.1
+date-released: "2026-12-28"
 identifiers:
   - type: doi
     value: 10.5281/zenodo.20114945
     description: Concept DOI for all q2m3 versions on Zenodo
-  - type: doi
-    value: 10.5281/zenodo.25672165
-    description: Version-specific DOI for q2m3 v0.6.0

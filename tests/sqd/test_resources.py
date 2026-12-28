@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -152,6 +153,20 @@ def test_runtime_profile_and_version_mismatch_rejected():
         resources.load_resource_model(versions=artifact["versions"], profile={"shots": 500_000})
     with pytest.raises(ResourceModelDomainError, match="dependency versions differ"):
         resources.load_resource_model(versions={"ffsim": "0.0.1"})
+
+
+def test_sqd_extra_pins_the_calibrated_versions():
+    """With an open requirement, pip can select versions that the resource model rejects."""
+    calibrated = json.loads(
+        Path(resources.__file__).with_name("resource_calibration.json").read_text()
+    )["versions"]
+    del calibrated["pennylane-catalyst"]  # the catalyst extra installs it
+    # PennyLane 0.44.0 imports gast without a declared dependency. This release installs it.
+    pins = calibrated | {"diastatic-malt": "2.15.2"}
+    config = tomllib.loads((Path(__file__).parents[2] / "pyproject.toml").read_text())
+    assert set(config["project"]["optional-dependencies"]["sqd"]) == {
+        f"{name}=={version}" for name, version in pins.items()
+    }
 
 
 @pytest.mark.parametrize(

@@ -34,7 +34,7 @@ from q2m3.sqd.diagonalize import diagonalize_samples
 from q2m3.sqd.exceptions import ReferenceNumericalError, ReferenceTimeoutError, ResourceLimitError
 from q2m3.sqd.integrals import build_integrals
 from q2m3.sqd.observables import run_comparisons
-from q2m3.sqd.reference import _rss_mb, _tree_pids, run_reference
+from q2m3.sqd.reference import _end_with_parent, _rss_mb, _tree_pids, run_reference
 from q2m3.sqd.resources import guard_allocation, load_resource_model
 from q2m3.sqd.result import SQDResult
 from q2m3.sqd.sampling import FfsimSampler
@@ -82,7 +82,9 @@ def _supervise(function, args, kwargs, *, deadline, cap, finalize=None):
     """
     ctx = multiprocessing.get_context("fork")
     receiver, sender = ctx.Pipe(duplex=False)
-    process = ctx.Process(target=_worker, args=(sender, function, args, kwargs))
+    process = ctx.Process(
+        target=_end_with_parent, args=(os.getpid(), _worker, sender, function, args, kwargs)
+    )
     peak = _rss_mb(os.getpid())
     if peak >= cap:
         receiver.close()
@@ -177,7 +179,9 @@ def _check_fork_safety():
     """
     if "ffsim" not in sys.modules:
         return
-    probe = multiprocessing.get_context("fork").Process(target=_pool_operation, daemon=True)
+    probe = multiprocessing.get_context("fork").Process(
+        target=_end_with_parent, args=(os.getpid(), _pool_operation), daemon=True
+    )
     probe.start()
     probe.join(_FORK_PROBE_S)
     blocked = probe.is_alive()

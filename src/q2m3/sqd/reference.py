@@ -19,6 +19,9 @@ from q2m3.sqd.config import CCSDSeed, IntegralContext, ReferenceConfig, Tier, va
 from q2m3.sqd.exceptions import BaselineUnavailableError
 from q2m3.sqd.result import ReferenceAttempt, ReferenceResult
 
+# prctl option: deliver a signal to this process when the thread that forked it exits.
+_PR_SET_PDEATHSIG = 1
+
 _METHODS = {
     "T0": ("exact_casci",),
     "T1": ("selected_ci_pyscf",),
@@ -538,6 +541,26 @@ def _worker(connection, solver, args, kwargs):
         connection.close()
 
 
+def _end_with_parent(parent_pid, worker, *args):
+    """Run ``worker`` in a forked child that the kernel kills when the parent ends.
+
+    A signal can end the parent before its ``finally`` block kills the child. The child
+    would then compute on, and wait forever to send a result that is larger than the
+    pipe. To close the read end in the child is not enough: a child that another thread
+    forked can hold a copy of it.
+    """
+    import ctypes
+    import os
+    import signal
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(_PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "prctl(PR_SET_PDEATHSIG) failed")
+    # The parent can end before the subscription. The child then has another parent.
+    if os.getppid() == parent_pid:
+        worker(*args)
+
+
 def _supervise(solver, args, kwargs, deadline, rss_cap):
     import multiprocessing
     import os
@@ -552,7 +575,9 @@ def _supervise(solver, args, kwargs, deadline, rss_cap):
 
     ctx = multiprocessing.get_context("fork")
     receiver, sender = ctx.Pipe(duplex=False)
-    process = ctx.Process(target=_worker, args=(sender, solver, args, kwargs))
+    process = ctx.Process(
+        target=_end_with_parent, args=(os.getpid(), _worker, sender, solver, args, kwargs)
+    )
     start, peak = monotonic(), _rss_mb(os.getpid())
     if peak >= rss_cap:
         raise ResourceLimitError("Reference parent already reaches RSS cap")

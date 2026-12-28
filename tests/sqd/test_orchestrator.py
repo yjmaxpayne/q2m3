@@ -4,11 +4,15 @@ import importlib
 import json
 import multiprocessing
 import os
+import signal
 import subprocess
 import sys
-from dataclasses import replace
+import threading
+from contextlib import nullcontext, suppress
+from dataclasses import dataclass, replace
 from pathlib import Path
 from time import monotonic, sleep
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -267,6 +271,170 @@ def test_timeout_terminates_descendant_in_another_session(tmp_path):
         sleep(0.01)
     else:
         pytest.fail("detached grandchild survived deadline cancellation")
+
+
+@dataclass(frozen=True)
+class _LargeResult:
+    """Worker result that does not fit in a Linux pipe (64 KiB)."""
+
+    data: bytes = b"x" * 1_000_000
+    warnings: tuple[str, ...] = ()
+
+
+def _supervise_sleeper(where, log):
+    """Supervise workers that log their pid, sleep, and return a large result."""
+    from q2m3.sqd import reference
+
+    engine = mod()
+    # The transport rebuilds only records that q2m3.sqd defines.
+    _LargeResult.__module__, engine._LargeResult = engine.__name__, _LargeResult
+
+    def work(inner=lambda: sleep(1)):
+        with open(log, "a") as stream:
+            stream.write(f"{os.getpid()}\n")
+        inner()
+        return _LargeResult()
+
+    def supervise_reference():
+        solver = SimpleNamespace(solve=work)
+        result, *_ = reference._supervise(solver, (), {}, monotonic() + 60, 1e6)
+        assert result.data == _LargeResult().data
+
+    def supervise_orchestrator(*args):
+        result, _ = engine._supervise(work, args, {}, deadline=monotonic() + 60, cap=1e6)
+        assert result.data == _LargeResult().data  # the worker adds its own warnings
+
+    def supervise_from_two_threads():
+        # Both pipes exist before either fork, so each worker inherits the pipe of the other.
+        barrier, forked = threading.Barrier(2, timeout=10), threading.Event()
+        calls, rss_mb = threading.local(), engine._rss_mb
+
+        def rss_after_both_pipes(pid):
+            # The supervisor makes its first call before its fork, and its second call after it.
+            calls.count = getattr(calls, "count", 0) + 1
+            if calls.count == 1 and barrier.wait():
+                forked.wait(10)  # the filelock package rejects two forks at the same time
+            elif calls.count == 2:
+                forked.set()
+            return rss_mb(pid)
+
+        engine._rss_mb = rss_after_both_pipes
+        other = threading.Thread(target=supervise_orchestrator)
+        other.start()
+        supervise_orchestrator()
+        other.join()
+
+    def probe_blocked_pool():
+        # A started ffsim pool makes the probe wait forever. A long sleep stands for that.
+        engine._pool_operation = lambda: work(lambda: sleep(60))
+        sys.modules.setdefault("ffsim", None)
+        engine._check_fork_safety()
+
+    {
+        "orchestrator": supervise_orchestrator,
+        "reference": supervise_reference,
+        "nested": lambda: supervise_orchestrator(supervise_reference),
+        "threads": supervise_from_two_threads,
+        "probe": probe_blocked_pool,
+    }[where]()
+
+
+def _is_running(pid):
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    return state not in "ZX"  # a zombie shows X for a moment while its parent reaps it
+
+
+@pytest.mark.parametrize(
+    ("where", "workers", "signum"),
+    [
+        ("orchestrator", 1, signal.SIGKILL),
+        ("orchestrator", 1, signal.SIGTERM),
+        ("reference", 1, signal.SIGKILL),
+        ("reference", 1, signal.SIGTERM),
+        ("nested", 2, signal.SIGKILL),
+        ("threads", 2, signal.SIGKILL),
+        ("probe", 1, signal.SIGKILL),
+    ],
+)
+def test_worker_ends_when_a_signal_ends_its_parent(tmp_path, where, workers, signum):
+    log, pids = tmp_path / "workers.pid", []
+    log.touch()
+    parent = multiprocessing.get_context("fork").Process(
+        target=_supervise_sleeper, args=(where, log)
+    )
+    parent.start()
+    try:
+        deadline = monotonic() + 20
+        while len(pids) < workers and monotonic() < deadline:
+            sleep(0.01)
+            pids = [int(pid) for pid in log.read_text().split()]
+        assert len(pids) == workers
+        os.kill(parent.pid, signum)
+        parent.join()
+        assert parent.exitcode == -signum  # the signal ended it, so no finally block ran
+        deadline = monotonic() + 5
+        while any(map(_is_running, pids)) and monotonic() < deadline:
+            sleep(0.01)
+        assert not [pid for pid in pids if _is_running(pid)]
+    finally:
+        parent.kill()
+        parent.join()
+        for pid in filter(_is_running, pids):
+            with suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+
+
+@pytest.mark.parametrize("where", ["orchestrator", "reference", "nested", "threads"])
+def test_large_result_returns_when_no_signal_arrives(tmp_path, where):
+    log = tmp_path / "workers.pid"
+    log.touch()
+    parent = multiprocessing.get_context("fork").Process(
+        target=_supervise_sleeper, args=(where, log)
+    )
+    parent.start()
+    try:
+        parent.join(30)
+        assert parent.exitcode == 0
+    finally:
+        parent.kill()
+        parent.join()
+
+
+@pytest.mark.parametrize("parent_is_alive", [True, False])
+def test_worker_runs_only_when_its_parent_is_alive(tmp_path, parent_is_alive):
+    """The parent can end after the fork and before the child subscribes to that event."""
+    from q2m3.sqd.reference import _end_with_parent
+
+    marker = tmp_path / "ran"
+    parent_pid = os.getpid() if parent_is_alive else os.getppid()
+    child = multiprocessing.get_context("fork").Process(
+        target=_end_with_parent, args=(parent_pid, marker.touch)
+    )
+    child.start()
+    child.join()
+    assert marker.exists() == parent_is_alive
+
+
+@pytest.mark.parametrize("status", [0, -1])
+def test_worker_runs_only_when_the_kernel_accepts_the_subscription(monkeypatch, status):
+    """A sandbox can refuse prctl. The worker must then fail, and not run without a guard."""
+    from q2m3.sqd.reference import _end_with_parent
+
+    requests, runs = [], []
+
+    def prctl(*args):  # a real call would subscribe the test process
+        requests.append(args)
+        return status
+
+    monkeypatch.setattr("ctypes.CDLL", lambda *args, **kwargs: SimpleNamespace(prctl=prctl))
+    outcome = pytest.raises(OSError, match="PR_SET_PDEATHSIG") if status else nullcontext()
+    with outcome:
+        _end_with_parent(os.getppid(), runs.append, "ran")
+    assert requests == [(1, signal.SIGKILL, 0, 0, 0)]
+    assert runs == ([] if status else ["ran"])
 
 
 def _allocate_until_killed():

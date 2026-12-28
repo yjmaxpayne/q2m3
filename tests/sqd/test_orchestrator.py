@@ -8,7 +8,7 @@ import signal
 import subprocess
 import sys
 import threading
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from time import monotonic, sleep
@@ -416,6 +416,25 @@ def test_worker_runs_only_when_its_parent_is_alive(tmp_path, parent_is_alive):
     child.start()
     child.join()
     assert marker.exists() == parent_is_alive
+
+
+@pytest.mark.parametrize("status", [0, -1])
+def test_worker_runs_only_when_the_kernel_accepts_the_subscription(monkeypatch, status):
+    """A sandbox can refuse prctl. The worker must then fail, and not run without a guard."""
+    from q2m3.sqd.reference import _end_with_parent
+
+    requests, runs = [], []
+
+    def prctl(*args):  # a real call would subscribe the test process
+        requests.append(args)
+        return status
+
+    monkeypatch.setattr("ctypes.CDLL", lambda *args, **kwargs: SimpleNamespace(prctl=prctl))
+    outcome = pytest.raises(OSError, match="PR_SET_PDEATHSIG") if status else nullcontext()
+    with outcome:
+        _end_with_parent(os.getppid(), runs.append, "ran")
+    assert requests == [(1, signal.SIGKILL, 0, 0, 0)]
+    assert runs == ([] if status else ["ran"])
 
 
 def _allocate_until_killed():

@@ -26,8 +26,8 @@ worker cannot use that pool. A full SQD run then raises ``RuntimeError`` after a
 10 seconds. Run SQD in a new process, or before the first direct ffsim simulation.
 Reference-only runs do not use ffsim, so this limit does not apply to them.
 
-The ``sqd`` extra installs ffsim and qiskit-addon-sqd.
-Catalyst is optional. Use ``uv.lock`` to reproduce the dependency versions.
+The ``sqd`` extra installs ffsim and qiskit-addon-sqd. It pins the versions that the resource model accepts.
+Catalyst is optional. Use ``uv.lock`` to reproduce all other dependency versions.
 
 ``src/q2m3/sqd/resource_calibration.json`` defines the measured resource model and dependency versions.
 The model does not cover other platforms or arbitrary dependency versions.

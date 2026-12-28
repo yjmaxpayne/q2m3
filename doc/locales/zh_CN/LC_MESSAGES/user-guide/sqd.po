@@ -55,9 +55,10 @@ msgstr "直接运行 ffsim 模拟可能在你的进程中启动线程池。fork 
 
 #: ../../source/user-guide/sqd.rst:29
 msgid ""
-"The ``sqd`` extra installs ffsim and qiskit-addon-sqd. Catalyst is optional. Use ``uv.lock`` to "
-"reproduce the dependency versions."
-msgstr "``sqd`` extra 安装 ffsim 和 qiskit-addon-sqd。Catalyst 为可选项。使用 ``uv.lock`` 复现依赖版本。"
+"The ``sqd`` extra installs ffsim and qiskit-addon-sqd. It pins the versions that the resource "
+"model accepts. Catalyst is optional. Use ``uv.lock`` to reproduce all other dependency versions."
+msgstr ""
+"``sqd`` extra 安装 ffsim 和 qiskit-addon-sqd，并固定资源模型接受的版本。Catalyst 为可选项。使用 ``uv.lock`` 复现其他全部依赖版本。"
 
 #: ../../source/user-guide/sqd.rst:32
 msgid ""

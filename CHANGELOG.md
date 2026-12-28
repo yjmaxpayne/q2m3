@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.2 (2026-12-28)
+
+### Fix
+
+- **sqd**: pin the dependency versions of the sqd extra
+
 ## v0.6.1 (2026-12-28)
 
 ### Fix

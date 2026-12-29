@@ -3,7 +3,20 @@
 """TCSIR core. It depends only on the standard library and NumPy."""
 
 from .errors import REASONS, TcsirError
+from .execution import (
+    Codec,
+    Execution,
+    ExecutionRecord,
+    Stage,
+    Step,
+    current_execution,
+    execution_factory,
+    execution_scope,
+    prepare,
+    read_execution,
+)
 from .recipes import canonical, recipe_id, typed
+from .records import Batches, Result, Snapshot, collect, merge_snapshots
 from .reductions import check_closure, merge_reductions
 from .sealed import read_sealed, write_sealed
 from .tensors import (
@@ -25,11 +38,19 @@ from .tensors import (
 
 __all__ = [
     "Axis",
+    "Batches",
+    "Codec",
     "ENERGY_UNITS",
     "EnergyZero",
+    "Execution",
+    "ExecutionRecord",
     "REASONS",
     "Reduction",
+    "Result",
+    "Snapshot",
     "SourceRecord",
+    "Stage",
+    "Step",
     "TcsirError",
     "Tensor",
     "absolute_energies",
@@ -38,8 +59,15 @@ __all__ = [
     "check_axes",
     "check_closure",
     "check_source",
+    "collect",
     "contract",
+    "current_execution",
+    "execution_factory",
+    "execution_scope",
     "merge_reductions",
+    "merge_snapshots",
+    "prepare",
+    "read_execution",
     "read_sealed",
     "read_tensor",
     "recipe_id",

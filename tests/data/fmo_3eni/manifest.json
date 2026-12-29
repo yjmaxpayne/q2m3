@@ -1,0 +1,93 @@
+{
+  "schema": "QMMMIR.FMO.8.v2",
+  "site_order": [
+    "A371",
+    "A372",
+    "A373",
+    "A374",
+    "A375",
+    "A376",
+    "A377",
+    "A378"
+  ],
+  "seed": "seed/outputs/frames.json, frames[0:8], 41-atom models only",
+  "phase": [
+    1,
+    1,
+    1,
+    -1,
+    1,
+    -1,
+    1,
+    1
+  ],
+  "phase_rule": "Cartesian transition dipole, largest absolute component positive, chosen before BIOMT",
+  "product_index": "bit m=1 for excited site m, m=0 is A371 (LSB); edge order i<j",
+  "compressed_index": "|m> maps to 3-bit binary m, most significant bit first",
+  "symmetry": {
+    "A": "strict chain",
+    "image": "A378 replaced by BIOMT 2 with inherited local gap; image independent bath, matched identical bath, imageU closed"
+  },
+  "units": {
+    "G": "Ha",
+    "gap": "cm^-1",
+    "H": "cm^-1",
+    "X": "dimensionless",
+    "mg": "angstrom",
+    "mu": "e a0",
+    "B": "ps^(-1/2)",
+    "L": "ps^-1",
+    "t": "ps"
+  },
+  "convention": "rho vectorized C-order, L[i,j,a,b], pop[t,initial,observed]",
+  "axes": {
+    "G": "edge,feature_i,feature_j",
+    "X": "site,gg/ee/transition,feature",
+    "phi": "site,MM atom",
+    "A": "site,residue",
+    "H": "bra site,ket site",
+    "blocks": "edge,bra pair,ket pair",
+    "L": "(i,j),(a,b)"
+  },
+  "hashes": {
+    "data/A.npz": "d88e895910403838c35fc2dace80e3831a8d0136c76b2f22bb4548878af45555",
+    "data/H_A_cm.csv": "dd99ee27410a39f1f792111329e1bba93b7312f808813c6ce27cce8ef36a8a3f",
+    "data/H_eff_A_cm.csv": "31c5dc9e1599ed14457dfeffd241689fcf4c41b97a115a83b8af081876726a62",
+    "data/H_eff_image_cm.csv": "7c8ba25fc139357a295acb93ee3ebf165c6c53cdb4f06fe1489af9206a6f65c9",
+    "data/H_image_cm.csv": "b1eedc8329cd9593a76792f633be6adace750fa059c2345278d141ad9bf670d1",
+    "data/bath.npz": "f0a135ca3472e220b140772b51d2d82a6f99e9e9e45c3ecc4ef3c7600f14e487",
+    "data/charge.npz": "126774c15c86b2be5cb1829145e8f8e97806df16fe1f5f54e08abf9b496f7d1a",
+    "data/coupling_A.csv": "2d055608be998ebb0a41b83a1e63e4228c16d188123a1a1a96ef9973fef99cbd",
+    "data/coupling_image.csv": "248b6b7a0989c373b634a5f95768002825758ffe25e62b6a63b57ddea85705b1",
+    "data/effective_A.npz": "58c8646fbe8ea1dc9dcbf1813adac69d5c7a806dc683f037ed0a6ef647f8a468",
+    "data/effective_image.npz": "e82aa9ba6e519fbee54ed5dd4084173db97313a433ce41b03a701e9d1fd1b195",
+    "data/evolution_T300.npz": "2acd5e50c483750a238e1c00d030d91345a61d37c4790869da0e2b4383eb8790",
+    "data/evolution_T77.npz": "87d9be1b7eabd7a7276b21c131b435faacbb11c0125084e9490f5685aa708b48",
+    "data/evolution_dipole.npz": "7c427aa64171f28a775c442810e3966fa48f43848375f62dd7f12aadf5289c40",
+    "data/evolution_image.npz": "964da8ef8a14d47bf96d11680034bfa13d5e3dc6ea07eb74b1ee7bc27ed55b5d",
+    "data/evolution_imageU.npz": "fa76fda4db5982bb59f684a5fd886984bec75f6c3fc3097fdaa42cce3a39ce5d",
+    "data/evolution_matched.npz": "fd34f2ab734a4d58ce3a2620256b2ebbc7de32dbf9ed943b69c88cf47aed1cff",
+    "data/evolution_strong.npz": "5dc8084a3099917670263733e3d6bd5b8790262c6721db3676f53e983c5f8291",
+    "data/evolution_unitary.npz": "40a4936e79f101019d9e284ca5e4e75aab91f2b1e6421bcab943faf6f8846f71",
+    "data/evolution_weak.npz": "757aca2839b0257f643be310597aba5da8444782333113c11551029fb8f988ee",
+    "data/evolution_white.npz": "62843c29f66fd52694b3b915091b15918c4ee189b9c27a7c266ef135bdae0966",
+    "data/image.npz": "52d39a3e6e9b2de3df7a693f45f1c535ff3c8460af782e7f01f53d1315ea0b02",
+    "data/neighbour.npz": "7aecb6a5a51dc8d1d498c7631aab9cfb108ce504f2fb26867606616cb5b33eb9",
+    "data/pair_kernel.npz": "7f12d560953328d0019bf5f6b4fc12b621d5758afcf5096a4d977d1ed955514c",
+    "data/pauli_A.csv": "d744990dc4bd503b28a6621ba00c7c5d2382f09f1af872e56d20ff8db774652b",
+    "data/pauli_image.csv": "aec18ba02a8fe797f0d23e805c3e3de13fbf60dd01def8409ec881831b357bb6",
+    "seed/outputs/frames.json": "2bbefd2cdc035019dfde978b0fac6439dc00bbd9477e31e224ac28df3c568f77"
+  },
+  "qubits": {
+    "A": {
+      "items": 36,
+      "max_error_cm": 7.275957614183426e-12,
+      "zero": 24637.13386053654
+    },
+    "image": {
+      "items": 36,
+      "max_error_cm": 7.275957614183426e-12,
+      "zero": 24636.440808005635
+    }
+  }
+}

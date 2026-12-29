@@ -1,0 +1,1052 @@
+{
+ "commit": "3b7e8c6dcc017f508b0f144e791daff03dbc7087",
+ "signature": {
+  "parameters": [
+   {
+    "name": "qm",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "annotation": "MoleculeConfig | Sequence[MoleculeConfig]",
+    "default": null
+   },
+   {
+    "name": "active",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "ActiveSpaceSpec",
+    "default": null
+   },
+   {
+    "name": "environment",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "MMEnvironment | None",
+    "default": null
+   },
+   {
+    "name": "model",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "Literal['point_charge', 'pe'] | None",
+    "default": null
+   },
+   {
+    "name": "frame",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "Literal['vacuum', 'relaxed']",
+    "default": null
+   },
+   {
+    "name": "solver",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "Literal['hf', 'casci', 'sqd']",
+    "default": null
+   },
+   {
+    "name": "report_frame_loss",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "bool",
+    "default": "False"
+   },
+   {
+    "name": "pe_options",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "Mapping[str, Any] | None",
+    "default": "None"
+   },
+   {
+    "name": "lucj",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "Any",
+    "default": "None"
+   },
+   {
+    "name": "reference",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "Any",
+    "default": "None"
+   },
+   {
+    "name": "seed",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "int | None",
+    "default": "None"
+   },
+   {
+    "name": "allow_partial_subspace",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "bool",
+    "default": "False"
+   },
+   {
+    "name": "integrals",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "IntegralSpec",
+    "default": "IntegralSpec(method='exact', auxbasis=None)"
+   },
+   {
+    "name": "cell",
+    "kind": "KEYWORD_ONLY",
+    "annotation": "Any",
+    "default": "None"
+   }
+  ],
+  "returns": "EmbeddedSQDResult"
+ },
+ "result_fields": [
+  "total_energy",
+  "components",
+  "density_in",
+  "density_out",
+  "gamma",
+  "e_solver",
+  "determinants",
+  "determinants_frozen_at",
+  "freeze_sensitivity_ha",
+  "freeze_sensitivity_reason",
+  "sampled_iteration",
+  "environment_polarization_ha",
+  "frame",
+  "frame_source",
+  "frame_loss_ha",
+  "solver",
+  "history",
+  "last_delta_e",
+  "last_delta_d",
+  "single_shot_energy",
+  "single_shot_density",
+  "reference_scf_energy",
+  "active_space",
+  "subspace_dims",
+  "full_subspace",
+  "sqd_result",
+  "parameter_sources",
+  "pe_options",
+  "wall_s",
+  "e_t0",
+  "residual",
+  "baseline_energy",
+  "baseline_tier",
+  "baseline_method",
+  "active_orbitals_lowdin",
+  "timings_s",
+  "schema_version",
+  "units",
+  "input",
+  "resource_domain",
+  "errors",
+  "versions",
+  "null_reasons"
+ ],
+ "exceptions": {
+  "static": {
+   "periodic cell": [
+    "builtins.NotImplementedError",
+    "builtins.RuntimeError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "unknown frame": [
+    "builtins.ValueError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "frame loss without a model": [
+    "builtins.ValueError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "seed without sampling": [
+    "builtins.ValueError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "unknown auxiliary basis": [
+    "builtins.ValueError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "too many orbitals": [
+    "q2m3.sqd.exceptions.ResourceModelDomainError",
+    "q2m3.sqd.exceptions.ResourceLimitError",
+    "builtins.RuntimeError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "partial subspace": [
+    "q2m3.sqd.exceptions.SubspaceDomainError",
+    "builtins.ValueError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "wall budget": [
+    "q2m3.sqd.exceptions.ReferenceTimeoutError",
+    "builtins.TimeoutError",
+    "builtins.OSError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "memory budget": [
+    "q2m3.sqd.exceptions.ResourceLimitError",
+    "builtins.RuntimeError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "frame SCF": [
+    "q2m3.interfaces.polarizable_embedding.FrameConvergenceError",
+    "builtins.RuntimeError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "missing backend": [
+    "builtins.ImportError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "started thread pool": [
+    "builtins.RuntimeError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ]
+  },
+  "pe": {
+   "induced dipoles": [
+    "q2m3.interfaces.polarizable_embedding.InducedDipoleConvergenceError",
+    "builtins.RuntimeError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "frame SCF": [
+    "q2m3.interfaces.polarizable_embedding.FrameConvergenceError",
+    "builtins.RuntimeError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "casci loop": [
+    "q2m3.sqd.exceptions.PELoopConvergenceError",
+    "builtins.RuntimeError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ],
+   "sqd loop": [
+    "q2m3.sqd.exceptions.PELoopConvergenceError",
+    "builtins.RuntimeError",
+    "builtins.Exception",
+    "builtins.BaseException"
+   ]
+  }
+ },
+ "documents": {
+  "point_charge-casci": {
+   "total_energy": "float",
+   "components": {
+    "qm": "float",
+    "electrostatic": "float",
+    "induction": "float"
+   },
+   "density_in": [
+    [
+     "float"
+    ]
+   ],
+   "density_out": [
+    [
+     "float"
+    ]
+   ],
+   "gamma": [
+    [
+     "float"
+    ]
+   ],
+   "e_solver": "float",
+   "determinants": "NoneType",
+   "determinants_frozen_at": "NoneType",
+   "freeze_sensitivity_ha": "NoneType",
+   "freeze_sensitivity_reason": "NoneType",
+   "sampled_iteration": "NoneType",
+   "environment_polarization_ha": "NoneType",
+   "frame": "str",
+   "frame_source": "str",
+   "frame_loss_ha": "NoneType",
+   "solver": "str",
+   "history": [
+    {
+     "energies": [
+      "float"
+     ],
+     "delta_d": [
+      "float"
+     ],
+     "seeds": [
+      "NoneType"
+     ],
+     "set_sizes": [
+      "NoneType"
+     ]
+    }
+   ],
+   "last_delta_e": "NoneType",
+   "last_delta_d": "float",
+   "single_shot_energy": "NoneType",
+   "single_shot_density": "NoneType",
+   "reference_scf_energy": "float",
+   "active_space": [
+    "int",
+    "str"
+   ],
+   "subspace_dims": "NoneType",
+   "full_subspace": "NoneType",
+   "sqd_result": "NoneType",
+   "parameter_sources": {
+    "PE_WATER_PNA6W1": [
+     "str"
+    ]
+   },
+   "pe_options": "NoneType",
+   "wall_s": "float",
+   "e_t0": "NoneType",
+   "residual": "NoneType",
+   "baseline_energy": "NoneType",
+   "baseline_tier": "NoneType",
+   "baseline_method": "NoneType",
+   "active_orbitals_lowdin": [
+    [
+     "float"
+    ]
+   ],
+   "timings_s": {
+    "reference_scf": "float",
+    "vacuum_integrals": "float",
+    "environment_operator": "float",
+    "solver": "float",
+    "exact_reference": "NoneType",
+    "baseline": "NoneType",
+    "environment_polarization": "NoneType"
+   },
+   "schema_version": "str",
+   "units": {
+    "energy": "str",
+    "coordinates": "str",
+    "density": "str",
+    "time": "str"
+   },
+   "input": {
+    "schema_version": "str",
+    "qm": {
+     "name": "str",
+     "symbols": [
+      "str"
+     ],
+     "coords": [
+      [
+       "float"
+      ]
+     ],
+     "charge": "int",
+     "active_electrons": "int",
+     "active_orbitals": "int",
+     "basis": "str"
+    },
+    "active": {
+     "method": "str",
+     "n_electrons": "int",
+     "n_orbitals": "int",
+     "ao_labels": [],
+     "threshold": "float"
+    },
+    "environment": {
+     "molecules": [
+      {
+       "species": {
+        "name": "str",
+        "symbols": [
+         "str"
+        ],
+        "local_coords": [
+         [
+          "float"
+         ]
+        ],
+        "charges": [
+         "float"
+        ],
+        "lj_sigma": [
+         "float"
+        ],
+        "lj_epsilon": [
+         "float"
+        ],
+        "net_charge": "float",
+        "source": "str",
+        "pe": {
+         "multipoles": {
+          "0": [
+           "float"
+          ],
+          "1": [
+           [
+            "float"
+           ]
+          ],
+          "2": [
+           [
+            "float"
+           ]
+          ]
+         },
+         "polarizability": [
+          [
+           "float"
+          ]
+         ],
+         "source": "str"
+        }
+       },
+       "rotation": [
+        [
+         "float"
+        ]
+       ],
+       "origin": [
+        "float"
+       ]
+      }
+     ]
+    },
+    "cell": "NoneType",
+    "model": "str",
+    "frame": "str",
+    "solver": "str",
+    "integrals": {
+     "method": "str",
+     "auxbasis": "NoneType"
+    },
+    "report_frame_loss": "bool",
+    "pe_options": "NoneType",
+    "lucj": "NoneType",
+    "reference": "NoneType",
+    "seed": "NoneType",
+    "allow_partial_subspace": "NoneType"
+   },
+   "resource_domain": [
+    "int"
+   ],
+   "errors": {
+    "solver": "NoneType",
+    "active_space_correlation": "NoneType",
+    "basis": "NoneType",
+    "environment": "NoneType",
+    "sampling": "NoneType",
+    "integral_approximation": "NoneType"
+   },
+   "versions": {
+    "q2m3": "str",
+    "numpy": "str",
+    "scipy": "str",
+    "pyscf": "str"
+   },
+   "null_reasons": {
+    "determinants": "str",
+    "determinants_frozen_at": "str",
+    "freeze_sensitivity_ha": "str",
+    "freeze_sensitivity_reason": "str",
+    "sampled_iteration": "str",
+    "environment_polarization_ha": "str",
+    "frame_loss_ha": "str",
+    "last_delta_e": "str",
+    "single_shot_energy": "str",
+    "single_shot_density": "str",
+    "subspace_dims": "str",
+    "full_subspace": "str",
+    "sqd_result": "str",
+    "pe_options": "str",
+    "e_t0": "str",
+    "residual": "str",
+    "baseline_energy": "str",
+    "baseline_tier": "str",
+    "baseline_method": "str",
+    "input.cell": "str",
+    "input.pe_options": "str",
+    "input.lucj": "str",
+    "input.reference": "str",
+    "input.seed": "str",
+    "input.allow_partial_subspace": "str",
+    "errors.solver": "str",
+    "errors.active_space_correlation": "str",
+    "errors.basis": "str",
+    "errors.environment": "str",
+    "errors.sampling": "str",
+    "errors.integral_approximation": "str",
+    "timings_s.exact_reference": "str",
+    "timings_s.baseline": "str",
+    "timings_s.environment_polarization": "str"
+   }
+  },
+  "pe-casci": {
+   "total_energy": "float",
+   "components": {
+    "qm": "float",
+    "electrostatic": "float",
+    "induction": "float"
+   },
+   "density_in": [
+    [
+     "float"
+    ]
+   ],
+   "density_out": [
+    [
+     "float"
+    ]
+   ],
+   "gamma": [
+    [
+     "float"
+    ]
+   ],
+   "e_solver": "float",
+   "determinants": "NoneType",
+   "determinants_frozen_at": "NoneType",
+   "freeze_sensitivity_ha": "NoneType",
+   "freeze_sensitivity_reason": "NoneType",
+   "sampled_iteration": "NoneType",
+   "environment_polarization_ha": "float",
+   "frame": "str",
+   "frame_source": "str",
+   "frame_loss_ha": "NoneType",
+   "solver": "str",
+   "history": [
+    {
+     "energies": [
+      "float"
+     ],
+     "delta_d": [
+      "float"
+     ],
+     "seeds": [
+      "NoneType"
+     ],
+     "set_sizes": [
+      "NoneType"
+     ]
+    }
+   ],
+   "last_delta_e": "float",
+   "last_delta_d": "float",
+   "single_shot_energy": "float",
+   "single_shot_density": "float",
+   "reference_scf_energy": "float",
+   "active_space": [
+    "int",
+    "str"
+   ],
+   "subspace_dims": "NoneType",
+   "full_subspace": "NoneType",
+   "sqd_result": "NoneType",
+   "parameter_sources": {
+    "PE_WATER_PNA6W1": [
+     "str"
+    ]
+   },
+   "pe_options": "NoneType",
+   "wall_s": "float",
+   "e_t0": "NoneType",
+   "residual": "NoneType",
+   "baseline_energy": "NoneType",
+   "baseline_tier": "NoneType",
+   "baseline_method": "NoneType",
+   "active_orbitals_lowdin": [
+    [
+     "float"
+    ]
+   ],
+   "timings_s": {
+    "reference_scf": "float",
+    "vacuum_integrals": "float",
+    "environment_operator": "float",
+    "solver": "float",
+    "exact_reference": "NoneType",
+    "baseline": "NoneType",
+    "environment_polarization": "float"
+   },
+   "schema_version": "str",
+   "units": {
+    "energy": "str",
+    "coordinates": "str",
+    "density": "str",
+    "time": "str"
+   },
+   "input": {
+    "schema_version": "str",
+    "qm": {
+     "name": "str",
+     "symbols": [
+      "str"
+     ],
+     "coords": [
+      [
+       "float"
+      ]
+     ],
+     "charge": "int",
+     "active_electrons": "int",
+     "active_orbitals": "int",
+     "basis": "str"
+    },
+    "active": {
+     "method": "str",
+     "n_electrons": "int",
+     "n_orbitals": "int",
+     "ao_labels": [],
+     "threshold": "float"
+    },
+    "environment": {
+     "molecules": [
+      {
+       "species": {
+        "name": "str",
+        "symbols": [
+         "str"
+        ],
+        "local_coords": [
+         [
+          "float"
+         ]
+        ],
+        "charges": [
+         "float"
+        ],
+        "lj_sigma": [
+         "float"
+        ],
+        "lj_epsilon": [
+         "float"
+        ],
+        "net_charge": "float",
+        "source": "str",
+        "pe": {
+         "multipoles": {
+          "0": [
+           "float"
+          ],
+          "1": [
+           [
+            "float"
+           ]
+          ],
+          "2": [
+           [
+            "float"
+           ]
+          ]
+         },
+         "polarizability": [
+          [
+           "float"
+          ]
+         ],
+         "source": "str"
+        }
+       },
+       "rotation": [
+        [
+         "float"
+        ]
+       ],
+       "origin": [
+        "float"
+       ]
+      }
+     ]
+    },
+    "cell": "NoneType",
+    "model": "str",
+    "frame": "str",
+    "solver": "str",
+    "integrals": {
+     "method": "str",
+     "auxbasis": "NoneType"
+    },
+    "report_frame_loss": "bool",
+    "pe_options": "NoneType",
+    "lucj": "NoneType",
+    "reference": "NoneType",
+    "seed": "NoneType",
+    "allow_partial_subspace": "NoneType"
+   },
+   "resource_domain": [
+    "int"
+   ],
+   "errors": {
+    "solver": "NoneType",
+    "active_space_correlation": "NoneType",
+    "basis": "NoneType",
+    "environment": "NoneType",
+    "sampling": "NoneType",
+    "integral_approximation": "NoneType"
+   },
+   "versions": {
+    "q2m3": "str",
+    "numpy": "str",
+    "scipy": "str",
+    "pyscf": "str",
+    "cppe": "str"
+   },
+   "null_reasons": {
+    "determinants": "str",
+    "determinants_frozen_at": "str",
+    "freeze_sensitivity_ha": "str",
+    "freeze_sensitivity_reason": "str",
+    "sampled_iteration": "str",
+    "frame_loss_ha": "str",
+    "subspace_dims": "str",
+    "full_subspace": "str",
+    "sqd_result": "str",
+    "pe_options": "str",
+    "e_t0": "str",
+    "residual": "str",
+    "baseline_energy": "str",
+    "baseline_tier": "str",
+    "baseline_method": "str",
+    "input.cell": "str",
+    "input.pe_options": "str",
+    "input.lucj": "str",
+    "input.reference": "str",
+    "input.seed": "str",
+    "input.allow_partial_subspace": "str",
+    "errors.solver": "str",
+    "errors.active_space_correlation": "str",
+    "errors.basis": "str",
+    "errors.environment": "str",
+    "errors.sampling": "str",
+    "errors.integral_approximation": "str",
+    "timings_s.exact_reference": "str",
+    "timings_s.baseline": "str"
+   }
+  },
+  "pe-sqd": {
+   "total_energy": "float",
+   "components": {
+    "qm": "float",
+    "electrostatic": "float",
+    "induction": "float"
+   },
+   "density_in": [
+    [
+     "float"
+    ]
+   ],
+   "density_out": [
+    [
+     "float"
+    ]
+   ],
+   "gamma": [
+    [
+     "float"
+    ]
+   ],
+   "e_solver": "float",
+   "determinants": [
+    [
+     "int"
+    ]
+   ],
+   "determinants_frozen_at": "NoneType",
+   "freeze_sensitivity_ha": "NoneType",
+   "freeze_sensitivity_reason": "NoneType",
+   "sampled_iteration": "int",
+   "environment_polarization_ha": "float",
+   "frame": "str",
+   "frame_source": "str",
+   "frame_loss_ha": "NoneType",
+   "solver": "str",
+   "history": [
+    {
+     "energies": [
+      "float"
+     ],
+     "delta_d": [
+      "float"
+     ],
+     "seeds": [
+      "int"
+     ],
+     "set_sizes": [
+      [
+       "int"
+      ]
+     ]
+    }
+   ],
+   "last_delta_e": "float",
+   "last_delta_d": "float",
+   "single_shot_energy": "float",
+   "single_shot_density": "float",
+   "reference_scf_energy": "float",
+   "active_space": [
+    "int",
+    "str"
+   ],
+   "subspace_dims": [
+    "int"
+   ],
+   "full_subspace": "bool",
+   "sqd_result": [
+    "schema_version",
+    "status",
+    "sqd_energy",
+    "hf_energy",
+    "hf_reference_kind",
+    "baseline_energy",
+    "iso_active_space_ccsd_energy",
+    "iso_ndet_sci_energy",
+    "iso_ndet_random_energy",
+    "baseline_tier",
+    "baseline_method",
+    "baseline_uncertainty_mHa",
+    "baseline_uncertainty_kind",
+    "baseline_downgrade_reason",
+    "baseline_untrustworthy",
+    "baseline_t1_residual",
+    "t1_diagnostic",
+    "t2_diagnostics",
+    "reference_attempts",
+    "delta_mHa",
+    "delta_vs_sci_mHa",
+    "ratio_sqd_over_sci",
+    "unique_dets_vs_shots",
+    "active_space",
+    "n_reps",
+    "shots",
+    "seed",
+    "subspace_dim",
+    "subspace_dims",
+    "full_ci_dim",
+    "embedding_mode",
+    "two_electron_tensor_fixed",
+    "fixed_mo",
+    "backend",
+    "versions",
+    "diagnostics",
+    "provenance",
+    "timings_s",
+    "null_reasons",
+    "warnings"
+   ],
+   "parameter_sources": {
+    "PE_WATER_PNA6W1": [
+     "str"
+    ]
+   },
+   "pe_options": "NoneType",
+   "wall_s": "float",
+   "e_t0": "float",
+   "residual": "float",
+   "baseline_energy": "float",
+   "baseline_tier": "str",
+   "baseline_method": "str",
+   "active_orbitals_lowdin": [
+    [
+     "float"
+    ]
+   ],
+   "timings_s": {
+    "reference_scf": "float",
+    "vacuum_integrals": "float",
+    "environment_operator": "float",
+    "solver": "float",
+    "exact_reference": "float",
+    "baseline": "float",
+    "environment_polarization": "float"
+   },
+   "schema_version": "str",
+   "units": {
+    "energy": "str",
+    "coordinates": "str",
+    "density": "str",
+    "time": "str"
+   },
+   "input": {
+    "schema_version": "str",
+    "qm": {
+     "name": "str",
+     "symbols": [
+      "str"
+     ],
+     "coords": [
+      [
+       "float"
+      ]
+     ],
+     "charge": "int",
+     "active_electrons": "int",
+     "active_orbitals": "int",
+     "basis": "str"
+    },
+    "active": {
+     "method": "str",
+     "n_electrons": "int",
+     "n_orbitals": "int",
+     "ao_labels": [],
+     "threshold": "float"
+    },
+    "environment": {
+     "molecules": [
+      {
+       "species": {
+        "name": "str",
+        "symbols": [
+         "str"
+        ],
+        "local_coords": [
+         [
+          "float"
+         ]
+        ],
+        "charges": [
+         "float"
+        ],
+        "lj_sigma": [
+         "float"
+        ],
+        "lj_epsilon": [
+         "float"
+        ],
+        "net_charge": "float",
+        "source": "str",
+        "pe": {
+         "multipoles": {
+          "0": [
+           "float"
+          ],
+          "1": [
+           [
+            "float"
+           ]
+          ],
+          "2": [
+           [
+            "float"
+           ]
+          ]
+         },
+         "polarizability": [
+          [
+           "float"
+          ]
+         ],
+         "source": "str"
+        }
+       },
+       "rotation": [
+        [
+         "float"
+        ]
+       ],
+       "origin": [
+        "float"
+       ]
+      }
+     ]
+    },
+    "cell": "NoneType",
+    "model": "str",
+    "frame": "str",
+    "solver": "str",
+    "integrals": {
+     "method": "str",
+     "auxbasis": "NoneType"
+    },
+    "report_frame_loss": "bool",
+    "pe_options": "NoneType",
+    "lucj": {
+     "n_reps": "int",
+     "shots": "int",
+     "interaction_pairs": "NoneType"
+    },
+    "reference": {
+     "wall_budget_s": "float",
+     "rss_budget_mb": "float",
+     "allowed_tiers": [
+      "str"
+     ],
+     "plugins": [],
+     "sci_cutoffs": [
+      "float"
+     ]
+    },
+    "seed": "int",
+    "allow_partial_subspace": "bool"
+   },
+   "resource_domain": [
+    "int"
+   ],
+   "errors": {
+    "solver": "float",
+    "active_space_correlation": "NoneType",
+    "basis": "NoneType",
+    "environment": "NoneType",
+    "sampling": "NoneType",
+    "integral_approximation": "NoneType"
+   },
+   "versions": {
+    "q2m3": "str",
+    "numpy": "str",
+    "scipy": "str",
+    "pyscf": "str",
+    "cppe": "str"
+   },
+   "null_reasons": {
+    "determinants_frozen_at": "str",
+    "freeze_sensitivity_ha": "str",
+    "freeze_sensitivity_reason": "str",
+    "frame_loss_ha": "str",
+    "pe_options": "str",
+    "input.cell": "str",
+    "input.pe_options": "str",
+    "errors.active_space_correlation": "str",
+    "errors.basis": "str",
+    "errors.environment": "str",
+    "errors.sampling": "str",
+    "errors.integral_approximation": "str"
+   }
+  }
+ },
+ "side_effects": {
+  "point_charge-casci": {
+   "events": [
+    "caller open by pyscf <tmp> RDWR|CREAT|TRUNC x 3",
+    "caller open by pyscf <tmp>/* WRONLY|CREAT|EXCL x 2",
+    "caller open by pyscf <tmp>/tmp* RDWR|CREAT|EXCL x 3",
+    "caller thread by pyscf x 3"
+   ],
+   "left": []
+  },
+  "pe-casci": {
+   "events": [
+    "caller mkdir by q2m3 <tmp>/q2m3_pe_* x 8",
+    "caller open by pyscf <tmp> RDWR|CREAT|TRUNC x 1",
+    "caller open by pyscf <tmp>/* WRONLY|CREAT|EXCL x 2",
+    "caller open by pyscf <tmp>/tmp* RDWR|CREAT|EXCL x 1",
+    "caller open by q2m3 <tmp>/q2m3_pe_*/potential.pot WRONLY|CREAT|TRUNC x 8",
+    "caller thread by pyscf x 3"
+   ],
+   "left": []
+  },
+  "pe-sqd": {
+   "events": [
+    "caller mkdir by q2m3 <tmp>/q2m3_pe_* x 7",
+    "caller open by pyscf <tmp> RDWR|CREAT|TRUNC x 1",
+    "caller open by pyscf <tmp>/* WRONLY|CREAT|EXCL x 2",
+    "caller open by pyscf <tmp>/tmp* RDWR|CREAT|EXCL x 1",
+    "caller open by q2m3 <tmp>/q2m3_pe_*/potential.pot WRONLY|CREAT|TRUNC x 7",
+    "caller process by q2m3 x 3",
+    "caller thread by pyscf x 3",
+    "caller thread by q2m3 x 2",
+    "worker open by pyscf <tmp> RDWR|CREAT|TRUNC x 12",
+    "worker open by pyscf <tmp>/tmp* RDWR|CREAT|EXCL x 12",
+    "worker process by q2m3 x 6",
+    "worker thread by pyscf x some"
+   ],
+   "left": []
+  }
+ }
+}

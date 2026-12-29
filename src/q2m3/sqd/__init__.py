@@ -53,6 +53,9 @@ _LAZY_EXPORTS = {
     "run_sqd_from_integrals": ("q2m3.sqd.orchestrator", "sqd"),
     "run_sqd_embedded": ("q2m3.sqd.embedded", "sqd"),
     "EmbeddedSQDResult": ("q2m3.sqd.embedded", "sqd"),
+    "run_sqd_embedded_checkpointed": ("q2m3.sqd.embedded_checkpoint", "sqd"),
+    "read_embedded_checkpoint": ("q2m3.sqd.embedded_checkpoint", "sqd"),
+    "read_v1_result": ("q2m3.sqd.embedded_checkpoint", "sqd"),
     # Loop and embedding failures; their modules need no optional backend.
     "PELoopConvergenceError": ("q2m3.sqd.exceptions", "core"),
     "SubspaceDomainError": ("q2m3.sqd.exceptions", "core"),

@@ -66,3 +66,19 @@ def fmo_2013_couplings():
         for ket, value in zip(FMO_2013_LABELS, row, strict=True)
     }
     return register("site_couplings", table, FMO_2013_LABELS, "cm^-1", COUPLING_ZERO)
+
+
+CM_PER_EV = 1.602176634e-19 / (6.62607015e-34 * 2.99792458e10)  # e/(hc) in cm^-1, exact
+
+
+def fmo_2013_sequence(signs):
+    """Return one matrix in cm^-1 for each sign. A sign moves the energy of BChl8 by 10 meV."""
+    matrices = []
+    for sign in signs:
+        matrix = np.array([FMO_2013_COUPLINGS[label] for label in FMO_2013_LABELS], dtype=float)
+        for i, label in enumerate(FMO_2013_LABELS):
+            matrix[i, i] = CM_PER_EV * (
+                FMO_2013_ENERGIES[label] + 0.010 * sign * (label == "BChl8")
+            )
+        matrices.append(matrix)
+    return matrices

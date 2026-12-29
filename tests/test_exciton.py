@@ -1,7 +1,8 @@
-"""Import of site matrices, and the changes that the exciton model makes to them.
+"""Import of site matrices, the changes that the exciton model makes to them, and their propagation.
 
 The registered values come from ``exciton_sources``, which does not use the import. The matrices of
-the closure tests are built from their blocks, so the leakage is known without the check.
+the closure tests are built from their blocks, so the leakage is known without the check. The
+expected populations come from matrix exponentials with their own constants.
 """
 
 import csv
@@ -12,11 +13,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 from scipy.constants import physical_constants
+from scipy.linalg import expm
 
 from q2m3.exciton import (
     assemble,
     controlled_phase,
+    declare,
     import_site_matrix,
+    operators_id,
+    propagate,
+    sequence_reduction,
     shift_sites,
     site_axes,
 )
@@ -24,10 +30,16 @@ from q2m3.tcsir import (
     ENERGY_UNITS,
     Axis,
     EnergyZero,
+    Execution,
     Reduction,
+    Result,
+    Snapshot,
     SourceRecord,
+    Task,
+    TaskStore,
     TcsirError,
     Tensor,
+    check_closure,
     tensor_id,
 )
 
@@ -423,3 +435,430 @@ def test_controlled_phase_needs_a_known_zero(zero):
 
 def test_controlled_phase_needs_an_energy():
     assert rejection(controlled_phase, energies("dimensionless"), 1000.0).reason == "unit"
+
+
+# --- Propagation ------------------------------------------------------------------------------
+
+
+def propagated(matrices, start, step):
+    """Return the populations after each matrix in cm^-1 acted for ``step`` ps."""
+    phase = 2 * np.pi * 2.99792458e-2 * step  # the speed of light in cm/ps, exact
+    state, populations = np.asarray(start, dtype=complex), []
+    for matrix in matrices:
+        state = expm(-1j * phase * np.asarray(matrix)) @ state
+        populations.append(np.abs(state) ** 2)
+    return np.array(populations)
+
+
+def test_reference_does_not_use_the_package():
+    """A constant or a function of the package would repeat its mistakes in the expected values."""
+    found = targets(Path(__file__).read_text(), __package__)
+    package = {target.rpartition(".")[2] for target in found if target.startswith("q2m3.")}
+    names = set(propagated.__code__.co_names)
+    assert {"propagate", "ENERGY_UNITS"} <= package and "expm" in names
+    assert names & package == set()
+
+
+SIGNS = {"alternating": np.tile([1, -1], 40), "blocked": np.repeat([1, -1], 40)}
+# Mean, largest and last population of BChl1, as fmo_2013_check.py of the project plan prints them.
+STATISTICS = {
+    "alternating": (0.03068615103448526, 0.057606397119449725, 0.0318927774384184),
+    "blocked": (0.03998247803538825, 0.1146056253142823, 0.0315380191620821),
+}
+BCHL8 = np.eye(8)[7]
+
+
+@pytest.fixture
+def paper(fmo_2013):
+    """Return the Hamiltonian of the 2013 paper."""
+    return assemble(*(import_site_matrix(**given) for given in fmo_2013.values()))
+
+
+def synthetic_sequence(hamiltonian, signs):
+    """Move BChl8 by 10 meV with each sign. Neither the keys nor the arrival follow the time."""
+    rng = np.random.default_rng(0)
+    keys = rng.permutation(80)
+    frames = [
+        Snapshot(int(key), 5.0 * k, shift_sites(hamiltonian, sign * 0.010 / EV * BCHL8))
+        for k, (key, sign) in enumerate(zip(keys, signs, strict=True))
+    ]
+    return [frames[i] for i in rng.permutation(80)]
+
+
+@pytest.mark.parametrize("name", SIGNS)
+def test_sequence_follows_the_physical_time(paper, name):
+    found = propagate(iter(synthetic_sequence(paper, SIGNS[name])), BCHL8, 5.0, "fs")
+    expected = propagated(sources.fmo_2013_sequence(SIGNS[name]), BCHL8, 0.005)
+    assert found.populations.shape == (80, 8)
+    np.testing.assert_allclose(found.populations, expected, rtol=0, atol=1e-10)
+    first = found.populations[:, 0]
+    statistics = (first.mean(), first.max(), first[-1])
+    np.testing.assert_allclose(statistics, STATISTICS[name], rtol=0, atol=1e-10)
+    assert found.reduction.kind == "unknown"
+
+
+def test_sequences_of_the_same_mean_differ(paper):
+    assert [sum(signs) for signs in SIGNS.values()] == [0, 0]
+    alternating, blocked, mean = (
+        propagate(synthetic_sequence(paper, signs), BCHL8, 5.0, "fs").populations[:, 0]
+        for signs in (*SIGNS.values(), np.zeros(80))
+    )
+    assert abs(alternating - blocked).max() >= 0.05
+    assert abs(alternating - mean).max() < 1e-3  # the limit above excludes the mean matrix
+
+
+START = np.array([0.6, 0.48j, -0.64])  # complex, so the direction of time has an effect
+FRAMES = [SITES, 1.5 * SITES.conj() + np.diag([0, 40, 90]), np.diag([10.0, 20, 60]) - SITES]
+UNCHECKED = Reduction("unknown", "no full model")
+
+
+def frame(data, unit="cm^-1", labels=LABELS):
+    """Return an operator without a check. ``data`` is in cm^-1."""
+    data = np.asarray(data) * PER_HARTREE.get(unit, CM) / CM
+    tensor = site_tensor("tunnel_matrix", data, unit, UNKNOWN_ZERO, labels=labels)
+    return replace(tensor, reduction=UNCHECKED)
+
+
+def sequence(*values):
+    """Return the operators at irregular times. The keys are not in the order of time."""
+    places = zip(["m", "z", "a"], [-1.0, 0.5, 7.0], strict=True)
+    return [Snapshot(*place, value) for place, value in zip(places, values, strict=False)]
+
+
+@pytest.mark.parametrize("time_unit, scale", [("fs", 1000.0), ("ps", 1.0)])
+@pytest.mark.parametrize("unit", PER_HARTREE)
+def test_propagation_of_another_application(unit, time_unit, scale):
+    """Three sites with complex couplings and another quantity use the same functions."""
+    frames = []
+    for data in FRAMES:
+        data = data * PER_HARTREE[unit] / CM
+        table = {pair: data[LABELS.index(pair[0]), LABELS.index(pair[1])] for pair in PAIRS}
+        declared = ("unknown", None, None, None, None)
+        record = sources.register("tunnel_matrix", table, LABELS, unit, UNKNOWN_ZERO, declared)
+        frames.append(
+            import_site_matrix(
+                data,
+                LABELS,
+                unit,
+                UNKNOWN_ZERO,
+                "synthetic",
+                record,
+                "tunnel_matrix",
+                reason="none",
+            )
+        )
+    found = propagate(sequence(*frames)[::-1], START, 0.07 * scale, time_unit).populations
+    np.testing.assert_allclose(found, propagated(FRAMES, START, 0.07), rtol=0, atol=1e-10)
+
+
+def test_frames_can_have_different_units():
+    frames = [frame(data, unit) for data, unit in zip(FRAMES, PER_HARTREE, strict=True)]
+    found = propagate(sequence(*frames), START, 0.07, "ps").populations
+    np.testing.assert_allclose(found, propagated(FRAMES, START, 0.07), rtol=0, atol=1e-10)
+
+
+def changed(place, value):
+    data = SITES.copy()
+    data[place] += value
+    return data
+
+
+def last(value):
+    """Put the wrong operator at the last time, so a check inside the steps comes too late."""
+    return lambda: {"snapshots": sequence(frame(SITES), frame(SITES), value())}
+
+
+def mixed_axes():
+    tensor = frame(SITES)
+    axes = (tensor.axes[0], site_axes(LABELS[::-1])[1])
+    return {"snapshots": sequence(replace(tensor, axes=axes))}
+
+
+def one_axis():
+    vector = Tensor("vector", np.ones(3), site_axes(LABELS)[:1], "eV", "test", zero=UNKNOWN_ZERO)
+    return {"snapshots": sequence(replace(vector, reduction=UNCHECKED))}
+
+
+def repeated(**change):
+    first, second = sequence(frame(SITES), frame(SITES))
+    return {"snapshots": [first, replace(second, **change)]}
+
+
+WRONG_INPUT = {
+    "upper triangle": (last(lambda: frame(changed((0, 1), 1))), "convention"),
+    "lower triangle": (last(lambda: frame(changed((2, 1), 1))), "convention"),
+    "symmetric": (last(lambda: frame(SITES + SITES.T * 1j)), "convention"),
+    "complex energy": (last(lambda: frame(changed((1, 1), 1j))), "convention"),
+    "labels": (last(lambda: frame(SITES, labels=LABELS[::-1])), "axis_labels"),
+    "bra and ket": (mixed_axes, "axis_labels"),
+    "one axis": (one_axis, "shape"),
+    "no energy": (last(lambda: frame(SITES, "dimensionless")), "unit"),
+    "no reduction": (last(lambda: replace(frame(SITES), reduction=None)), "missing_reduction"),
+    "no snapshots": (lambda: {"snapshots": []}, "missing_reduction"),
+    "same key": (lambda: repeated(key="m"), "duplicate_key"),
+    "same time": (lambda: repeated(time=-1.0), "duplicate_time"),
+    "short start": (lambda: {"start": START[:2]}, "shape"),
+    "start column": (lambda: {"start": START[:, None]}, "shape"),
+    "start NaN": (lambda: {"start": START * np.nan}, "non_finite"),
+    "endless step": (lambda: {"dt": np.inf}, "non_finite"),
+    "time unit": (lambda: {"time_unit": "hartree"}, "unit"),
+}
+
+
+@pytest.mark.parametrize("change, reason", WRONG_INPUT.values(), ids=WRONG_INPUT)
+def test_propagation_rejects_before_the_first_step(change, reason):
+    execution = Execution()
+    correct = {
+        "snapshots": sequence(frame(SITES)),
+        "start": START,
+        "dt": 1.0,
+        "time_unit": "fs",
+        "execution": execution,
+    }
+    assert rejection(propagate, **correct | change()).reason == reason
+    assert execution.stages == ()
+    propagate(**correct)
+    assert len(execution.stages) == 1
+
+
+@pytest.mark.parametrize("unit", PER_HARTREE)
+def test_hermitian_limit_does_not_depend_on_the_unit(unit):
+    def run(deviation):
+        return propagate(sequence(frame(changed((0, 1), deviation), unit)), START, 1.0, "fs")
+
+    assert run(0.9e-6).populations.shape == (1, 3)
+    assert rejection(run, 1.1e-6).reason == "convention"
+
+
+# --- Declarations of a sequence ---------------------------------------------------------------
+
+
+def checked(leakage=0.0, unit="cm^-1", tolerance=1e-6, signs=(1, 1, 1), outside=0.0):
+    """Return a checked operator. ``outside`` changes the full model only. Energies are in cm^-1."""
+    sites, full, basis = model(leakage, unit)
+    scale = ENERGY_UNITS["cm^-1"] / ENERGY_UNITS[unit]
+    others = outside * scale * OTHERS @ OTHERS.conj().T
+    data = np.diag(signs) @ sites @ np.diag(signs)
+    return check_closure(
+        replace(full, data=full.data + others),
+        replace(basis, data=basis.data @ np.diag(signs)),
+        site_tensor("effective_hamiltonian", data, unit, UNKNOWN_ZERO),
+        tolerance * scale,
+    )
+
+
+def modified():
+    """Return a closed operator whose data was changed in place."""
+    tensor = checked()
+    tensor.data.flags.writeable = True
+    tensor.data[0, 0] += 5
+    return tensor
+
+
+def models(*tensors):
+    return dict(zip("mza", (tensor.reduction.model for tensor in tensors), strict=False))
+
+
+@pytest.mark.parametrize(
+    "others, kind",
+    [
+        (lambda: [checked(), checked(outside=7.0)], "closed"),
+        (lambda: [checked(), checked(12.5)], "leaky"),
+        (lambda: [checked(12.5), frame(SITES)], "unknown"),
+        (lambda: [checked(), checked(signs=(1, 1, -1))], "unknown"),
+    ],
+    ids=["closed", "leaky", "unknown", "other projection"],
+)
+def test_sequence_reduction_without_a_full_model(others, kind):
+    frames = sequence(*others())
+    found = sequence_reduction(frames[::-1])
+    assert (found.kind, found.matrix) == (kind, None)
+    assert propagate(frames, START, 1.0, "fs").reduction == found
+    if kind != "unknown":
+        parts = [part.value.reduction for part in frames]
+        assert found.projection == parts[0].projection == parts[1].projection
+        assert found.leakage == max(part.leakage for part in parts)
+        assert found.model not in {part.model for part in parts}
+
+
+@pytest.mark.parametrize("unit", PER_HARTREE)
+def test_sequence_reduction_for_a_full_model(unit):
+    same = checked(unit=unit)
+    found = sequence_reduction(sequence(same, same), same.reduction.model)
+    assert (found.kind, found.model) == ("closed", same.reduction.model)
+    pair = same, checked(unit=unit, outside=7.0)
+    assert sequence_reduction(sequence(*pair)[::-1], models(*pair)).kind == "closed"
+
+
+def with_model(*tensors, asked=None):
+    """Return the arguments. ``asked`` changes the identities that the request names."""
+    return sequence(*tensors), models(*tensors) | (asked or {})
+
+
+WRONG_CLAIM = {
+    "no operators": (lambda: ([], "model"), "missing_reduction"),
+    "changed, no model": (lambda: (sequence(checked(), modified()), None), "missing_evidence"),
+    # The first operator is leaky. All declarations are checked before the full model.
+    "no reduction": (
+        lambda: (sequence(checked(12.5), replace(checked(), reduction=None)), "model"),
+        "missing_reduction",
+    ),
+    "changed": (lambda: (sequence(checked(12.5), modified()), "model"), "missing_evidence"),
+    "leaky": (lambda: with_model(checked(), checked(12.5)), "not_closed"),
+    "unknown": (lambda: with_model(checked(), frame(SITES)), "not_closed"),
+    "large tolerance in cm^-1": (lambda: with_model(checked(tolerance=1.1e-6)), "not_closed"),
+    "large tolerance in eV": (
+        lambda: with_model(checked(unit="eV", tolerance=1.1e-6)),
+        "not_closed",
+    ),
+    "1e-6 hartree": (
+        lambda: with_model(checked(unit="hartree", tolerance=1e-6 * CM)),
+        "not_closed",
+    ),
+    "other model": (lambda: (sequence(checked()), "0" * 64), "source_mismatch"),
+    "empty model": (lambda: (sequence(checked()), ""), "source_mismatch"),
+    "one name, two models": (
+        lambda: (sequence(checked(), checked(outside=7.0)), checked().reduction.model),
+        "source_mismatch",
+    ),
+    "model of one frame missing": (
+        lambda: (sequence(checked(), checked()), models(checked())),
+        "source_mismatch",
+    ),
+    "model before units": (
+        lambda: with_model(checked(), checked(unit="eV"), asked={"z": "0" * 64}),
+        "source_mismatch",
+    ),
+    "units": (lambda: with_model(checked(), checked(unit="eV")), "unit"),
+    "projection": (lambda: with_model(checked(), checked(signs=(1, 1, -1))), "not_closed"),
+}
+
+
+@pytest.mark.parametrize("arguments, reason", WRONG_CLAIM.values(), ids=WRONG_CLAIM)
+def test_sequence_reduction_rejects(arguments, reason):
+    assert rejection(sequence_reduction, *arguments()).reason == reason
+
+
+def test_propagation_for_a_full_model():
+    closed, leaky = checked(), checked(12.5)
+    execution = Execution()
+    found = propagate(
+        sequence(closed), START, 1.0, "fs", execution, full_model=closed.reduction.model
+    )
+    assert found.reduction == sequence_reduction(sequence(closed), closed.reduction.model)
+    assert found.reduction.kind == "closed" and len(execution.stages) == 1
+    given = sequence(leaky), START, 1.0, "fs", execution, leaky.reduction.model
+    assert rejection(propagate, *given).reason == "not_closed"
+    assert len(execution.stages) == 1
+
+
+def test_operators_identity():
+    frames = sequence(*(frame(data) for data in FRAMES))
+    values = [part.value for part in frames]
+    expected = operators_id(frames)
+    # Neither the arrival, the keys nor the declarations change the operators.
+    assert operators_id(iter(frames[::-1])) == expected
+    assert operators_id([replace(part, key=k) for k, part in enumerate(frames)]) == expected
+    other = Reduction("unknown", "another reason")
+    assert (
+        operators_id(sequence(*(replace(value, reduction=other) for value in values))) == expected
+    )
+    different = {
+        operators_id([*frames[:2], replace(frames[2], time=8.0)]),
+        operators_id(sequence(values[1], values[0], values[2])),
+        operators_id(sequence(*values[:2], frame(FRAMES[2] + 1e-9 * np.eye(3)))),
+        operators_id(frames[:2]),
+    }
+    assert len(different | {expected}) == 5
+
+
+def test_declare_uses_the_current_reduction():
+    leaky = checked(12.5)
+    before = sequence(replace(leaky, reduction=UNCHECKED), frame(FRAMES[1]))
+    stored = propagate(before, START, 1.0, "fs")
+    assert stored.reduction.kind == "unknown" and stored.operators == operators_id(before)
+    _, full, basis = model(0.0)
+    full = replace(full, data=SELECTED @ FRAMES[1] @ SELECTED.conj().T)
+    after = sequence(leaky, check_closure(full, basis, frame(FRAMES[1]), 1e-6))
+    found = declare(stored.populations, stored.operators, iter(after))
+    assert found.reduction == sequence_reduction(after) and found.reduction.kind == "leaky"
+    assert found.populations is stored.populations and found.operators == stored.operators
+
+    given = stored.populations, stored.operators
+    later = [after[0], replace(after[1], time=0.75)]
+    assert rejection(declare, *given, later).reason == "source_mismatch"
+    assert rejection(declare, *given, sequence(leaky, leaky)).reason == "source_mismatch"
+    error = rejection(declare, *given, after, models(*(part.value for part in after)))
+    assert error.reason == "not_closed"
+
+
+# --- Propagation as a part of a program -------------------------------------------------------
+
+
+class StateCodec:
+    """Save the state after each step. ``limit`` stops the program before that step is saved."""
+
+    version = "exciton.state.v1"
+
+    def __init__(self, limit=None):
+        self.limit, self.count = limit, 0
+
+    def encode(self, output):
+        if self.count == self.limit:
+            raise InterruptedError
+        self.count += 1
+        return None, {"state": output}
+
+    def decode(self, meta, arrays):
+        return arrays["state"]
+
+
+def test_propagation_continues_from_a_directory(tmp_path):
+    frames = sequence(*(frame(data) for data in FRAMES))
+    expected = propagate(frames, START, 1.0, "fs").populations
+
+    def run(codec):
+        problem = {"operators": operators_id(frames), "dt": 1.0}
+        execution = Execution.open(tmp_path, problem=problem, request={}, codec=codec, software={})
+        try:
+            return execution, propagate(frames, START, 1.0, "fs", execution).populations
+        finally:
+            execution.close()
+
+    with pytest.raises(InterruptedError):
+        run(StateCodec(limit=2))
+    execution, found = run(StateCodec())
+    assert execution.replayed == 2
+    assert np.array_equal(found, expected)
+    (stage,) = execution.stages
+    assert (len(stage.steps), stage.status) == (3, "converged")
+    assert all(step.state.keys() == {"k", "psi"} for step in stage.steps)
+
+
+def electronic(config, needs):
+    return Result("electronic", "converged", {"matrix": config["scale"] * SITES})
+
+
+def spread(config, needs, upstream):
+    frames = [Snapshot(k, float(k), frame(upstream["matrix"])) for k in range(config["steps"])]
+    found = propagate(frames, START, config["dt"], "fs")
+    values = {"populations": found.populations, "operators": found.operators}
+    return Result("propagation", "converged", values)
+
+
+def test_new_output_grid_repeats_only_the_propagation():
+    store = TaskStore()
+
+    def run(dt, steps):
+        source = Task("electronic", "given", "1", {"scale": 2.0}, electronic)
+        grid = {"dt": dt, "steps": steps}
+        target = Task("propagation", "exact", "1", grid, spread, ((source, ("matrix",)),))
+        return store.run(target, ("populations", "operators"))["populations"]
+
+    coarse = run(10.0, 2)
+    assert store.computed == {"electronic": 1, "propagation": 1}
+    fine = run(5.0, 4)
+    assert store.computed == {"electronic": 1, "propagation": 2}
+    np.testing.assert_allclose(fine[1::2], coarse, rtol=0, atol=1e-12)
+    assert np.array_equal(run(10.0, 2), coarse)
+    assert store.computed == {"electronic": 1, "propagation": 2}

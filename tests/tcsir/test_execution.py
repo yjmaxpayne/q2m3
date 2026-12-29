@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 import q2m3.tcsir as core
-from q2m3.tcsir import canonical, read_sealed, recipe_id, records, write_sealed
+from q2m3.tcsir import canonical, read_sealed, recipe_id, records, tasks, write_sealed
 from q2m3.tcsir import execution as module
 from q2m3.tcsir.errors import TcsirError
 from q2m3.tcsir.execution import (
@@ -1868,7 +1868,7 @@ def test_interface(item):
     assert set(Codec.__annotations__) == {"version"}
 
 
-@pytest.mark.parametrize("part", [records, module], ids=lambda part: part.__name__)
+@pytest.mark.parametrize("part", [records, module, tasks], ids=lambda part: part.__name__)
 def test_names_are_public(part):
     own = {
         name: value

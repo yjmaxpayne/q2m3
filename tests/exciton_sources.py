@@ -82,3 +82,82 @@ def fmo_2013_sequence(signs):
             )
         matrices.append(matrix)
     return matrices
+
+
+# 3ENI sample, in cm^-1. The values come from H_A_cm.csv and H_image_cm.csv of the source package
+# FMO_Exciton_Lean.zip. The tests import other files of this package, A.npz and image.npz.
+FMO_3ENI_ZERO = EnergyZero("unknown", "the files of the sample do not declare it")
+FMO_3ENI_ARCHIVE_ZERO = EnergyZero("reference", "mean site energy of the model file")
+FMO_3ENI_LABELS = {
+    "A": ("A371", "A372", "A373", "A374", "A375", "A376", "A377", "A378"),
+    "image": ("A371", "A372", "A373", "A374", "A375", "A376", "A377", "A378_BIOMT2"),
+}
+FMO_3ENI_ENERGIES = {
+    "A": {
+        "A371": 24526.697247976794,
+        "A372": 24610.52359605186,
+        "A373": 24633.465317693986,
+        "A374": 24773.246031212835,
+        "A375": 24006.032285211906,
+        "A376": 25019.252293275946,
+        "A377": 24989.152885064417,
+        "A378": 24538.701227804606,
+    },
+    "image": {
+        "A371": 24523.511262363812,
+        "A372": 24611.57704548414,
+        "A373": 24633.25591484132,
+        "A374": 24773.105278096726,
+        "A375": 24005.716982789527,
+        "A376": 25020.13121902665,
+        "A377": 24988.98663328131,
+        "A378_BIOMT2": 24535.242128161593,
+    },
+}
+# Both matrices are symmetric, and they have the same couplings between the first seven sites.
+FMO_3ENI_COUPLINGS = {
+    ("A371", "A372"): -134.5002340802257,
+    ("A371", "A373"): -5.76560511033513,
+    ("A371", "A374"): -7.262267633769769,
+    ("A371", "A375"): 8.675175524517964,
+    ("A371", "A376"): -21.77880379848348,
+    ("A371", "A377"): -11.598711831864994,
+    ("A372", "A373"): -41.32092392510932,
+    ("A372", "A374"): 10.471268365446877,
+    ("A372", "A375"): 1.3428146664674783,
+    ("A372", "A376"): 16.237818016103443,
+    ("A372", "A377"): 5.787716252660353,
+    ("A373", "A374"): 83.95761428451338,
+    ("A373", "A375"): 0.5194854652675068,
+    ("A373", "A376"): 11.97131260580789,
+    ("A373", "A377"): 8.057398053598643,
+    ("A374", "A375"): -84.87817389351942,
+    ("A374", "A376"): -23.613237433673497,
+    ("A374", "A377"): -63.02274594048018,
+    ("A375", "A376"): 115.20626061546776,
+    ("A375", "A377"): -0.004610656244281376,
+    ("A376", "A377"): 46.43342034306808,
+    ("A371", "A378"): -0.2559247411000789,
+    ("A372", "A378"): -1.091729846077079,
+    ("A373", "A378"): 3.0496963425759533,
+    ("A374", "A378"): 1.3603778163150602,
+    ("A375", "A378"): -7.437905841859875,
+    ("A376", "A378"): 6.2547654045849885,
+    ("A377", "A378"): 9.122374577900642,
+    ("A371", "A378_BIOMT2"): -42.885204602558275,
+    ("A372", "A378_BIOMT2"): -5.611932209775262,
+    ("A373", "A378_BIOMT2"): 1.3465550900069336,
+    ("A374", "A378_BIOMT2"): 2.278077481761262,
+    ("A375", "A378_BIOMT2"): -5.702798102276181,
+    ("A376", "A378_BIOMT2"): 14.13463368837603,
+    ("A377", "A378_BIOMT2"): 15.11316800048311,
+}
+
+
+def fmo_3eni(name, reduction):
+    """Return the record of the model ``A`` or ``image`` with its registered reduction."""
+    labels = FMO_3ENI_LABELS[name]
+    table = {(label, label): value for label, value in FMO_3ENI_ENERGIES[name].items()}
+    for (bra, ket), value in FMO_3ENI_COUPLINGS.items():
+        table[bra, ket] = table[ket, bra] = value
+    return register("effective_hamiltonian", table, labels, "cm^-1", FMO_3ENI_ZERO, reduction)

@@ -6,6 +6,7 @@ expected populations come from matrix exponentials with their own constants.
 """
 
 import csv
+import json
 from dataclasses import fields, replace
 from itertools import combinations, product
 from pathlib import Path
@@ -862,3 +863,150 @@ def test_new_output_grid_repeats_only_the_propagation():
     np.testing.assert_allclose(fine[1::2], coarse, rtol=0, atol=1e-12)
     assert np.array_equal(run(10.0, 2), coarse)
     assert store.computed == {"electronic": 1, "propagation": 2}
+
+
+# --- 3ENI sample ------------------------------------------------------------------------------
+
+FMO_3ENI = FMO_2013.parent / "fmo_3eni"
+ARCHIVES = {"A": "unitary", "image": "imageU"}
+
+
+def read_sample(name, directory=FMO_3ENI):
+    path = directory / name
+    if not path.exists():
+        pytest.skip(f"{name} is missing")
+    if path.suffix == ".json":
+        return json.loads(path.read_text(encoding="utf-8"))
+    with np.load(path) as file:
+        return dict(file)
+
+
+def sample_labels(name):
+    """Return the labels of a model file. The list of the manifest does not fit ``image``."""
+    labels = read_sample("manifest.json")["site_order"]
+    return labels if name == "A" else [*labels[:7], "A378_BIOMT2"]
+
+
+@pytest.fixture(params=ARCHIVES)
+def sample(request):
+    """Return the name of a model and its import arguments."""
+    arrays, labels = read_sample(f"{request.param}.npz"), sample_labels(request.param)
+    zero = sources.FMO_3ENI_ZERO
+    states = tuple(Axis("occupation", 256, side) for side in ("bra", "ket"))
+    full = Tensor("full_hamiltonian", arrays["full"], states, "cm^-1", "3ENI", zero=zero)
+    # In the state with only site m excited, only bit m of the index is set.
+    projection = np.eye(256)[:, 2 ** np.arange(8)]
+    axes = (states[1], site_axes(labels)[1])
+    basis = Tensor("projection", projection, axes, "dimensionless", "3ENI")
+    reduction = ("leaky", tensor_id(full), tensor_id(basis), 1e-6, "cm^-1")
+    return request.param, {
+        "matrix": arrays["H"],
+        "labels": labels,
+        "unit": "cm^-1",
+        "zero": zero,
+        "source": "3ENI sample",
+        "record": sources.fmo_3eni(request.param, reduction),
+        "quantity": "effective_hamiltonian",
+        "full": full,
+        "basis": basis,
+    }
+
+
+def test_missing_sample_is_a_skip(tmp_path):
+    """A run without the data must not count as passed."""
+    for name in ("A.npz", "manifest.json"):
+        with pytest.raises(pytest.skip.Exception, match=f"{name} is missing"):
+            read_sample(name, tmp_path)
+
+
+def test_sample_import_finds_the_leakage(sample):
+    name, given = sample
+    tensor = import_site_matrix(**given)
+    assert SourceRecord.of(tensor) == given["record"]
+    assert np.array_equal(tensor.data, given["matrix"])
+    assert tensor.reduction.kind == "leaky"
+    assert tensor.reduction.leakage == pytest.approx({"A": 414.0, "image": 442.5}[name], abs=0.05)
+
+
+@pytest.mark.parametrize(
+    "change, reason",
+    [
+        (lambda given: {"labels": exchanged(given["labels"], 0, 7)}, "axis_labels"),
+        (lambda given: {"labels": [*given["labels"][:7], "other"]}, "axis_labels"),
+        (lambda given: {"unit": "hartree"}, "unit"),
+        (lambda given: {"zero": sources.FMO_3ENI_ARCHIVE_ZERO}, "source_mismatch"),
+        (lambda given: {"quantity": "site_couplings"}, "source_mismatch"),
+        (lambda given: {"full": None, "basis": None, "reason": "none"}, "source_mismatch"),
+        (
+            lambda given: {
+                "record": replace(
+                    given["record"], reduction=("closed", *given["record"].reduction[1:])
+                )
+            },
+            "source_mismatch",
+        ),
+    ],
+    ids=["labels", "eighth label", "unit", "zero", "quantity", "reduction", "closed"],
+)
+def test_sample_rejects_a_changed_declaration(sample, change, reason):
+    _, given = sample
+    assert rejection(import_site_matrix, **given | change(given)).reason == reason
+
+
+def test_sample_rejects_moved_values(sample):
+    """The comparison with the registration finds them. The closure check has the same code."""
+    name, given = sample
+    matrix = given["matrix"]
+    orders = [exchanged(range(8), i, j) for i, j in combinations(range(8), 2)]
+    (other,) = ARCHIVES.keys() - {name}
+    wrong = [matrix[np.ix_(order, order)] for order in orders] + [read_sample(f"{other}.npz")["H"]]
+    assert len(wrong) == 29
+    for values in wrong:
+        error = rejection(import_site_matrix, **given | {"matrix": values})
+        assert error.reason == "source_mismatch" and "values_id" in str(error)
+
+
+def populations_at(tensor, times):
+    """Return the populations for each time in ps and each start site."""
+    frames = [Snapshot(0, 0.0, tensor)]
+    return np.array(
+        [
+            [propagate(frames, start, time, "ps").populations[0] for start in np.eye(8)]
+            for time in times
+        ]
+    )
+
+
+def test_sample_populations_match_the_archive(sample):
+    """The archive holds populations of the model with eight states, not of the full model."""
+    name, given = sample
+    archive = read_sample(f"evolution_{ARCHIVES[name]}.npz")
+    assert archive["t"].tolist() == [0, 0.1, 1, 5]
+    tensor = import_site_matrix(**given)
+    found = populations_at(tensor, archive["t"])
+    assert found.shape == (4, 8, 8)
+    np.testing.assert_allclose(found, archive["p"], rtol=0, atol=1e-10)
+
+    given = [Snapshot(0, 0.0, tensor)], np.eye(8)[0], 1.0, "ps"
+    assert propagate(*given).reduction.kind == "leaky"
+    error = rejection(propagate, *given, full_model=tensor.reduction.model)
+    assert error.reason == "not_closed"
+
+
+def test_archive_has_its_own_energy_zero(sample):
+    """The operators of the two files differ by a constant, so the populations are the same."""
+    name, given = sample
+    archive = read_sample(f"evolution_{ARCHIVES[name]}.npz")
+    shift = read_sample("manifest.json")["qubits"][name]["zero"]
+    np.testing.assert_allclose(archive["H"] + shift * np.eye(8), given["matrix"], rtol=0, atol=1e-9)
+    tensor = Tensor(
+        given["quantity"],
+        archive["H"],
+        site_axes(given["labels"]),
+        "cm^-1",
+        "3ENI archive",
+        zero=sources.FMO_3ENI_ARCHIVE_ZERO,
+        reduction=UNCHECKED,
+    )
+    found = populations_at(tensor, archive["t"])
+    np.testing.assert_allclose(found, archive["p"], rtol=0, atol=1e-10)

@@ -1783,14 +1783,17 @@ events.clear()
 tasks.clear()
 disk = {"programs": [on_disk(), on_disk()], "events": list(events), "tasks": list(tasks)}
 events.clear()
-threading.Thread(target=count).start()
+tasks.clear()
+thread = threading.Thread(target=count)
+thread.start()
+thread.join()
 subprocess.run([sys.executable, "-c", ""], check=True)
 if os.fork() == 0:
     os._exit(0)
 os.wait()
 open(os.devnull, "w").close()
 memory = {"program": found, "events": quiet, "tasks": before}
-print(json.dumps(memory | {"disk": disk, "control": events}))
+print(json.dumps(memory | {"disk": disk, "control": events, "control_tasks": tasks}))
 """
 
 
@@ -1825,8 +1828,11 @@ def test_disk_execution_writes_only_in_its_directory(audited):
 
 def test_audit_reports_threads_processes_and_files(audited):
     names = " ".join(audited["control"])
-    for expected in ("_thread.start", "subprocess.Popen", "os.fork", "open /dev/null"):
+    for expected in ("subprocess.Popen", "os.fork", "open /dev/null"):
         assert expected in names
+    # Python 3.11 has no audit event for a new thread. The number of tasks shows it in all versions.
+    assert "_thread.start" in names or sys.version_info < (3, 12)
+    assert audited["control_tasks"] == [audited["tasks"][0] + 1]
 
 
 # --- Interface --------------------------------------------------------------------------------

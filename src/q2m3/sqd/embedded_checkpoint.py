@@ -17,7 +17,7 @@ import hashlib
 import inspect
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import fields
 from importlib.metadata import version
 from pathlib import Path
@@ -47,13 +47,29 @@ NOT_IN_RECIPE = {
 
 
 def _check_basis(name: str | None) -> None:
-    """Reject a basis that PySCF reads from a file, because a recipe cannot show its content."""
+    """Reject a basis that PySCF reads from a file, because a recipe cannot show its content.
+
+    The configuration file of PySCF can give such a file a name.
+    """
     if name is None:
         return
+    from pyscf.gto import basis
+
     # PySCF removes the prefix "unc" and the contraction after "@" before it looks for a file.
     file = (name[3:] if name.lower().startswith("unc") else name).split("@")[0]
     if os.path.isfile(file):
         raise ValueError(f"A checkpoint cannot use the basis file {file!r}. Give a basis name.")
+    # PySCF has no public function for the key of a name. Version 2.14.0 has this private one. With
+    # a version that does not have it, each checkpointed call ends here with AttributeError.
+    key = basis._format_basis_name(file)
+    # ``basis.load`` uses the first table that holds the key. The tables of the user name files.
+    order = (basis.ALIAS, basis.USER_BASIS_ALIAS, basis.GTH_ALIAS, basis.USER_GTH_ALIAS)
+    used = next((table for table in order if key in table), None)
+    if used is basis.USER_BASIS_ALIAS or used is basis.USER_GTH_ALIAS:
+        raise ValueError(
+            f"A checkpoint cannot use the basis alias {file!r}, because it names a file. "
+            "Give a basis name of PySCF."
+        )
 
 
 def _effective_pe_options(
@@ -102,7 +118,8 @@ def _recipes(qm: Any, **arguments: Any) -> tuple[dict[str, Any], Any]:
         **arguments: Keyword arguments of ``run_sqd_embedded``.
 
     Raises:
-        ValueError: The basis or the auxiliary basis names a file.
+        ValueError: The basis or the auxiliary basis names a file, or an alias for one in the
+            configuration of PySCF.
         Exception: The argument checks of ``run_sqd_embedded`` raise the same errors here.
     """
     values = _checked_arguments(qm, arguments)
@@ -418,7 +435,8 @@ def run_sqd_embedded_checkpointed(
             ``locked`` when another run has the directory open. ``state_mismatch`` when a saved
             step does not follow from the steps before it. ``missing_step``, ``missing_field``,
             ``unknown_version`` or ``corrupt`` when the files are not complete or not readable.
-        ValueError: The basis or the auxiliary basis names a file.
+        ValueError: The basis or the auxiliary basis names a file, or an alias for one in the
+            configuration of PySCF.
         RuntimeError: The steps of the result are not all in the checkpoint.
         OSError: The directory cannot be read or written.
         Exception: All errors of ``run_sqd_embedded``. After its loop has started, read the
@@ -426,6 +444,9 @@ def run_sqd_embedded_checkpointed(
     """
     from q2m3.sqd._embedded_s1 import installed_s1
 
+    # The recipe and the workflow both read the region. An iterator gives its molecules only once.
+    if isinstance(qm, Iterable):
+        qm = list(qm)
     problems, request = _recipes(qm, **arguments)
     software = _software(arguments["model"], arguments["solver"])
     executions = _open(Path(checkpoint), problems, request, software)

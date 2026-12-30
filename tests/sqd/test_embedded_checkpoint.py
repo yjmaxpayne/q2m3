@@ -417,6 +417,68 @@ def test_basis_file_is_rejected(tmp_path, monkeypatch, argument, form, name):
     _recipes(**VACUUM, **changes)  # the same text is accepted when it names no file
 
 
+HELIUM_CP2K = """#BASIS SET
+He LOCAL-GTH
+  1
+  1 0 0 3 1
+  6.36242139 0.15432897
+  1.15892300 0.53532814
+  0.31364979 0.44463454
+#
+"""
+# PySCF looks for a title before each element when it reads the file of an alias.
+HELIUM_TITLE = HELIUM.replace('BASIS "ao basis" PRINT', "#BASIS SET: (3s) -> [1s]")
+ALIASES = {"USER_BASIS_ALIAS": HELIUM_TITLE, "USER_GTH_ALIAS": HELIUM_CP2K}
+
+
+@pytest.mark.parametrize("argument", ["qm", "integrals"])
+@pytest.mark.parametrize("name", ALIASES)
+@pytest.mark.parametrize(
+    "form", ["mybasis", "My-Basis", " my_ba sis", "uncmybasis", "UNC-My-Basis", "mybasis@1s"]
+)
+def test_basis_alias_of_the_user_is_rejected(tmp_path, monkeypatch, argument, name, form):
+    """The configuration file of PySCF can give a file a name. The recipe shows only the name."""
+    from pyscf import gto
+
+    (tmp_path / "local.dat").write_text(ALIASES[name])
+    monkeypatch.setattr(gto.basis, "USER_BASIS_DIR", str(tmp_path))
+    monkeypatch.setitem(getattr(gto.basis, name), "mybasis", "local.dat")
+    assert gto.M(atom="He 0 0 0", basis=form, verbose=0).nao > 0  # PySCF reads the file
+    changes = {
+        "qm": {"qm": replace(ARGUMENTS["qm"], basis=form)},
+        "integrals": {"integrals": IntegralSpec.density_fitting(form)},
+    }[argument]
+    with pytest.raises(ValueError, match="basis alias"):
+        _recipes(**VACUUM, **changes)
+    monkeypatch.delitem(getattr(gto.basis, name), "mybasis")
+    _recipes(**VACUUM, **changes)  # the same text is accepted when it is no alias
+
+
+BUILT_IN = ["STO-3G", "unc-sto-3g", "sto-3g@1s", "6-31g*", "def2-universal-jkfit", "gth-szv"]
+
+
+@pytest.mark.parametrize("basis", [*BUILT_IN, "mybasis2", "Other-Basis"])
+def test_other_basis_names_are_accepted(tmp_path, monkeypatch, basis):
+    """PySCF looks in its own table first, so an alias with the same key has no effect."""
+    from pyscf import gto
+
+    def shells():
+        return gto.M(atom="He 0 0 0", basis=basis, verbose=0)._basis if basis in BUILT_IN else None
+
+    before = shells()
+    (tmp_path / "local.dat").write_text(HELIUM)
+    monkeypatch.setattr(gto.basis, "USER_BASIS_DIR", str(tmp_path))
+    own = {"mybasis": "local.dat", "Other-Basis": "local.dat"}  # PySCF never finds the second key
+    monkeypatch.setattr(gto.basis, "USER_BASIS_ALIAS", {**own, "sto3g": "local.dat"})
+    shadowed = dict.fromkeys(("sto3g", "def2universaljkfit"), "local.dat")
+    monkeypatch.setattr(gto.basis, "USER_GTH_ALIAS", shadowed)
+    assert shells() == before
+    problem, _ = _recipes(**VACUUM, qm=replace(ARGUMENTS["qm"], basis=basis))
+    assert problem["qm"]["basis"] == basis
+    problem, _ = _recipes(**VACUUM, integrals=IntegralSpec.density_fitting(basis))
+    assert problem["integrals"]["auxbasis"] == basis
+
+
 INVALID = {
     "unknown argument": {"bogus": 1},
     "no molecule": {"qm": []},
@@ -556,6 +618,31 @@ def test_source_change_gives_another_software(package, edit):
     assert after.keys() == before.keys()
     changed = {name for name in before if before[name] != after[name]}
     assert changed == (set() if edit == "document" else {"q2m3_source"})
+
+
+def test_every_source_file_is_in_the_software(package, monkeypatch):
+    """A checkpoint must not continue with other code, whichever file changed."""
+
+    def reason():
+        try:
+            checkpoint._software(None, "hf")
+        except tcsir.TcsirError as error:
+            return error.reason
+
+    monkeypatch.setattr(checkpoint, "__file__", str(package / "sqd" / "embedded_checkpoint.py"))
+    files = [p for p in package.rglob("*") if p.suffix in (".py", ".json")]
+    names = {path.relative_to(package).as_posix() for path in files}
+    assert {"__init__.py", "tcsir/recipes.py", "sqd/_embedded_s1.py", "exciton.py"} <= names
+    assert reason() is None
+    accepted = []
+    for path in files:
+        content = path.read_bytes()
+        path.write_bytes(content + b"\n")
+        if reason() != "software_mismatch":
+            accepted.append(path.relative_to(package).as_posix())
+        path.write_bytes(content)
+    assert accepted == []
+    assert reason() is None
 
 
 # Fields that a checkpoint file holds, by the version of the codec. When a record gets another
@@ -1106,6 +1193,63 @@ def test_invalid_call_makes_no_directory(tmp_path, changes, error):
     with pytest.raises(error):
         checkpoint.run_sqd_embedded_checkpointed(tmp_path / "run", arguments.pop("qm"), **arguments)
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("region", [(), 5, "ab"], ids=repr)
+@pytest.mark.parametrize(
+    "changes", [{}, {**VACUUM, "report_frame_loss": True}, {"cell": "cubic"}], ids=str
+)
+def test_wrong_region_raises_the_error_of_the_workflow(tmp_path, region, changes):
+    """The entry reads the region first, but it must not report its error first."""
+    regions = (iter(region) if region == () else region for _ in range(2))
+    run = partial(checkpoint.run_sqd_embedded_checkpointed, tmp_path / "run")
+    ours = _error(run, {**changes, "qm": next(regions)})
+    theirs = _error(embedded.run_sqd_embedded, {**changes, "qm": next(regions)})
+    assert (type(ours), str(ours)) == (type(theirs), str(theirs))
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.sqd
+def test_iterator_of_molecules_gives_the_same_result(tmp_path):
+    """The recipe and the workflow both read the region."""
+    assert _work("one_pass", tmp_path) == {"one molecule": [1, 1, 0, []], "two": [1, 1, 0, []]}
+
+
+@pytest.mark.sqd
+def test_names_are_restored_after_each_end(tmp_path):
+    """A later ``run_sqd_embedded`` of the same process must not use the saved program."""
+    answer = _work("restored", tmp_path)
+    assert answer == {"KeyboardInterrupt": [], "SystemExit": [], "ValueError": []}
+
+
+@pytest.mark.sqd
+def test_rejected_frame_leaves_no_lock(tmp_path):
+    """Each frame in turn has a broken file. The process can continue after the repair."""
+    answer = _work("repaired", tmp_path / "run")
+    assert answer == dict.fromkeys(("vacuum", "relaxed"), ["TcsirError corrupt", 0, []])
+
+
+@pytest.mark.sqd
+def test_another_package_version_is_rejected(tmp_path):
+    """The entry gives the model and the solver to the software identity. This call uses both."""
+    names = ["q2m3", "numpy", "scipy", "pyscf", "cppe", "ffsim", "qiskit-addon-sqd"]
+    answer = _work("versions", tmp_path / "run", "sampled", *names)
+    assert answer.pop("none") == ["a result", 0]
+    assert answer == {name: ["TcsirError software_mismatch", 0, True] for name in names}
+
+
+@pytest.mark.sqd
+def test_stopping_rule_of_the_workflow_is_used(tmp_path):
+    """The recipe holds the values of the module, so the program must stop by the same values."""
+    answer = _work("limits", tmp_path)
+    for name, (theirs, ours) in answer.items():
+        assert (name, ours) == (name, theirs)
+    calls = {name: ours[1] for name, (_, ours) in answer.items()}
+    most = embedded._LOOP_MAX_ITER
+    assert calls == {"default": 2, "3 steps": 3, "energy": most, "density": most, "loose": 2}
+    ends = {name: ours[0].split(":")[0] for name, (_, ours) in answer.items()}
+    stopped = dict.fromkeys(("3 steps", "energy", "density"), "PELoopConvergenceError")
+    assert ends == {"default": "a result", **stopped, "loose": "a result"}
 
 
 def test_reader_needs_an_execution(tmp_path):

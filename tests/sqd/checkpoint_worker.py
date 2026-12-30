@@ -17,6 +17,7 @@ import sys
 import time
 from contextlib import contextmanager
 from dataclasses import replace
+from importlib.metadata import version
 from pathlib import Path
 from unittest import mock
 
@@ -35,7 +36,7 @@ from test_embedded_checkpoint import (
 from q2m3 import tcsir
 from q2m3.interfaces.embedded_frame import ActiveSpaceSpec, IntegralSpec
 from q2m3.molecule import MoleculeConfig
-from q2m3.sqd import embedded
+from q2m3.sqd import embedded, embedded_contract
 from q2m3.sqd import embedded_checkpoint as checkpoint
 from q2m3.sqd.config import LUCJConfig
 from q2m3.sqd.embedded_contract import read_embedded_result, write_embedded_result
@@ -531,9 +532,100 @@ def other(root: Path) -> list:
     return answers
 
 
+def one_pass(root: Path) -> dict:
+    """Give the molecules as an iterator, which a program can read only once."""
+    first = FORMS["hydrogen"]["qm"]
+    second = replace(first, coords=[[x + 4.0, y, z] for x, y, z in first.coords])
+    answers = {}
+    for name, parts in {"one molecule": [first], "two": [first, second]}.items():
+        plain, ours, again = (
+            outcome("hydrogen", place, qm=iter(parts)) for place in (None, root / name, root / name)
+        )
+        found = differences(plain[0], ours[0], CALL_TIMES)
+        found += differences(ours[0], again[0], CALL_TIMES)
+        answers[name] = [plain[1], ours[1], again[1], found]
+    return answers
+
+
+def restored(root: Path) -> dict:
+    """End a call before its first step, and list the names of ``embedded`` that stay changed."""
+    answers = {}
+    for error in (KeyboardInterrupt, SystemExit, ValueError):
+
+        def stop(error=error):
+            raise error
+
+        names = dict(vars(embedded))
+        try:
+            outcome("hydrogen", root / error.__name__, 0, stop)
+        except SystemExit:
+            pass
+        answers[error.__name__] = [n for n, v in vars(embedded).items() if names.get(n) is not v]
+    return answers
+
+
+def repaired(root: Path) -> dict:
+    """Break the file of one frame, call, repair it, and call again in the same process."""
+    result, _ = outcome("frame loss", root)
+    answers = {}
+    for frame in ("vacuum", "relaxed"):
+        path = root / frame / "execution.tcsir"
+        content = path.read_bytes()
+        path.write_bytes(content[:-1])
+        broken, _ = outcome("frame loss", root)
+        path.write_bytes(content)
+        found, calls = outcome("frame loss", root)
+        answers[frame] = [
+            str(broken).split(":")[0],
+            calls,
+            found if isinstance(found, str) else differences(result, found, CALL_TIMES),
+        ]
+    return answers
+
+
+def versions(root: Path, form: str, *names: str) -> dict:
+    """Continue a complete run while one package has another version."""
+    outcome(form, root)
+    answers = {}
+    for name in names:
+
+        def changed(package, name=name):
+            return "0" if package == name else version(package)
+
+        before = files(root)
+        with (
+            mock.patch.object(checkpoint, "version", changed),
+            mock.patch.object(embedded_contract, "version", changed),
+            mock.patch.object(embedded_contract, "get_version", lambda c=changed: c("q2m3")),
+        ):
+            found, calls = outcome(form, root)
+        answers[name] = [str(found).split(":")[0], calls, files(root) == before]
+    found, calls = outcome(form, root)
+    answers["none"] = [found if isinstance(found, str) else "a result", calls]
+    return answers
+
+
+def limits(root: Path) -> dict:
+    """Change the stopping rule of the module before both calls."""
+    rules = {
+        "default": {"_LOOP_TOL_HA": embedded._LOOP_TOL_HA},
+        "3 steps": {"_LOOP_TOL_HA": 0.0, "_LOOP_MAX_ITER": 3},
+        "energy": {"_LOOP_TOL_HA": 0.0},
+        "density": {"_LOOP_TOL_DENSITY": 0.0},
+        "loose": {"_LOOP_TOL_HA": 1.0, "_LOOP_TOL_DENSITY": 10.0},
+    }
+    answers = {}
+    for name, rule in rules.items():
+        form = "oscillates" if name == "loose" else "polarizable"  # it never meets the default rule
+        with mock.patch.multiple(embedded, **rule):
+            pair = [outcome(form, place) for place in (None, root / name)]
+        answers[name] = [[f if isinstance(f, str) else "a result", calls] for f, calls in pair]
+    return answers
+
+
 if __name__ == "__main__":
     functions = (run, interrupt, plain, kill, resume, reseal, contraction, change, unused, reject)
-    functions += (other,)
+    functions += (other, one_pass, restored, repaired, versions, limits)
     function = {f.__name__: f for f in functions}[sys.argv[1]]
     answer = function(Path(sys.argv[2]), *sys.argv[3:])
     print(json.dumps({"__file__": checkpoint.__file__, "answer": answer}))

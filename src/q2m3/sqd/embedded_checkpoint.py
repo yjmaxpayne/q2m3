@@ -6,9 +6,10 @@
 ``run_sqd_embedded_checkpointed`` saves each step of ``run_sqd_embedded`` in a directory, one
 execution for each reference frame.
 
-A checkpoint belongs to one calculation and one software. The recipes hold every input that can
-change a result, with its default value. The software identity holds the package versions and a
-digest of the ``q2m3`` source, because an edited source keeps its version.
+A checkpoint belongs to one calculation and one software. The recipes hold every argument that can
+change a result, with its default value. They do not hold the settings of PySCF. The software
+identity holds the versions of the packages that ``_software`` lists. It also holds a digest of the
+``q2m3`` source, because an edited source keeps its version.
 """
 
 from __future__ import annotations
@@ -416,9 +417,10 @@ def run_sqd_embedded_checkpointed(
     """Run ``run_sqd_embedded`` and save each step, or resume the run that a directory holds.
 
     A resume reads the reference frames and the saved steps, and calculates only the missing steps.
-    It needs the same arguments, the same software and the same thread settings. The times in the
-    result cover only this call. Do not call ``run_sqd_embedded`` in another thread at the same
-    time.
+    It needs the same arguments and the same software. The number of BLAS threads can change for HF
+    and CASCI, but SQD needs one thread. ``timings_s`` and ``wall_s`` of the result cover only this
+    call. The times in ``sqd_result`` belong to the call that calculated the step. Do not call
+    ``run_sqd_embedded`` in another thread at the same time.
 
     Args:
         checkpoint: Directory of the run. It is made when it does not exist. One directory holds
@@ -431,10 +433,11 @@ def run_sqd_embedded_checkpointed(
 
     Raises:
         TcsirError: ``request_mismatch`` when the directory holds a run with other arguments.
-            ``software_mismatch`` when the packages or the source of ``q2m3`` changed.
-            ``locked`` when another run has the directory open. ``state_mismatch`` when a saved
-            step does not follow from the steps before it. ``missing_step``, ``missing_field``,
-            ``unknown_version`` or ``corrupt`` when the files are not complete or not readable.
+            ``software_mismatch`` when the version of a compared package or the source of ``q2m3``
+            changed. ``locked`` when another run has the directory open. ``state_mismatch`` when a
+            saved step does not follow from the steps before it. ``missing_step``,
+            ``missing_field``, ``unknown_version`` or ``corrupt`` when the files are not complete or
+            not readable.
         ValueError: The basis or the auxiliary basis names a file, or an alias for one in the
             configuration of PySCF.
         RuntimeError: The steps of the result are not all in the checkpoint.

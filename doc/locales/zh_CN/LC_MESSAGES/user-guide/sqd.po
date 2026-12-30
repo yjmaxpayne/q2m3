@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-30 08:43+0800\n"
-"PO-Revision-Date: 2026-12-30 00:43+0000\n"
+"POT-Creation-Date: 2026-12-30 12:18+0800\n"
+"PO-Revision-Date: 2026-12-30 04:19+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -999,122 +999,147 @@ msgstr "恢复后的运行时间"
 msgid ""
 "After a resume, ``timings_s`` and ``wall_s`` of the result cover only the current call. They do "
 "not include the steps that earlier calls calculated. When the current call calculated no step, "
-"``timings_s[\"solver\"]`` is ``None``."
+"``timings_s[\"solver\"]`` is ``None``. The times in ``result.sqd_result`` are different. They "
+"belong to the call that calculated the step."
 msgstr ""
 "恢复之后，结果的 ``timings_s`` 与 ``wall_s`` "
-"只覆盖当前调用。它们不包含之前的调用所计算的步骤。当前调用没有计算任何步骤时，``timings_s[\"solver\"]`` 为 ``None``。"
+"只覆盖当前调用。它们不包含之前的调用所计算的步骤。当前调用没有计算任何步骤时，``timings_s[\"solver\"]`` 为 ``None``。``result.sqd_result``"
+" 中的时间不同。它们属于计算该步骤的调用。"
 
-#: ../../source/user-guide/sqd.rst:623
+#: ../../source/user-guide/sqd.rst:624
 msgid ""
-"Only the execution record shows which process calculated each step. ``step.session`` is the "
-"number of that process, from 0. ``step.wall_s`` is the time of that step."
-msgstr "只有执行记录说明每个步骤由哪个进程计算。``step.session`` 是该进程的编号，从 0 开始。``step.wall_s`` 是该步骤的时间。"
+"Only the execution record shows which call calculated each step. ``step.session`` is the number "
+"of that call, from 0. Two calls in one process have different numbers. A call that writes no file"
+" has no number. ``step.wall_s`` is the time of that step."
+msgstr ""
+"只有执行记录说明每个步骤由哪次调用计算。``step.session`` 是该次调用的编号，从 0 "
+"开始。同一进程中的两次调用有不同的编号。不写入文件的调用没有编号。``step.wall_s`` 是该步骤的时间。"
 
-#: ../../source/user-guide/sqd.rst:627
+#: ../../source/user-guide/sqd.rst:629
 msgid "Rejected runs"
 msgstr "被拒绝的运行"
 
-#: ../../source/user-guide/sqd.rst:629
+#: ../../source/user-guide/sqd.rst:631
 msgid ""
 "A rejection raises :class:`~q2m3.tcsir.TcsirError`. Its ``reason`` is a stable code. The text of "
 "the message can change between releases. This code continues the previous example:"
 msgstr "拒绝时抛出 :class:`~q2m3.tcsir.TcsirError`。它的 ``reason`` 是稳定的代码。消息的文字可能随版本改变。下面的代码接续上一个示例："
 
-#: ../../source/user-guide/sqd.rst:646
+#: ../../source/user-guide/sqd.rst:648
 msgid "Reason code"
 msgstr "原因代码"
 
-#: ../../source/user-guide/sqd.rst:647
+#: ../../source/user-guide/sqd.rst:649
 msgid "Meaning for a checkpointed run"
 msgstr "对带检查点的运行的含义"
 
-#: ../../source/user-guide/sqd.rst:648
+#: ../../source/user-guide/sqd.rst:650
 msgid "``request_mismatch``"
 msgstr "``request_mismatch``"
 
-#: ../../source/user-guide/sqd.rst:649
+#: ../../source/user-guide/sqd.rst:651
 msgid "The directory holds a run with other arguments or another reference frame."
 msgstr "该目录中的运行使用其他参数或另一个参考框架。"
 
-#: ../../source/user-guide/sqd.rst:650
+#: ../../source/user-guide/sqd.rst:652
 msgid "``software_mismatch``"
 msgstr "``software_mismatch``"
 
-#: ../../source/user-guide/sqd.rst:651
-msgid "A package version or a source file of ``q2m3`` changed."
-msgstr "软件包版本或 ``q2m3`` 的源文件已改变。"
+#: ../../source/user-guide/sqd.rst:653
+msgid ""
+"The version of a compared package or a source file of ``q2m3`` changed. The limits below list the"
+" compared packages."
+msgstr "所比较的软件包的版本或 ``q2m3`` 的源文件已改变。下文的限制列出所比较的软件包。"
 
-#: ../../source/user-guide/sqd.rst:652
+#: ../../source/user-guide/sqd.rst:655
 msgid "``locked``"
 msgstr "``locked``"
 
-#: ../../source/user-guide/sqd.rst:653
+#: ../../source/user-guide/sqd.rst:656
 msgid "Another run has the directory open, or its lock file was removed."
 msgstr "另一个运行已打开该目录，或它的锁文件已被删除。"
 
-#: ../../source/user-guide/sqd.rst:654
+#: ../../source/user-guide/sqd.rst:657
 msgid "``state_mismatch``"
 msgstr "``state_mismatch``"
 
-#: ../../source/user-guide/sqd.rst:655
+#: ../../source/user-guide/sqd.rst:658
 msgid "The program did not repeat a saved step bit for bit, or a file belongs to another run or place."
 msgstr "程序没有逐位重现已保存的步骤，或某个文件属于另一个运行或另一个位置。"
 
-#: ../../source/user-guide/sqd.rst:657
+#: ../../source/user-guide/sqd.rst:660
 msgid "``missing_step``"
 msgstr "``missing_step``"
 
-#: ../../source/user-guide/sqd.rst:658
+#: ../../source/user-guide/sqd.rst:661
 msgid "A step file is missing."
 msgstr "缺少步骤文件。"
 
-#: ../../source/user-guide/sqd.rst:659
+#: ../../source/user-guide/sqd.rst:662
 msgid "``missing_field``"
 msgstr "``missing_field``"
 
-#: ../../source/user-guide/sqd.rst:660
+#: ../../source/user-guide/sqd.rst:663
 msgid "A file or an entry of a file is missing."
 msgstr "缺少文件，或缺少文件中的条目。"
 
-#: ../../source/user-guide/sqd.rst:661
+#: ../../source/user-guide/sqd.rst:664
 msgid "``unknown_version``"
 msgstr "``unknown_version``"
 
-#: ../../source/user-guide/sqd.rst:662
+#: ../../source/user-guide/sqd.rst:665
 msgid "This version of q2m3 cannot read the format of a file."
 msgstr "当前版本的 q2m3 不能读取该文件的格式。"
 
-#: ../../source/user-guide/sqd.rst:663
+#: ../../source/user-guide/sqd.rst:666
 msgid "``corrupt``"
 msgstr "``corrupt``"
 
-#: ../../source/user-guide/sqd.rst:664
+#: ../../source/user-guide/sqd.rst:667
 msgid "A file is damaged or cannot be decoded."
 msgstr "文件已损坏或无法解码。"
 
-#: ../../source/user-guide/sqd.rst:666
+#: ../../source/user-guide/sqd.rst:669
 msgid ""
 ":doc:`/api-reference/tcsir` lists all reason codes. Errors of ``run_sqd_embedded``, for example "
 "``PELoopConvergenceError``, do not change."
 msgstr ":doc:`/api-reference/tcsir` 列出全部原因代码。``run_sqd_embedded`` 的错误不变，例如 ``PELoopConvergenceError``。"
 
-#: ../../source/user-guide/sqd.rst:670
+#: ../../source/user-guide/sqd.rst:673
 msgid "Limits of checkpoints"
 msgstr "检查点的限制"
 
-#: ../../source/user-guide/sqd.rst:672
+#: ../../source/user-guide/sqd.rst:675
 msgid ""
 "One directory holds one run. When the directory holds a reference frame that the call does not "
 "use, the call is rejected with ``request_mismatch``. Use a new directory for each run."
 msgstr "一个目录保存一个运行。目录中有本次调用不使用的参考框架时，该调用以 ``request_mismatch`` 被拒绝。请为每个运行使用新目录。"
 
-#: ../../source/user-guide/sqd.rst:675
+#: ../../source/user-guide/sqd.rst:678
+msgid ""
+"A call that fails before its first step can already occupy its directory. An unknown basis name "
+"is an example. The call with the corrected arguments is then rejected with ``request_mismatch``. "
+"Use a new directory for it."
+msgstr "调用在第一个步骤之前失败时，可能已经占用它的目录。未知的基组名称就是一个例子。此后，参数已改正的调用以 ``request_mismatch`` 被拒绝。请为它使用新目录。"
+
+#: ../../source/user-guide/sqd.rst:681
+msgid ""
+"The program compares the versions of ``q2m3``, ``numpy``, ``scipy`` and ``pyscf``. It also "
+"compares ``cppe`` for ``model=\"pe\"``. It also compares ``ffsim`` and ``qiskit-addon-sqd`` for "
+"``solver=\"sqd\"``. It does not compare other packages, for example ``jax``, ``jaxlib`` and "
+"``qiskit``. Keep the environment until the run ends."
+msgstr ""
+"程序比较 ``q2m3``、``numpy``、``scipy`` 与 ``pyscf`` 的版本。使用 ``model=\"pe\"`` 时，它还比较 ``cppe``。使用 "
+"``solver=\"sqd\"`` 时，它还比较 ``ffsim`` 与 ``qiskit-addon-sqd``。它不比较其他软件包，例如 ``jax``、``jaxlib`` 与 "
+"``qiskit``。请在运行结束之前保持环境不变。"
+
+#: ../../source/user-guide/sqd.rst:685
 msgid ""
 "An old checkpoint cannot resume after a source file of ``q2m3`` changed. This is also true for a "
 "change of a comment. Keep the source until the run ends."
 msgstr "``q2m3`` 的源文件改变之后，旧检查点不能恢复。只改变注释时也是如此。请在运行结束之前保持源码不变。"
 
-#: ../../source/user-guide/sqd.rst:677
+#: ../../source/user-guide/sqd.rst:687
 msgid ""
 "The program calculates the source digest when it imports ``q2m3.sqd.embedded_checkpoint``. It "
 "does not find an edit between the import of another ``q2m3`` module and this import. Start a new "
@@ -1123,17 +1148,17 @@ msgstr ""
 "程序在导入 ``q2m3.sqd.embedded_checkpoint`` 时计算源码摘要。如果在导入另一个 ``q2m3`` "
 "模块之后、本次导入之前编辑了源码，程序不能发现该编辑。请在每次编辑之后启动新进程。"
 
-#: ../../source/user-guide/sqd.rst:680
+#: ../../source/user-guide/sqd.rst:690
 msgid ""
 "Do not copy a checkpoint directory during a run. A copy tool in the same process releases the "
 "lock until the next write. Another run can then open the directory."
 msgstr "不要在运行期间复制检查点目录。同一进程中的复制工具会释放锁，直到下一次写入。这时另一个运行可以打开该目录。"
 
-#: ../../source/user-guide/sqd.rst:682
+#: ../../source/user-guide/sqd.rst:692
 msgid "The file system of a checkpoint must support hard links. Network file systems were not tested."
 msgstr "检查点所在的文件系统必须支持硬链接。网络文件系统没有经过测试。"
 
-#: ../../source/user-guide/sqd.rst:684
+#: ../../source/user-guide/sqd.rst:694
 msgid ""
 "An SQD run needs one BLAS thread. This is also true for a resume. Another number of threads "
 "raises ``ValueError``. HF and CASCI runs can continue with another number of threads. If a saved "
@@ -1142,7 +1167,7 @@ msgstr ""
 "SQD 运行需要 1 个 BLAS 线程。恢复时也是如此。使用其他线程数时抛出 ``ValueError``。HF 与 CASCI 运行可以用其他线程数继续。如果已保存的步骤不能逐位重现，运行以"
 " ``state_mismatch`` 停止。"
 
-#: ../../source/user-guide/sqd.rst:688
+#: ../../source/user-guide/sqd.rst:698
 msgid ""
 "Do not call ``run_sqd_embedded_checkpointed`` and ``run_sqd_embedded`` in different threads at "
 "the same time. During its call, the checkpointed function replaces internal functions of "
@@ -1151,17 +1176,45 @@ msgstr ""
 "不要在不同线程中同时调用 ``run_sqd_embedded_checkpointed`` 与 ``run_sqd_embedded``。带检查点的函数在调用期间替换 "
 "``run_sqd_embedded`` 的内部函数。该替换对所有线程有效。"
 
-#: ../../source/user-guide/sqd.rst:691
+#: ../../source/user-guide/sqd.rst:701
 msgid ""
-"The basis must be a name. A basis file raises ``ValueError``, because the record cannot show the "
-"content of the file."
-msgstr "基组必须是名称。使用基组文件时抛出 ``ValueError``，因为记录不能反映该文件的内容。"
+"The basis and the auxiliary basis must be names that PySCF supplies. A basis file raises "
+"``ValueError``, because the record cannot show the content of the file. A name that PySCF finds "
+"in ``USER_BASIS_ALIAS`` or ``USER_GTH_ALIAS`` of its configuration also raises ``ValueError``, "
+"because it names a file."
+msgstr ""
+"基组与辅助基组必须是 PySCF 提供的名称。使用基组文件时抛出 ``ValueError``，因为记录不能反映该文件的内容。PySCF 在其配置的 ``USER_BASIS_ALIAS`` 或"
+" ``USER_GTH_ALIAS`` 中找到的名称也会抛出 ``ValueError``，因为它指向文件。"
 
-#: ../../source/user-guide/sqd.rst:695
+#: ../../source/user-guide/sqd.rst:705
+msgid ""
+"PySCF can read a basis that it does not have from the package ``basis_set_exchange``. The program"
+" does not compare the version of this package. Do not change the package before the run ends."
+msgstr "PySCF 没有某个基组时，可以从软件包 ``basis_set_exchange`` 读取它。程序不比较该软件包的版本。请不要在运行结束之前改变该软件包。"
+
+#: ../../source/user-guide/sqd.rst:708
+msgid ""
+"The record does not hold the settings of PySCF. The program cannot find a change of the PySCF "
+"configuration file, or of a PySCF value that your program sets. A resume can then return an old "
+"result. Do not change these settings before the run ends."
+msgstr "记录不包含 PySCF 的设置。程序不能发现 PySCF 配置文件的改变，也不能发现您的程序所设置的 PySCF 值的改变。此时，恢复可能返回旧结果。请不要在运行结束之前改变这些设置。"
+
+#: ../../source/user-guide/sqd.rst:711
+msgid ""
+"A process that is killed during a write can leave a temporary file. The file is in the directory "
+"of the file that the process wrote. Its name is ``.<file>.<32 digits>.tmp``, for example "
+"``.000000.step.<32 digits>.tmp``. The digits are hexadecimal. The program ignores these files and"
+" does not remove them. You can remove them when no process uses the checkpoint directory. This is"
+" also true for the directory of a ``TaskStore``."
+msgstr ""
+"进程在写入期间被终止时，可能留下临时文件。该文件位于进程所写文件的目录中。它的名称为 ``.<file>.<32 digits>.tmp``，例如 ``.000000.step.<32 "
+"digits>.tmp``。这些数字为十六进制。程序忽略这些文件，也不删除它们。没有进程使用该检查点目录时，您可以删除它们。``TaskStore`` 的目录也是如此。"
+
+#: ../../source/user-guide/sqd.rst:718
 msgid "Reusable tasks"
 msgstr "可复用的任务"
 
-#: ../../source/user-guide/sqd.rst:697
+#: ../../source/user-guide/sqd.rst:720
 msgid ""
 "``q2m3.tcsir`` supplies the records and the executor of these checkpoints. You can use it for "
 "your own calculations. A ``Task`` declares one calculation: its kind, method, version, input and "
@@ -1170,23 +1223,23 @@ msgstr ""
 "``q2m3.tcsir`` 提供这些检查点的记录与执行器。你可以把它用于自己的计算。``Task`` 声明一项计算，包括种类、方法、版本、输入与函数。``TaskStore`` "
 "只计算没有可用结果的任务。"
 
-#: ../../source/user-guide/sqd.rst:702
+#: ../../source/user-guide/sqd.rst:725
 msgid "This example has two tasks. The first one iterates and can resume. It needs no extra:"
 msgstr "本示例有两个任务。第一个任务会迭代，并且可以恢复。它不需要 extra："
 
-#: ../../source/user-guide/sqd.rst:767
+#: ../../source/user-guide/sqd.rst:790
 msgid ""
 "``store.plan`` lists the action for each task. It calls no function. The actions are ``reuse``, "
 "``backfill`` and ``compute``."
 msgstr "``store.plan`` 列出每个任务的动作。它不调用任何函数。动作为 ``reuse``、``backfill`` 与 ``compute``。"
 
-#: ../../source/user-guide/sqd.rst:770
+#: ../../source/user-guide/sqd.rst:793
 msgid ""
 "``TaskStore`` keeps the results in memory only. A new process calls the functions again. Each "
 "function then continues from its saved steps."
 msgstr "``TaskStore`` 只在内存中保存结果。新进程会再次调用各个函数。每个函数随后从它已保存的步骤继续。"
 
-#: ../../source/user-guide/sqd.rst:773
+#: ../../source/user-guide/sqd.rst:796
 msgid ""
 "``checkpoint_directory()`` returns ``None`` when the store has no directory. The function must "
 "then use ``Execution()``, which stays in memory. The value is also ``None`` outside a calculation"
@@ -1195,67 +1248,68 @@ msgstr ""
 "存储没有目录时，``checkpoint_directory()`` 返回 ``None``。这时函数必须使用 "
 "``Execution()``，它只在内存中执行。在计算函数之外，以及在函数启动的线程中，该值也是 ``None``。"
 
-#: ../../source/user-guide/sqd.rst:778
+#: ../../source/user-guide/sqd.rst:801
 msgid "Changes that the program cannot find"
 msgstr "程序不能发现的改变"
 
-#: ../../source/user-guide/sqd.rst:780
+#: ../../source/user-guide/sqd.rst:803
 msgid ""
 "One kind, method and version belongs to one function. A changed function with the old version is "
-"rejected with ``method_conflict``. The program cannot find these three changes:"
-msgstr "一组种类、方法与版本只属于一个函数。函数已改变而版本仍为旧版本时，程序以 ``method_conflict`` 拒绝。程序不能发现下面三种改变："
+"rejected with ``method_conflict``. A calculation function must use only its arguments. The "
+"program cannot find these three changes:"
+msgstr "一组种类、方法与版本只属于一个函数。函数已改变而版本仍为旧版本时，程序以 ``method_conflict`` 拒绝。计算函数必须只使用它的参数。程序不能发现下面三种改变："
 
-#: ../../source/user-guide/sqd.rst:784
+#: ../../source/user-guide/sqd.rst:807
 msgid ""
 "The function reads an external variable that the task does not declare. Put each input in "
 "``config`` or ``reads``."
 msgstr "函数读取了任务没有声明的外部变量。请把每个输入放入 ``config`` 或 ``reads``。"
 
-#: ../../source/user-guide/sqd.rst:786
+#: ../../source/user-guide/sqd.rst:809
 msgid "A helper function that the function calls has changed. Increase the version of the method."
 msgstr "该函数调用的辅助函数已改变。请提高方法的版本。"
 
-#: ../../source/user-guide/sqd.rst:788
+#: ../../source/user-guide/sqd.rst:811
 msgid ""
 "A value in the closure of the function has changed. The function inside a decorator is such a "
 "value. Increase the version of the method."
 msgstr "函数闭包中的值已改变。装饰器内部的函数就是这样的值。请提高方法的版本。"
 
-#: ../../source/user-guide/sqd.rst:791
+#: ../../source/user-guide/sqd.rst:814
 msgid "In these cases, the store can return an old result, or an old step can be used."
 msgstr "在这些情形中，存储可能返回旧结果，也可能使用旧步骤。"
 
-#: ../../source/user-guide/sqd.rst:794
+#: ../../source/user-guide/sqd.rst:817
 msgid "Limits of tasks and executions"
 msgstr "任务与执行的限制"
 
-#: ../../source/user-guide/sqd.rst:796
+#: ../../source/user-guide/sqd.rst:819
 msgid ""
 "Call ``close()`` when an execution ends. Without it, the directory stays locked until the process"
 " ends."
 msgstr "执行结束时，请调用 ``close()``。不调用时，目录保持锁定，直到进程结束。"
 
-#: ../../source/user-guide/sqd.rst:798
+#: ../../source/user-guide/sqd.rst:821
 msgid ""
 "An execution cannot resume when the program caught an error of a middle stage and then ran "
 "another stage. The resume is rejected with ``state_mismatch``."
 msgstr "如果程序捕获了中间阶段的错误，随后又运行另一个阶段，该执行就不能恢复。恢复以 ``state_mismatch`` 被拒绝。"
 
-#: ../../source/user-guide/sqd.rst:800
+#: ../../source/user-guide/sqd.rst:823
 msgid "``Task.config`` cannot contain a ``MappingProxyType``. Convert it to a ``dict`` first."
 msgstr "``Task.config`` 不能包含 ``MappingProxyType``。请先把它转换为 ``dict``。"
 
-#: ../../source/user-guide/sqd.rst:801
+#: ../../source/user-guide/sqd.rst:824
 msgid ""
 "Two versions of Python give different function digests. The store rejects a task file of another "
 "version with ``software_mismatch``."
 msgstr "两个 Python 版本给出不同的函数摘要。对于另一个版本的任务文件，存储以 ``software_mismatch`` 拒绝。"
 
-#: ../../source/user-guide/sqd.rst:805
+#: ../../source/user-guide/sqd.rst:828
 msgid "Reduced models and closure declarations"
 msgstr "约化模型与封闭性声明"
 
-#: ../../source/user-guide/sqd.rst:807
+#: ../../source/user-guide/sqd.rst:830
 msgid ""
 "A reduced operator can lose a part of its full model. ``q2m3.tcsir`` records this relation as a "
 "``Reduction``. ``q2m3.exciton`` requires the declaration of each operator that it propagates. See"
@@ -1264,40 +1318,40 @@ msgstr ""
 "约化算符可能丢失全模型的一部分。``q2m3.tcsir`` 把这种关系记录为 ``Reduction``。``q2m3.exciton`` 要求它传播的每个算符都有该声明。示例见 :doc"
 ":`/api-reference/exciton`。"
 
-#: ../../source/user-guide/sqd.rst:811
+#: ../../source/user-guide/sqd.rst:834
 msgid "``closed``: the full operator does not lead out of the selected states, within the tolerance."
 msgstr "``closed``：在容差之内，全算符不离开所选的态。"
 
-#: ../../source/user-guide/sqd.rst:813
+#: ../../source/user-guide/sqd.rst:836
 msgid "``leaky``: the full operator leads out of the selected states."
 msgstr "``leaky``：全算符离开所选的态。"
 
-#: ../../source/user-guide/sqd.rst:814
+#: ../../source/user-guide/sqd.rst:837
 msgid "``unknown``: nobody checked the relation. The declaration gives the reason."
 msgstr "``unknown``：没有人检查过该关系。声明给出原因。"
 
-#: ../../source/user-guide/sqd.rst:816
+#: ../../source/user-guide/sqd.rst:839
 msgid ""
 "``check_closure`` makes the first two declarations. A request for populations of the full model "
 "is rejected with ``not_closed`` when an operator is not ``closed``. Without such a request, the "
 "populations belong to the reduced model only."
 msgstr "``check_closure`` 给出前两种声明。只要有一个算符不是 ``closed``，全模型的布居请求就以 ``not_closed`` 被拒绝。没有这种请求时，布居只属于约化模型。"
 
-#: ../../source/user-guide/sqd.rst:820
+#: ../../source/user-guide/sqd.rst:843
 msgid "Obey these rules:"
 msgstr "请遵守下列规则："
 
-#: ../../source/user-guide/sqd.rst:822
+#: ../../source/user-guide/sqd.rst:845
 msgid "The leakage norm is not an error bound of a population. Do not report it as an accuracy."
 msgstr "泄漏范数不是布居的误差界。不要把它报告为精度。"
 
-#: ../../source/user-guide/sqd.rst:824
+#: ../../source/user-guide/sqd.rst:847
 msgid ""
 "When you change the basis of the full space, change the basis name in the axis declaration. The "
 "program cannot find a change that the axes do not declare."
 msgstr "改变全空间的基时，请同时改变轴声明中的基名称。程序不能发现轴没有声明的改变。"
 
-#: ../../source/user-guide/sqd.rst:826
+#: ../../source/user-guide/sqd.rst:849
 msgid ""
 "Use one projection basis for all operators of a sequence. The declaration of a sequence with "
 "different projection bases is ``unknown``."
@@ -1344,3 +1398,36 @@ msgstr "一个序列的全部算符使用同一个投影基。投影基不同时
 #~ " counts such a trial move as a rejected "
 #~ "move."
 #~ msgstr "QM–MM 距离小于共价半径之和的 1.2 倍时，抛出 ``ValueError``。蒙特卡洛把这样的试探移动计为被拒绝的移动。"
+
+#~ msgid ""
+#~ "After a resume, ``timings_s`` and ``wall_s`` of the"
+#~ " result cover only the current call. They do "
+#~ "not include the steps that earlier calls calculated."
+#~ " When the current call calculated no step, "
+#~ "``timings_s[\"solver\"]`` is ``None``."
+#~ msgstr ""
+#~ "恢复之后，结果的 ``timings_s`` 与 ``wall_s`` "
+#~ "只覆盖当前调用。它们不包含之前的调用所计算的步骤。当前调用没有计算任何步骤时，``timings_s[\"solver\"]`` 为 ``None``。"
+
+#~ msgid ""
+#~ "Only the execution record shows which process "
+#~ "calculated each step. ``step.session`` is the number "
+#~ "of that process, from 0. ``step.wall_s`` is the "
+#~ "time of that step."
+#~ msgstr "只有执行记录说明每个步骤由哪个进程计算。``step.session`` 是该进程的编号，从 0 开始。``step.wall_s`` 是该步骤的时间。"
+
+#~ msgid "A package version or a source file of ``q2m3`` changed."
+#~ msgstr "软件包版本或 ``q2m3`` 的源文件已改变。"
+
+#~ msgid ""
+#~ "The basis must be a name. A basis file "
+#~ "raises ``ValueError``, because the record cannot show "
+#~ "the content of the file."
+#~ msgstr "基组必须是名称。使用基组文件时抛出 ``ValueError``，因为记录不能反映该文件的内容。"
+
+#~ msgid ""
+#~ "One kind, method and version belongs to one "
+#~ "function. A changed function with the old version"
+#~ " is rejected with ``method_conflict``. The program "
+#~ "cannot find these three changes:"
+#~ msgstr "一组种类、方法与版本只属于一个函数。函数已改变而版本仍为旧版本时，程序以 ``method_conflict`` 拒绝。程序不能发现下面三种改变："

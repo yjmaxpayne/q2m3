@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-30 08:45+0800\n"
-"PO-Revision-Date: 2026-12-30 00:45+0000\n"
+"POT-Creation-Date: 2026-12-30 12:18+0800\n"
+"PO-Revision-Date: 2026-12-30 04:19+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -890,55 +890,60 @@ msgstr "运行 ``run_sqd_embedded`` 并保存每个步骤，或恢复目录中�
 #: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:3
 msgid ""
 "A resume reads the reference frames and the saved steps, and calculates only the missing steps. "
-"It needs the same arguments, the same software and the same thread settings. The times in the "
-"result cover only this call. Do not call ``run_sqd_embedded`` in another thread at the same time."
+"It needs the same arguments and the same software. The number of BLAS threads can change for HF "
+"and CASCI, but SQD needs one thread. ``timings_s`` and ``wall_s`` of the result cover only this "
+"call. The times in ``sqd_result`` belong to the call that calculated the step. Do not call "
+"``run_sqd_embedded`` in another thread at the same time."
 msgstr ""
-"恢复时读取参考框架与已保存的步骤，只计算缺少的步骤。恢复需要相同的参数、相同的软件与相同的线程设置。结果中的时间只覆盖本次调用。不要同时在另一个线程中调用 "
+"恢复时读取参考框架与已保存的步骤，只计算缺少的步骤。恢复需要相同的参数与相同的软件。HF 与 CASCI 可以改变 BLAS 线程数，但 SQD 需要 1 个线程。结果的 "
+"``timings_s`` 与 ``wall_s`` 只覆盖本次调用。``sqd_result`` 中的时间属于计算该步骤的调用。不要同时在另一个线程中调用 "
 "``run_sqd_embedded``。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:8
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:9
 msgid ""
 "Directory of the run. It is made when it does not exist. One directory holds one run, with a "
 "subdirectory for each reference frame."
 msgstr "运行的目录。目录不存在时，程序建立它。一个目录保存一个运行，每个参考框架有一个子目录。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:10
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:11
 msgid "QM region, as in ``run_sqd_embedded``."
 msgstr "QM 区，含义同 ``run_sqd_embedded``。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:11
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:12
 msgid "Keyword arguments of ``run_sqd_embedded``."
 msgstr "``run_sqd_embedded`` 的关键字参数。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:13
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:14
 msgid "The result of ``run_sqd_embedded``."
 msgstr "``run_sqd_embedded`` 的结果。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:15
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:16
 msgid ""
 "``request_mismatch`` when the directory holds a run with other arguments.     "
-"``software_mismatch`` when the packages or the source of ``q2m3`` changed.     ``locked`` when "
-"another run has the directory open. ``state_mismatch`` when a saved     step does not follow from"
-" the steps before it. ``missing_step``, ``missing_field``,     ``unknown_version`` or ``corrupt``"
-" when the files are not complete or not readable."
+"``software_mismatch`` when the version of a compared package or the source of ``q2m3``     "
+"changed. ``locked`` when another run has the directory open. ``state_mismatch`` when a     saved "
+"step does not follow from the steps before it. ``missing_step``,     ``missing_field``, "
+"``unknown_version`` or ``corrupt`` when the files are not complete or     not readable."
 msgstr ""
-"目录中的运行使用其他参数时为 ``request_mismatch``。软件包或 ``q2m3`` 的源码已改变时为 ``software_mismatch``。另一个运行已打开该目录时为 "
-"``locked``。已保存的步骤与它之前的步骤不衔接时为 ``state_mismatch``。文件不完整或不可读时为 "
+"目录中的运行使用其他参数时为 ``request_mismatch``。所比较的软件包的版本或 ``q2m3`` 的源码已改变时为 "
+"``software_mismatch``。另一个运行已打开该目录时为 ``locked``。已保存的步骤与它之前的步骤不衔接时为 ``state_mismatch``。文件不完整或不可读时为 "
 "``missing_step``、``missing_field``、``unknown_version`` 或 ``corrupt``。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:16
-msgid "The basis or the auxiliary basis names a file."
-msgstr "基组或辅助基组指向文件。"
-
 #: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:17
+msgid ""
+"The basis or the auxiliary basis names a file, or an alias for one in the     configuration of "
+"PySCF."
+msgstr "基组或辅助基组指向文件，或是 PySCF 配置中指向文件的别名。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:18
 msgid "The steps of the result are not all in the checkpoint."
 msgstr "结果的步骤没有全部保存在检查点中。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:18
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:19
 msgid "The directory cannot be read or written."
 msgstr "无法读取或写入该目录。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:19
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:20
 msgid ""
 "All errors of ``run_sqd_embedded``. After its loop has started, read the     status, the detail "
 "and the steps with ``read_embedded_checkpoint``."
@@ -1590,3 +1595,33 @@ msgstr "cppe 没有使环境的诱导偶极矩收敛。"
 
 #~ msgid "No calibrated resource bound applies to the requested operation."
 #~ msgstr "没有适用于所请求操作的已校准资源上界。"
+
+#~ msgid ""
+#~ "A resume reads the reference frames and the "
+#~ "saved steps, and calculates only the missing steps."
+#~ " It needs the same arguments, the same software"
+#~ " and the same thread settings. The times in "
+#~ "the result cover only this call. Do not call"
+#~ " ``run_sqd_embedded`` in another thread at the same "
+#~ "time."
+#~ msgstr ""
+#~ "恢复时读取参考框架与已保存的步骤，只计算缺少的步骤。恢复需要相同的参数、相同的软件与相同的线程设置。结果中的时间只覆盖本次调用。不要同时在另一个线程中调用 "
+#~ "``run_sqd_embedded``。"
+
+#~ msgid ""
+#~ "``request_mismatch`` when the directory holds a run "
+#~ "with other arguments.     ``software_mismatch`` when the "
+#~ "packages or the source of ``q2m3`` changed.     "
+#~ "``locked`` when another run has the directory open."
+#~ " ``state_mismatch`` when a saved     step does not "
+#~ "follow from the steps before it. ``missing_step``, "
+#~ "``missing_field``,     ``unknown_version`` or ``corrupt`` when "
+#~ "the files are not complete or not readable."
+#~ msgstr ""
+#~ "目录中的运行使用其他参数时为 ``request_mismatch``。软件包或 ``q2m3`` 的源码已改变时为 "
+#~ "``software_mismatch``。另一个运行已打开该目录时为 ``locked``。已保存的步骤与它之前的步骤不衔接时为 "
+#~ "``state_mismatch``。文件不完整或不可读时为 ``missing_step``、``missing_field``、``unknown_version``"
+#~ " 或 ``corrupt``。"
+
+#~ msgid "The basis or the auxiliary basis names a file."
+#~ msgstr "基组或辅助基组指向文件。"

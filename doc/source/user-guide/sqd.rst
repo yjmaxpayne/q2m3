@@ -618,10 +618,12 @@ Times of a resumed run
 
 After a resume, ``timings_s`` and ``wall_s`` of the result cover only the current call.
 They do not include the steps that earlier calls calculated. When the current call
-calculated no step, ``timings_s["solver"]`` is ``None``.
+calculated no step, ``timings_s["solver"]`` is ``None``. The times in
+``result.sqd_result`` are different. They belong to the call that calculated the step.
 
-Only the execution record shows which process calculated each step. ``step.session`` is
-the number of that process, from 0. ``step.wall_s`` is the time of that step.
+Only the execution record shows which call calculated each step. ``step.session`` is
+the number of that call, from 0. Two calls in one process have different numbers. A
+call that writes no file has no number. ``step.wall_s`` is the time of that step.
 
 Rejected runs
 ~~~~~~~~~~~~~
@@ -648,7 +650,8 @@ example:
    * - ``request_mismatch``
      - The directory holds a run with other arguments or another reference frame.
    * - ``software_mismatch``
-     - A package version or a source file of ``q2m3`` changed.
+     - The version of a compared package or a source file of ``q2m3`` changed. The limits
+       below list the compared packages.
    * - ``locked``
      - Another run has the directory open, or its lock file was removed.
    * - ``state_mismatch``
@@ -672,6 +675,13 @@ Limits of checkpoints
 - One directory holds one run. When the directory holds a reference frame that the call
   does not use, the call is rejected with ``request_mismatch``. Use a new directory for
   each run.
+- A call that fails before its first step can already occupy its directory. An unknown
+  basis name is an example. The call with the corrected arguments is then rejected with
+  ``request_mismatch``. Use a new directory for it.
+- The program compares the versions of ``q2m3``, ``numpy``, ``scipy`` and ``pyscf``. It
+  also compares ``cppe`` for ``model="pe"``. It also compares ``ffsim`` and
+  ``qiskit-addon-sqd`` for ``solver="sqd"``. It does not compare other packages, for
+  example ``jax``, ``jaxlib`` and ``qiskit``. Keep the environment until the run ends.
 - An old checkpoint cannot resume after a source file of ``q2m3`` changed. This is
   also true for a change of a comment. Keep the source until the run ends.
 - The program calculates the source digest when it imports
@@ -688,8 +698,21 @@ Limits of checkpoints
 - Do not call ``run_sqd_embedded_checkpointed`` and ``run_sqd_embedded`` in different
   threads at the same time. During its call, the checkpointed function replaces
   internal functions of ``run_sqd_embedded`` for all threads.
-- The basis must be a name. A basis file raises ``ValueError``, because the record
-  cannot show the content of the file.
+- The basis and the auxiliary basis must be names that PySCF supplies. A basis file
+  raises ``ValueError``, because the record cannot show the content of the file. A name
+  that PySCF finds in ``USER_BASIS_ALIAS`` or ``USER_GTH_ALIAS`` of its configuration
+  also raises ``ValueError``, because it names a file.
+- PySCF can read a basis that it does not have from the package ``basis_set_exchange``.
+  The program does not compare the version of this package. Do not change the package
+  before the run ends.
+- The record does not hold the settings of PySCF. The program cannot find a change of
+  the PySCF configuration file, or of a PySCF value that your program sets. A resume can
+  then return an old result. Do not change these settings before the run ends.
+- A process that is killed during a write can leave a temporary file. The file is in the
+  directory of the file that the process wrote. Its name is ``.<file>.<32 digits>.tmp``,
+  for example ``.000000.step.<32 digits>.tmp``. The digits are hexadecimal. The program
+  ignores these files and does not remove them. You can remove them when no process uses
+  the checkpoint directory. This is also true for the directory of a ``TaskStore``.
 
 Reusable tasks
 --------------
@@ -778,8 +801,8 @@ Changes that the program cannot find
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 One kind, method and version belongs to one function. A changed function with the old
-version is rejected with ``method_conflict``. The program cannot find these three
-changes:
+version is rejected with ``method_conflict``. A calculation function must use only its
+arguments. The program cannot find these three changes:
 
 - The function reads an external variable that the task does not declare. Put each
   input in ``config`` or ``reads``.

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-30 08:45+0800\n"
-"PO-Revision-Date: 2026-12-30 00:45+0000\n"
+"POT-Creation-Date: 2026-12-30 12:18+0800\n"
+"PO-Revision-Date: 2026-12-30 04:19+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -165,10 +165,11 @@ msgstr "普通 Python 函数 ``compute(config, needs, *inputs)``，它返回 ``R
 #: of q2m3.tcsir.tasks.Task:13
 msgid ""
 "Pairs of an upstream task and the names of the quantities that are read from it. Their order is "
-"the order of ``inputs``."
-msgstr "由上游任务与从中读取的量的名称组成的对。它们的顺序就是 ``inputs`` 的顺序。"
+"the order of ``inputs``. The order of the names has no effect: each input holds its quantities in"
+" the order of their sorted names."
+msgstr "由上游任务与从中读取的量的名称组成的对。它们的顺序就是 ``inputs`` 的顺序。名称的顺序没有影响：每个输入按名称排序后的顺序保存它的量。"
 
-#: of q2m3.tcsir.tasks.Task:18
+#: of q2m3.tcsir.tasks.Task:19
 msgid "Identity of the task. It covers all arguments except ``compute``."
 msgstr "任务的标识。它覆盖除 ``compute`` 之外的全部参数。"
 
@@ -176,24 +177,25 @@ msgstr "任务的标识。它覆盖除 ``compute`` 之外的全部参数。"
 msgid "type"
 msgstr "类型"
 
-#: of q2m3.tcsir.tasks.Task:20
+#: of q2m3.tcsir.tasks.Task:21
 msgid "str"
 msgstr "str"
 
-#: of q2m3.tcsir.tasks.Task:22
+#: of q2m3.tcsir.tasks.Task:23
 msgid ""
 "``non_finite`` when ``config`` or a default value of ``compute`` contains NaN     or an infinite "
 "number."
 msgstr "``config`` 或 ``compute`` 的默认值含有 NaN 或无穷大的数时为 ``non_finite``。"
 
-#: of q2m3.tcsir.tasks.Task:23
+#: of q2m3.tcsir.tasks.Task:24
 msgid ""
-"``compute`` is not a plain function, ``typed`` rejects ``config`` or a default     value, or the "
-"names of the quantities are a single string. A ``MappingProxyType`` in     ``config`` has no deep"
-" copy. Convert it to a ``dict`` first."
+"``kind``, ``method`` or ``version`` is not a string, ``compute`` is not a plain     function, "
+"``typed`` rejects ``config`` or a default value, or the names of the     quantities are a single "
+"string. A ``MappingProxyType`` in ``config`` has no deep copy.     Convert it to a ``dict`` "
+"first."
 msgstr ""
-"``compute`` 不是普通函数时抛出。``typed`` 拒绝 ``config`` 或某个默认值时，以及量的名称是单个字符串时，也抛出。``config`` 中的 "
-"``MappingProxyType`` 没有深拷贝。请先把它转换为 ``dict``。"
+"``kind``、``method`` 或 ``version`` 不是字符串时抛出。``compute`` 不是普通函数时抛出。``typed`` 拒绝 ``config`` "
+"或某个默认值时，以及量的名称是单个字符串时，也抛出。``config`` 中的 ``MappingProxyType`` 没有深拷贝。请先把它转换为 ``dict``。"
 
 #: of q2m3.tcsir.Task.declaration:1
 msgid "Kind, method and version. One declaration belongs to one function."
@@ -461,16 +463,18 @@ msgid "Converts the step outputs."
 msgstr "转换步骤输出的编解码器。"
 
 #: of q2m3.tcsir.execution.Execution.open:12
-msgid "Identity of the software that calculates the steps."
-msgstr "计算步骤的软件的标识。"
+msgid ""
+"Identity of the software that calculates the steps. The names and the values must be strings. "
+"JSON does not keep some other types, for example a tuple, and the next process is then rejected."
+msgstr "计算步骤的软件的标识。名称与值必须是字符串。JSON 不保留某些其他类型，例如元组。使用这些类型时，下一个进程会被拒绝。"
 
-#: of q2m3.tcsir.execution.Execution.open:13
+#: of q2m3.tcsir.execution.Execution.open:15
 msgid ""
 "A codec for each value that the program gets from ``prepare``. Its ``decode`` also receives the "
-"``context``."
-msgstr "程序用 ``prepare`` 取得的每个值的编解码器。它的 ``decode`` 还接收 ``context``。"
+"``context``. Each name is a string that becomes the name of a file, so it cannot contain ``/``."
+msgstr "程序用 ``prepare`` 取得的每个值的编解码器。它的 ``decode`` 还接收 ``context``。每个名称都是字符串，并成为文件名，所以它不能包含 ``/``。"
 
-#: of q2m3.tcsir.execution.Execution.open:16
+#: of q2m3.tcsir.execution.Execution.open:19
 msgid ""
 "``locked`` when another execution, in this process or in another one, has     the directory open."
 " ``request_mismatch`` or ``software_mismatch`` when the directory     holds another request or "
@@ -481,11 +485,11 @@ msgstr ""
 "``software_mismatch``。目录中的文件不完整或不属于同一个执行时为 "
 "``missing_step``、``missing_field``、``state_mismatch``、``unknown_version`` 或 ``corrupt``。"
 
-#: of q2m3.tcsir.execution.Execution.open:17
+#: of q2m3.tcsir.execution.Execution.open:20
 msgid "A recipe holds a value without a canonical form."
 msgstr "配方含有没有规范形式的值。"
 
-#: of q2m3.tcsir.execution.Execution.open:18
+#: of q2m3.tcsir.execution.Execution.open:21
 msgid "The directory cannot be read or written."
 msgstr "无法读取或写入该目录。"
 
@@ -504,60 +508,67 @@ msgid ""
 msgstr "在磁盘上，每个步骤在 ``stop`` 接收它之前保存。已保存的步骤直接返回，不再计算。这时程序必须用相同的输入再次调用全部阶段。"
 
 #: of q2m3.tcsir.execution.Execution.iterate:6
-msgid "Text for the reader."
-msgstr "给读者的文字。"
-
-#: of q2m3.tcsir.execution.Execution.iterate:7
 msgid ""
-"Input of the first step: arrays of numbers by name. It must hold everything that changes between "
-"steps. The functions receive a read-only copy."
-msgstr "第一个步骤的输入：按名称给出的数值数组。它必须包含步骤之间改变的全部内容。各函数收到只读副本。"
+"``step``, ``advance`` and ``stop`` cannot start another stage of the same execution, and they "
+"cannot call its ``finish``. They can use another execution."
+msgstr "``step``、``advance`` 与 ``stop`` 不能启动同一执行的另一个阶段，也不能调用它的 ``finish``。它们可以使用另一个执行。"
 
 #: of q2m3.tcsir.execution.Execution.iterate:9
+msgid "Text for the reader. On disk it must be a string, or a resume can be rejected."
+msgstr "给读者的文字。在磁盘方式下，它必须是字符串，否则恢复可能被拒绝。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:10
+msgid ""
+"Input of the first step: arrays of numbers by name. It must hold everything that changes between "
+"steps. The functions receive a read-only copy. On disk the names must be strings, or a resume is "
+"rejected."
+msgstr "第一个步骤的输入：按名称给出的数值数组。它必须包含步骤之间改变的全部内容。各函数收到只读副本。在磁盘方式下，名称必须是字符串，否则恢复会被拒绝。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:13
 msgid "Returns the output of one step."
 msgstr "返回一个步骤的输出。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:10
+#: of q2m3.tcsir.execution.Execution.iterate:14
 msgid "Returns the state of the next step. It does not run after the last step."
 msgstr "返回下一个步骤的态。最后一个步骤之后不运行它。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:11
+#: of q2m3.tcsir.execution.Execution.iterate:15
 msgid "Receives the completed steps of this stage. A true value ends the stage."
 msgstr "接收本阶段已完成的步骤。返回真值时，该阶段结束。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:12
+#: of q2m3.tcsir.execution.Execution.iterate:16
 msgid "Largest number of steps, 1 or more."
 msgstr "最大步骤数，不小于 1。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:14
+#: of q2m3.tcsir.execution.Execution.iterate:18
 msgid "The steps, and ``converged`` when ``stop`` ended the stage or ``max_steps``."
 msgstr "各步骤，以及状态。``stop`` 结束该阶段时状态为 ``converged``，否则为 ``max_steps``。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:16
+#: of q2m3.tcsir.execution.Execution.iterate:20
 msgid ""
-"The execution has ended or is closed, or a value of ``prepared`` was not     saved with "
-"``prepare`` before the first step."
-msgstr "执行已结束或已关闭，或 ``prepared`` 中的某个值没有在第一个步骤之前用 ``prepare`` 保存。"
+"The execution has ended or is closed, a stage of it is running, or a value     of ``prepared`` "
+"was not saved with ``prepare`` before the first step."
+msgstr "执行已结束或已关闭时抛出。它的一个阶段正在运行时，也抛出。``prepared`` 中的某个值没有在第一个步骤之前用 ``prepare`` 保存时，也抛出。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:17
+#: of q2m3.tcsir.execution.Execution.iterate:21
 msgid ""
 "``state_mismatch`` when a saved step has another place or input state.     ``locked`` when this "
 "execution lost its lock before a write."
 msgstr "已保存的步骤有不同的位置或输入态时为 ``state_mismatch``。本执行在写入之前失去锁时为 ``locked``。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:18
+#: of q2m3.tcsir.execution.Execution.iterate:22
 msgid "A value of the state is not an array of numbers."
 msgstr "态的某个值不是数值数组。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:19
+#: of q2m3.tcsir.execution.Execution.iterate:23
 msgid "``max_steps`` is less than 1."
 msgstr "``max_steps`` 小于 1。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:20
+#: of q2m3.tcsir.execution.Execution.iterate:24
 msgid "A step cannot be written."
 msgstr "无法写入某个步骤。"
 
-#: of q2m3.tcsir.execution.Execution.iterate:21
+#: of q2m3.tcsir.execution.Execution.iterate:25
 msgid "Any exception of the three functions or of the codec. The stage keeps its     completed steps."
 msgstr "三个函数或编解码器的任何异常。该阶段保留它已完成的步骤。"
 
@@ -617,9 +628,9 @@ msgstr "``converged``、``max_steps`` 或 ``failed``。"
 
 #: of q2m3.tcsir.execution.Execution.finish:9
 msgid ""
-"The execution is closed or has another terminal status, or it has no step     and ``status`` is "
-"``converged``."
-msgstr "执行已关闭，或已有另一个终止状态，或没有步骤而 ``status`` 为 ``converged``。"
+"The execution is closed or has another terminal status, a stage of it is     running, or it has "
+"no step and ``status`` is ``converged``."
+msgstr "执行已关闭或已有另一个终止状态时抛出。它的一个阶段正在运行时，以及没有步骤而 ``status`` 为 ``converged`` 时，也抛出。"
 
 #: of q2m3.tcsir.execution.Execution.finish:10
 msgid ""
@@ -656,8 +667,10 @@ msgid "Duration of the step function."
 msgstr "步骤函数的运行时长。"
 
 #: of q2m3.tcsir.execution.Step:6
-msgid "Number of the process that calculated the step, from 0."
-msgstr "计算该步骤的进程的编号，从 0 开始。"
+msgid ""
+"Number of the session that calculated the step, from 0. Each ``Execution.open`` of the directory "
+"that writes a file is one session, also in the same process."
+msgstr "计算该步骤的会话的编号，从 0 开始。每次对该目录调用 ``Execution.open`` 并写入文件，就是一个会话。在同一进程中也是如此。"
 
 #: of q2m3.tcsir.execution.Stage:1
 msgid "The steps of one ``iterate`` call."
@@ -935,6 +948,10 @@ msgstr "每个位置一个互不相同的标签，或为空。"
 #: of q2m3.tcsir.tensors.Axis:9
 msgid "``axis_labels`` when the labels do not name each position once."
 msgstr "标签没有逐一对应每个位置时为 ``axis_labels``。"
+
+#: of q2m3.tcsir.tensors.Axis:10
+msgid "``labels`` is a single string."
+msgstr "``labels`` 是单个字符串。"
 
 #: of q2m3.tcsir.tensors.EnergyZero:1
 msgid "Zero of an energy."
@@ -1323,12 +1340,12 @@ msgstr "带有新约化声明的 ``reduced``。泄漏在容差之内时，约化
 msgid ""
 "The first of these checks that fails. ``non_finite`` for the tolerance. The code     of "
 "``check_axes`` or ``unit`` for the declarations. The bra axis and the ket axis of an     operator"
-" can have different basis names only. ``invalid_projection`` when an element of     V†V - 1 "
-"exceeds 1e-10, or an element of Q - Q† exceeds 1e-6 cm^-1. ``source_mismatch``     when "
-"``reduced`` is not V†QV."
+" can have different basis names only. ``invalid_projection`` when V has no     column, an element"
+" of V†V - 1 exceeds 1e-10, or an element of Q - Q† exceeds 1e-6 cm^-1.     ``source_mismatch`` "
+"when ``reduced`` is not V†QV."
 msgstr ""
 "下列检查中第一个失败的检查。容差的检查为 ``non_finite``。声明的检查为 ``check_axes`` 的代码或 ``unit``。算符的 bra 轴与 ket "
-"轴只可以有不同的基名称。V†V - 1 的某个元素超过 1e-10，或 Q - Q† 的某个元素超过 1e-6 cm^-1 时为 "
+"轴只可以有不同的基名称。V 没有列、V†V - 1 的某个元素超过 1e-10，或 Q - Q† 的某个元素超过 1e-6 cm^-1 时为 "
 "``invalid_projection``。``reduced`` 不等于 V†QV 时为 ``source_mismatch``。"
 
 #: of q2m3.tcsir.reductions.merge_reductions:1
@@ -1385,8 +1402,11 @@ msgid "``non_finite`` when a number is NaN or infinite."
 msgstr "某个数为 NaN 或无穷大时为 ``non_finite``。"
 
 #: of q2m3.tcsir.recipes.canonical:13
-msgid "The recipe contains another type, or two mapping keys are the same string."
-msgstr "配方含有其他类型，或映射的两个键是同一个字符串。"
+msgid ""
+"The recipe contains another type, two mapping keys are the same string, a     dataclass has a "
+"field with the name ``record``, or the omitted fields of a dataclass in     the recipe are a "
+"single string."
+msgstr "配方含有其他类型时，以及映射的两个键是同一个字符串时抛出。数据类有名称为 ``record`` 的字段时，也抛出。配方中某个数据类的省略字段是单个字符串时，也抛出。"
 
 #: of q2m3.tcsir.recipes.typed:1
 msgid "Return a JSON value that keeps what a function can observe in ``value``."
@@ -1492,3 +1512,72 @@ msgid ""
 "``corrupt`` when the digest does not match or the content cannot be read.     ``unknown_version``"
 " when the file has another version."
 msgstr "摘要不符，或无法读取内容时为 ``corrupt``。文件为其他版本时为 ``unknown_version``。"
+
+#~ msgid ""
+#~ "Pairs of an upstream task and the names of "
+#~ "the quantities that are read from it. Their "
+#~ "order is the order of ``inputs``."
+#~ msgstr "由上游任务与从中读取的量的名称组成的对。它们的顺序就是 ``inputs`` 的顺序。"
+
+#~ msgid ""
+#~ "``compute`` is not a plain function, ``typed`` "
+#~ "rejects ``config`` or a default     value, or the"
+#~ " names of the quantities are a single string. "
+#~ "A ``MappingProxyType`` in     ``config`` has no deep "
+#~ "copy. Convert it to a ``dict`` first."
+#~ msgstr ""
+#~ "``compute`` 不是普通函数时抛出。``typed`` 拒绝 ``config`` "
+#~ "或某个默认值时，以及量的名称是单个字符串时，也抛出。``config`` 中的 ``MappingProxyType`` 没有深拷贝。请先把它转换为"
+#~ " ``dict``。"
+
+#~ msgid "Identity of the software that calculates the steps."
+#~ msgstr "计算步骤的软件的标识。"
+
+#~ msgid ""
+#~ "A codec for each value that the program gets"
+#~ " from ``prepare``. Its ``decode`` also receives the "
+#~ "``context``."
+#~ msgstr "程序用 ``prepare`` 取得的每个值的编解码器。它的 ``decode`` 还接收 ``context``。"
+
+#~ msgid "Text for the reader."
+#~ msgstr "给读者的文字。"
+
+#~ msgid ""
+#~ "Input of the first step: arrays of numbers by"
+#~ " name. It must hold everything that changes "
+#~ "between steps. The functions receive a read-only "
+#~ "copy."
+#~ msgstr "第一个步骤的输入：按名称给出的数值数组。它必须包含步骤之间改变的全部内容。各函数收到只读副本。"
+
+#~ msgid ""
+#~ "The execution has ended or is closed, or a "
+#~ "value of ``prepared`` was not     saved with "
+#~ "``prepare`` before the first step."
+#~ msgstr "执行已结束或已关闭，或 ``prepared`` 中的某个值没有在第一个步骤之前用 ``prepare`` 保存。"
+
+#~ msgid ""
+#~ "The execution is closed or has another terminal "
+#~ "status, or it has no step     and ``status`` "
+#~ "is ``converged``."
+#~ msgstr "执行已关闭，或已有另一个终止状态，或没有步骤而 ``status`` 为 ``converged``。"
+
+#~ msgid "Number of the process that calculated the step, from 0."
+#~ msgstr "计算该步骤的进程的编号，从 0 开始。"
+
+#~ msgid ""
+#~ "The first of these checks that fails. ``non_finite``"
+#~ " for the tolerance. The code     of ``check_axes`` "
+#~ "or ``unit`` for the declarations. The bra axis "
+#~ "and the ket axis of an     operator can have"
+#~ " different basis names only. ``invalid_projection`` when "
+#~ "an element of     V†V - 1 exceeds 1e-10, or"
+#~ " an element of Q - Q† exceeds 1e-6 cm^-1."
+#~ " ``source_mismatch``     when ``reduced`` is not V†QV."
+#~ msgstr ""
+#~ "下列检查中第一个失败的检查。容差的检查为 ``non_finite``。声明的检查为 ``check_axes`` 的代码或 "
+#~ "``unit``。算符的 bra 轴与 ket 轴只可以有不同的基名称。V†V - 1 的某个元素超过"
+#~ " 1e-10，或 Q - Q† 的某个元素超过 1e-6 cm^-1 时为 "
+#~ "``invalid_projection``。``reduced`` 不等于 V†QV 时为 ``source_mismatch``。"
+
+#~ msgid "The recipe contains another type, or two mapping keys are the same string."
+#~ msgstr "配方含有其他类型，或映射的两个键是同一个字符串。"

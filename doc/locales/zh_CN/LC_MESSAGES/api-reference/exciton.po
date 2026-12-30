@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-30 08:43+0800\n"
-"PO-Revision-Date: 2026-12-30 00:43+0000\n"
+"POT-Creation-Date: 2026-12-30 12:18+0800\n"
+"PO-Revision-Date: 2026-12-30 04:19+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -105,6 +105,10 @@ msgstr "异常"
 #: of q2m3.exciton.site_axes:7
 msgid "``axis_labels`` when a label occurs twice."
 msgstr "某个标签出现两次时为 ``axis_labels``。"
+
+#: of q2m3.exciton.import_site_matrix:22 q2m3.exciton.site_axes:8
+msgid "``labels`` is a single string."
+msgstr "``labels`` 是单个字符串。"
 
 #: ../../source/api-reference/exciton.rst
 msgid "Return type"
@@ -247,8 +251,8 @@ msgstr "每个位点一个复数。"
 #: of q2m3.exciton.controlled_phase:10
 msgid ""
 "``unknown_zero`` when the zero is not of kind ``reference``. ``unit`` when the     unit is not an"
-" energy."
-msgstr "零点不是 ``reference`` 类型时为 ``unknown_zero``。单位不是能量单位时为 ``unit``。"
+" energy. ``shape`` when the tensor is not a square matrix."
+msgstr "零点不是 ``reference`` 类型时为 ``unknown_zero``。单位不是能量单位时为 ``unit``。张量不是方阵时为 ``shape``。"
 
 #: of q2m3.exciton.propagate:1
 msgid "Propagate a state while each operator acts for ``dt``, in the order of time."
@@ -404,3 +408,9 @@ msgstr "算符序列的约化声明。"
 #: of q2m3.exciton.Propagation:5
 msgid "Identity of the operators and their times, from ``operators_id``."
 msgstr "各算符及其时间的标识，来自 ``operators_id``。"
+
+#~ msgid ""
+#~ "``unknown_zero`` when the zero is not of kind "
+#~ "``reference``. ``unit`` when the     unit is not an"
+#~ " energy."
+#~ msgstr "零点不是 ``reference`` 类型时为 ``unknown_zero``。单位不是能量单位时为 ``unit``。"

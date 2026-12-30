@@ -432,7 +432,8 @@ def run_sqd_embedded_checkpointed(
         The result of ``run_sqd_embedded``.
 
     Raises:
-        TcsirError: ``request_mismatch`` when the directory holds a run with other arguments.
+        TcsirError: ``non_finite`` when an argument contains NaN or an infinite number.
+            ``request_mismatch`` when the directory holds a run with other arguments.
             ``software_mismatch`` when the version of a compared package or the source of ``q2m3``
             changed. ``locked`` when another run has the directory open. ``state_mismatch`` when a
             saved step does not follow from the steps before it. ``missing_step``,

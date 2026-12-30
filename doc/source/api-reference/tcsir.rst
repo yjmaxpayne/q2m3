@@ -2,8 +2,8 @@ TCSIR API
 =========
 
 ``q2m3.tcsir`` holds the records and the executor of resumable calculations. It
-depends only on the standard library and NumPy. It needs no optional extra. Directory
-checkpoints need a POSIX system.
+depends only on the standard library and NumPy. It needs no optional extra. It
+needs a POSIX system, also when an execution stays in memory.
 
 Import all names on this page from ``q2m3.tcsir``. See :doc:`/user-guide/sqd` for
 examples and for the limits of checkpoints, tasks and closure declarations.

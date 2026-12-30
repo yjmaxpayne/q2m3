@@ -665,6 +665,8 @@ example:
      - This version of q2m3 cannot read the format of a file.
    * - ``corrupt``
      - A file is damaged or cannot be decoded.
+   * - ``non_finite``
+     - An argument contains NaN or an infinite number.
 
 :doc:`/api-reference/tcsir` lists all reason codes. Errors of ``run_sqd_embedded``, for
 example ``PELoopConvergenceError``, do not change.

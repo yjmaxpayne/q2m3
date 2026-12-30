@@ -288,6 +288,31 @@ def test_canonical_rejects_keys_that_merge():
         canonical({1: "a", "1": "b"})
 
 
+NAMED_RECORD = {
+    "first": ["record", "x"],
+    "last": ["x", "record"],
+    "not compared": ["x", ("record", str, field(compare=False, repr=False))],
+}
+
+
+@pytest.mark.parametrize("name", NAMED_RECORD)
+def test_canonical_rejects_a_field_named_record(name):
+    """Its value would replace the name of the class, and two classes would share an identity."""
+    value = make_dataclass("Run", NAMED_RECORD[name])(**{"record": "Atom", "x": 1})
+    for form in (value, [value], {"a": value}):
+        with pytest.raises(TypeError, match="Run cannot have a field with the name 'record'"):
+            canonical(form)
+
+
+def test_similar_names_are_accepted():
+    value = make_dataclass("Run", ["records", "Record"])("r", 1)
+    expected = {"record": "Run", "records": "r", "Record": 1}
+    assert canonical(value) == canonical(expected) == expected
+    first, second = (make_dataclass(name, ["record"])("r") for name in ("First", "Second"))
+    assert typed(first) != typed(second)
+    assert recipe_id("task", typed(first)) != recipe_id("task", typed(second))
+
+
 # --- typed ------------------------------------------------------------------------------------
 
 

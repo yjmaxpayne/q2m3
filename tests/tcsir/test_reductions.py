@@ -212,6 +212,20 @@ def test_closure_rejects_a_non_finite_tolerance(tolerance):
     assert rejection(closure, tolerance) == "non_finite"
 
 
+@pytest.mark.parametrize("many, few", [(3, 0), (0, 0), (0, 2)])
+def test_closure_needs_a_selected_state(many, few):
+    """Nothing leads out of no states, but this says nothing about a model."""
+    q, h = np.zeros((many, many)), np.zeros((few, few))
+    assert rejection(plain_closure, q, np.zeros((many, few)), h, 1.0) == "invalid_projection"
+
+
+@pytest.mark.parametrize("few", [1, 3])
+def test_closure_accepts_one_state_and_all_states(few):
+    q = np.diag([1.0, 5.0, 7.0])
+    found = plain_closure(q, np.eye(3, few), q[:few, :few], 1e-9)
+    assert (found.kind, found.leakage) == ("closed", 0.0)
+
+
 # --- Declarations -----------------------------------------------------------------------------
 
 

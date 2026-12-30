@@ -56,15 +56,17 @@ def check_closure(full: Tensor, basis: Tensor, reduced: Tensor, tolerance: float
     Raises:
         TcsirError: The first of these checks that fails. ``non_finite`` for the tolerance. The code
             of ``check_axes`` or ``unit`` for the declarations. The bra axis and the ket axis of an
-            operator can have different basis names only. ``invalid_projection`` when an element of
-            V†V - 1 exceeds 1e-10, or an element of Q - Q† exceeds 1e-6 cm^-1. ``source_mismatch``
-            when ``reduced`` is not V†QV.
+            operator can have different basis names only. ``invalid_projection`` when V has no
+            column, an element of V†V - 1 exceeds 1e-10, or an element of Q - Q† exceeds 1e-6 cm^-1.
+            ``source_mismatch`` when ``reduced`` is not V†QV.
     """
     if not math.isfinite(tolerance):
         raise TcsirError("non_finite", f"The tolerance is {tolerance}.")
     _check_declarations(full, basis, reduced)
     # Boolean arrays have no difference, and small integer types wrap around.
     q, v, h = (t.data.astype(np.result_type(t.data, np.float64)) for t in (full, basis, reduced))
+    if not v.shape[1]:
+        raise TcsirError("invalid_projection", f"{basis.quantity} selects no state.")
     # Each comparison is false for NaN, so NaN is rejected.
     if not _deviation(v.conj().T @ v - np.eye(v.shape[1])) <= _ISOMETRY_LIMIT:
         raise TcsirError(

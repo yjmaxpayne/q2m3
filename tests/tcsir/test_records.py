@@ -184,6 +184,23 @@ def test_mean_uses_double_precision(number):
     assert abs(batches.mean - math.fsum(samples.tolist()) / 3) <= 1e-12
 
 
+@pytest.mark.parametrize("order", [1, -1], ids=["as listed", "reversed"])
+@pytest.mark.parametrize(
+    "samples, mean",
+    [
+        ([np.array([1.0]), np.array([1j])], 0.5 + 0.5j),
+        ([np.array([1], np.int8), np.array([0.5], np.float32)], 0.75),
+        ([np.array([3], np.int8), np.array([1j], np.complex64)], 1.5 + 0.5j),
+    ],
+    ids=["real, complex", "integer, single", "integer, single complex"],
+)
+def test_mean_of_batches_with_different_types(samples, mean, order):
+    batches = Batches()
+    for number, values in enumerate(samples[::order]):
+        batches.add(number, values)
+    assert (batches.mean, batches.mean.dtype) == (mean, np.asarray(mean).dtype)
+
+
 @pytest.mark.parametrize(
     "values",
     [

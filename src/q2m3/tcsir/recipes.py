@@ -72,7 +72,8 @@ def canonical(value: Any, omit: Mapping[str, tuple[str, ...]] | None = None) -> 
 
     Raises:
         TcsirError: ``non_finite`` when a number is NaN or infinite.
-        TypeError: The recipe contains another type, or two mapping keys are the same string.
+        TypeError: The recipe contains another type, two mapping keys are the same string, or a
+            dataclass has a field with the name ``record``.
     """
     omit = omit or {}
     if value is None or isinstance(value, bool | str):
@@ -85,6 +86,8 @@ def canonical(value: Any, omit: Mapping[str, tuple[str, ...]] | None = None) -> 
         return _canonical_number(value)
     if is_dataclass(value) and not isinstance(value, type):
         name = type(value).__name__
+        if any(f.name == "record" for f in fields(value)):
+            raise TypeError(f"{name} cannot have a field with the name 'record'.")
         kept = (f.name for f in fields(value) if f.name not in omit.get(name, ()))
         return _canonical_mapping({"record": name, **{n: getattr(value, n) for n in kept}}, omit)
     if isinstance(value, Mapping):

@@ -80,7 +80,8 @@ class Step:
         state: Complete input of the step, read-only.
         output: The object that the step returned.
         wall_s: Duration of the step function.
-        session: Number of the process that calculated the step, from 0.
+        session: Number of the session that calculated the step, from 0. Each ``Execution.open`` of
+            the directory that writes a file is one session, also in the same process.
     """
 
     state: Mapping[str, np.ndarray]
@@ -250,6 +251,7 @@ class Execution:
         self.replayed = 0
         self._stages: list[Stage] = []
         self._closed = False
+        self._iterating = False
         # The rest has a use only on disk.
         self._root: Path | None = None
         self._lock: IO[bytes] | None = None
@@ -283,9 +285,12 @@ class Execution:
             problem: Recipe of the problem.
             request: Recipe of the method and its settings.
             codec: Converts the step outputs.
-            software: Identity of the software that calculates the steps.
+            software: Identity of the software that calculates the steps. The names and the values
+                must be strings. JSON does not keep some other types, for example a tuple, and the
+                next process is then rejected.
             prepared: A codec for each value that the program gets from ``prepare``. Its ``decode``
-                also receives the ``context``.
+                also receives the ``context``. Each name is a string that becomes the name of a
+                file, so it cannot contain ``/``.
 
         Raises:
             TcsirError: ``locked`` when another execution, in this process or in another one, has
@@ -470,6 +475,17 @@ class Execution:
         self._write(f"{sequence:06d}.step", _STEP_VERSION, meta, content)
         self._committed += 1
 
+    def _check_start(self, max_steps: int) -> None:
+        """Raise an error when a stage cannot start now."""
+        self._check_running()
+        if self._iterating:
+            raise RuntimeError("A function of a running stage cannot start another stage.")
+        if max_steps < 1:
+            raise ValueError(f"max_steps must be 1 or more, not {max_steps}.")
+        missing = [n for n in self._prepared if not _prepared_path(self._root, n).exists()]
+        if missing:
+            raise RuntimeError(f"Call prepare() for {missing} before the first step.")
+
     def iterate(
         self,
         label: str,
@@ -484,10 +500,14 @@ class Execution:
         On disk each step is saved before ``stop`` receives it. A saved step is returned and not
         calculated. The program must then call all stages again with the same input.
 
+        ``step``, ``advance`` and ``stop`` cannot start another stage of the same execution. They
+        can use another execution.
+
         Args:
-            label: Text for the reader.
+            label: Text for the reader. On disk it must be a string, or a resume can be rejected.
             state: Input of the first step: arrays of numbers by name. It must hold everything that
-                changes between steps. The functions receive a read-only copy.
+                changes between steps. The functions receive a read-only copy. On disk the names
+                must be strings, or a resume is rejected.
             step: Returns the output of one step.
             advance: Returns the state of the next step. It does not run after the last step.
             stop: Receives the completed steps of this stage. A true value ends the stage.
@@ -497,8 +517,8 @@ class Execution:
             The steps, and ``converged`` when ``stop`` ended the stage or ``max_steps``.
 
         Raises:
-            RuntimeError: The execution has ended or is closed, or a value of ``prepared`` was not
-                saved with ``prepare`` before the first step.
+            RuntimeError: The execution has ended or is closed, a stage of it is running, or a value
+                of ``prepared`` was not saved with ``prepare`` before the first step.
             TcsirError: ``state_mismatch`` when a saved step has another place or input state.
                 ``locked`` when this execution lost its lock before a write.
             TypeError: A value of the state is not an array of numbers.
@@ -507,14 +527,10 @@ class Execution:
             Exception: Any exception of the three functions or of the codec. The stage keeps its
                 completed steps.
         """
-        self._check_running()
-        if max_steps < 1:
-            raise ValueError(f"max_steps must be 1 or more, not {max_steps}.")
-        missing = [n for n in self._prepared if not _prepared_path(self._root, n).exists()]
-        if missing:
-            raise RuntimeError(f"Call prepare() for {missing} before the first step.")
+        self._check_start(max_steps)
         index, steps, status = len(self._stages), (), "max_steps"
         self._stages.append(Stage(label, steps, None))
+        self._iterating = True
         try:
             for number in range(max_steps):
                 if steps:
@@ -530,6 +546,8 @@ class Execution:
         except Exception:
             self._stages[index] = Stage(label, steps, "failed")
             raise
+        finally:
+            self._iterating = False
         self._stages[index] = Stage(label, steps, status)
         if self._session_written:
             self._write_head()

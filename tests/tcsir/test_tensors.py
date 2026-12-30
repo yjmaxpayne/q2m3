@@ -134,6 +134,20 @@ def test_axis_rejects_labels_that_do_not_name_each_position(labels):
     assert rejection(Axis, "orbital", 2, labels=labels) == "axis_labels"
 
 
+@pytest.mark.parametrize("labels", ["abc", "ab", ""])
+def test_axis_rejects_a_single_string(labels):
+    """Python would split the string into labels of one letter."""
+    with pytest.raises(TypeError, match="single string"):
+        Axis("site", 3, labels=labels)
+
+
+@pytest.mark.parametrize("form", [list, tuple, iter, dict.fromkeys])
+def test_axis_accepts_collections_of_labels(form):
+    for labels in (("abc",), ("a", "b", "c"), ()):
+        made = Axis("site", len(labels), labels=form(labels))
+        assert type(made.labels) is tuple and made.labels == labels
+
+
 def test_sequences_become_tuples():
     labels, axes = ["a", "b"], [ROWS, COLUMNS]
     axis, tensor = Axis("orbital", 2, labels=labels), coefficient(axes=axes)

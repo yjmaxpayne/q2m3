@@ -17,6 +17,7 @@ import sys
 import threading
 from collections import Counter
 from dataclasses import FrozenInstanceError, fields
+from enum import StrEnum
 from pathlib import Path
 from types import CodeType, MappingProxyType
 
@@ -30,6 +31,7 @@ from q2m3.tcsir.sealed import read_sealed, write_sealed
 from q2m3.tcsir.tasks import Planned, Task, TaskStore, checkpoint_directory, function_id
 
 from . import task_worker as worker
+from .test_execution import report_of_kills
 from .test_recipes import LIBRARY_SUBCLASSES, NON_FINITE, OBSERVABLE, OTHER_VALUES, SAME
 
 
@@ -468,6 +470,23 @@ def test_task_rejects_unusable_input(name):
         task(**UNUSABLE[name]())
     expected = "non_finite" if "NaN" in name else None
     assert getattr(caught.value, "reason", None) == expected
+
+
+@pytest.mark.parametrize("value", [(1, 2), ["1"], 2, 1.5, None], ids=str)
+@pytest.mark.parametrize("name", ["kind", "method", "version"])
+def test_declaration_must_be_text(name, value):
+    """A task file cannot give a tuple back, so it would stop all tasks of its directory."""
+    with pytest.raises(TypeError, match=f"The {name} of a task must be a string, not "):
+        task(**{name: value})
+
+
+class Method(StrEnum):
+    CI = "ci"
+
+
+def test_text_declarations_are_accepted():
+    assert task(method=Method.CI).id == task().id
+    assert len({task(version=text).id for text in ("", "2.0", "é", "1 2")}) == 4
 
 
 # --- Plan and run -----------------------------------------------------------------------------
@@ -1061,6 +1080,27 @@ def test_run_returns_the_whole_result():
         assert dict(found.missing) == {"large": "Not stored."}
 
 
+def test_order_of_the_names_does_not_change_the_input():
+    """The identity does not show this order, so the function must not see it."""
+
+    def pair(config, needs):
+        return Result("pair", "converged", {"y": 2.0, "x": 1.0})
+
+    def difference(config, needs, pair):
+        a, b = pair.values.values()
+        return Result("difference", "converged", {"d": a - b})
+
+    source, shared = Task("pair", "m", "1", 0, pair), TaskStore()
+    targets = [
+        Task("difference", "m", "1", 0, difference, ((source, names),))
+        for names in (("x", "y"), ("y", "x"))
+    ]
+    assert targets[0].id == targets[1].id
+    for store in (TaskStore, lambda: shared):  # calculated again, and reused
+        assert [store().run(target, ("d",))["d"] for target in targets] == [-1.0, -1.0]
+    assert shared.computed == {"pair": 1, "difference": 1}
+
+
 def test_function_receives_only_what_the_task_declares():
     seen = []
 
@@ -1188,6 +1228,25 @@ def test_resume_in_new_processes(tmp_path):
         assert (found["plan"], found["run"]) == ("method_conflict", "method_conflict")
         assert (found["steps"], found["calls"]) == (0, 0)
         assert content(root) == content(killed)
+
+
+def test_kill_at_each_write_of_a_task(tmp_path):
+    """The task file is written first, so the next process always knows the functions."""
+    report = report_of_kills("task", str(tmp_path))
+    names, expected = report["names"], []
+    for number in range(len(names)):
+        for moment in ("before", "after"):
+            done = names[: number + (moment == "after")]
+            saved = sum(name.endswith(".step") for name in done)
+            case = {"write": number, "moment": moment, "killed": True}
+            # A hard link makes the task file, so its temporary file is still there afterwards.
+            linked = done == ["task.tcsir"]
+            case |= {"temporary": int(moment == "before" or linked), "saved": saved}
+            case |= {"other function": ["method_conflict", 0] if done else [12.0, 6]}
+            expected.append(case | {"resume": [6.0, 6 - saved]})
+    assert report["cases"] == expected
+    steps = [f"{number:06d}.step" for number in range(6)]
+    assert names == ["task.tcsir", "execution.tcsir", *steps, "execution.tcsir", "execution.tcsir"]
 
 
 @pytest.mark.parametrize("stop", [0, 3, None], ids=["no step", "3 steps", "complete"])

@@ -715,6 +715,42 @@ def test_resume_after_sigkill(tmp_path, reference, cut):
     assert len(after["sessions"]) == 2
 
 
+def report_of_kills(*arguments):
+    """Kill a program at each of its writes. ``kill_worker`` forks, so it needs a new process."""
+    command = [sys.executable, str(Path(__file__).with_name("kill_worker.py")), *arguments]
+    done = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+@pytest.mark.parametrize("start", ["new", "values", "0", "2", "4"])
+def test_kill_at_each_write(tmp_path, reference, start):
+    """A kill leaves the old file or the complete new one, and a reader and a resume accept both.
+
+    ``start`` is an empty directory, or one with the status ``failed``: before the shared values,
+    or after this number of steps. New files must not appear below the old status.
+    """
+    first = int(start) if start.isdigit() else 0
+    report = report_of_kills("program", str(tmp_path), start)
+    names, expected = report["names"], []
+    for number in range(len(names)):
+        for moment in ("before", "after"):
+            done = names[: number + (moment == "after")]
+            saved = first + sum(name.endswith(".step") for name in done)
+            status = None if done else "failed"
+            found = [saved, "converged" if len(done) == len(names) else status]
+            case = {"write": number, "moment": moment, "killed": True}
+            case |= {"temporary": int(moment == "before"), "saved": saved}
+            case |= {"read": found if done or start != "new" else "FileNotFoundError"}
+            case |= {"resume": [worker.STEPS - saved, json.loads(json.dumps(reference))]}
+            expected.append(case | {"end": [worker.STEPS, "converged"]})
+    assert report["cases"] == expected
+    steps = [step_file(number) for number in range(worker.STEPS)]
+    values = ["frame.prepared", "shift.prepared"] if first == 0 and start != "0" else []
+    order = [HEAD, *values, *steps[first:4], *([HEAD] if first < 4 else [])]
+    assert names == [*order, *steps[4:7], HEAD, *steps[7:], HEAD, HEAD]
+
+
 def test_lock_of_a_killed_process(tmp_path):
     with killed(tmp_path, 5, "fork") as one:
         assert probe(tmp_path) == "open"
@@ -752,6 +788,178 @@ def test_replayed_state_keeps_the_memory_layout(tmp_path):
         kept = steps[0].state["x"]
         found.append((execution.replayed, kept.strides, kept.flags.writeable))
     assert found == [(0, (32, 96, 8), False), (1, (32, 96, 8), False)]
+
+
+def test_resume_compares_the_only_saved_step(tmp_path):
+    """The first state can depend on the threads, and a program can have one step."""
+    calculated = []
+
+    def step(state):
+        calculated.append(state)
+        return worker.calculate(state)
+
+    def attempt(value):
+        execution = worker.open_execution(tmp_path, prepared=None)
+        state = {"x": np.array([value]), "seeds": np.array([1])}
+        try:
+            execution.iterate("s", state, step, worker.advance, len, 1)
+        finally:
+            execution.close()
+        return execution.replayed
+
+    assert attempt(1.0) == 0
+    before = digests(tmp_path)
+    with pytest.raises(TcsirError) as caught:
+        attempt(3.0)
+    assert caught.value.reason == "state_mismatch"
+    assert digests(tmp_path) == before
+    assert attempt(1.0) == 1
+    assert len(calculated) == 1
+
+
+# --- A stage inside a stage -------------------------------------------------------------------
+
+
+def new_execution(place, root):
+    return Execution() if place == "memory" else worker.open_execution(root, prepared=None)
+
+
+def staged(execution, source=None, act=None, label="outer"):
+    """Run a stage of 3 steps. The second call of the function ``source`` first calls ``act``."""
+    calls = []
+
+    def wrap(name, function):
+        def wrapped(*arguments):
+            calls.append(name)
+            if name == source and calls.count(name) == 2:
+                act(execution)
+            return function(*arguments)
+
+        return wrapped
+
+    state = {"x": np.ones(2), "seeds": np.array([1])}
+    functions = wrap("step", worker.calculate), wrap("advance", worker.advance)
+    execution.iterate(label, state, *functions, wrap("stop", lambda steps: len(steps) == 3), 9)
+
+
+def nested(execution):
+    staged(execution, label="inner")
+
+
+def end_with(error):
+    def act(execution):
+        raise error
+
+    return act
+
+
+@pytest.mark.parametrize("source", ["step", "advance", "stop"])
+@pytest.mark.parametrize("place", ["memory", "disk"])
+def test_nested_stage_is_rejected(tmp_path, place, source):
+    """The saved steps of two stages would mix, and no process could continue from them."""
+
+    def attempt(root, act):
+        execution = new_execution(place, root)
+        with execution_factory(lambda subject: execution), pytest.raises(RuntimeError) as caught:
+            with execution_scope(None, LimitError):
+                staged(execution, source, act)
+        execution.close()
+        files = None
+        if place == "disk":
+            files = recorded(root)[0], recorded(root)[2], sorted(digests(root))
+        found = summary(execution.stages), execution.status, files
+        return found, execution.detail, str(caught.value)
+
+    found, detail, text = attempt(tmp_path / "nested", nested)
+    assert text == "A function of a running stage cannot start another stage."
+    assert detail == f"RuntimeError: {text}"
+    kept = 1 if source == "step" else 2
+    assert found[:2] == ([("outer", kept, "failed")], "failed")
+    assert found == attempt(tmp_path / "other", end_with(RuntimeError("other")))[0]
+    if place == "disk":
+        again = new_execution(place, tmp_path / "nested")
+        staged(again)
+        again.finish("converged")
+        again.close()
+        assert again.replayed == kept
+        assert summary(read(tmp_path / "nested").stages) == [("outer", 3, "converged")]
+
+
+@pytest.mark.parametrize("source", ["step", "advance", "stop"])
+@pytest.mark.parametrize("place", ["memory", "disk"])
+def test_caught_rejection_changes_nothing(tmp_path, place, source):
+    def refused_twice(execution):
+        for _ in range(2):
+            with pytest.raises(RuntimeError, match="running stage"):
+                nested(execution)
+
+    for replayed in (0, 3):
+        execution = new_execution(place, tmp_path)
+        staged(execution, source, refused_twice)
+        execution.finish("converged")
+        execution.close()
+        assert summary(execution.stages) == [("outer", 3, "converged")]
+        if place == "disk":
+            assert execution.replayed == replayed
+            assert summary(read(tmp_path).stages) == [("outer", 3, "converged")]
+
+
+STAGE_ENDS = {  # end of the first stage: its error, and the stages in the record
+    "normal": (None, [("outer", 3, "converged")]),
+    "error": (ArithmeticError(), [("outer", 1, "failed")]),
+    "interrupt": (KeyboardInterrupt(), [("outer", 1, None)]),
+    "argument": (ValueError(), []),
+}
+
+
+@pytest.mark.parametrize("end", STAGE_ENDS)
+@pytest.mark.parametrize("place", ["memory", "disk"])
+def test_stage_after_another_end(tmp_path, place, end):
+    error, expected = STAGE_ENDS[end]
+    execution = new_execution(place, tmp_path)
+    if error is None:
+        staged(execution)
+    else:
+        with pytest.raises(type(error)):
+            if end == "argument":
+                execution.iterate("outer", start(), double, follow, len, 0)
+            staged(execution, "step", end_with(error))
+    staged(execution, label="next")
+    execution.close()
+    assert summary(execution.stages) == [*expected, ("next", 3, "converged")]
+
+
+@pytest.mark.parametrize("place", ["memory", "disk"])
+def test_step_can_use_another_execution(tmp_path, place):
+    """A step can run a complete program of its own."""
+    inner = []
+
+    def act(outer):
+        inner.append(new_execution(place, tmp_path / "inner"))
+        nested(inner[0])
+        inner[0].close()
+        with execution_scope("own", LimitError) as own:
+            nested(current_execution())
+        inner.append(own)
+
+    outer = new_execution(place, tmp_path / "outer")
+    staged(outer, "step", act)
+    outer.close()
+    assert summary(outer.stages) == [("outer", 3, "converged")]
+    assert [summary(item.stages) for item in inner] == [[("inner", 3, "converged")]] * 2
+
+
+def test_step_can_read_a_shared_value(tmp_path):
+    execution, seen = worker.open_execution(tmp_path, prepared={"frame": worker.FrameCodec()}), []
+
+    def act(execution):
+        seen.append(execution.prepare("frame", None, "water").x.tolist())
+
+    execution.prepare("frame", lambda: worker.Frame(np.array([0.5, 2.0]), "water"), "water")
+    staged(execution, "step", act)
+    execution.close()
+    assert seen == [[0.5, 2.0]]
+    assert summary(execution.stages) == [("outer", 3, "converged")]
 
 
 def with_version(codec, version):
@@ -1587,6 +1795,37 @@ def test_read_execution_returns_the_saved_steps(tmp_path, cut):
             step.state["x"][0] = 9
         with pytest.raises(TypeError):
             step.state["new"] = 1
+
+
+@pytest.mark.parametrize("moment, steps", [("before", [4, 3, 2]), ("after", [])])
+def test_reader_beside_a_writer(tmp_path, monkeypatch, moment, steps):
+    """The writer does all its work just before or just after the reader looks at the steps.
+
+    A reader that takes the shared values too early, or the record too late, rejects good files.
+    """
+    writer, original, looks = worker.open_execution(tmp_path), module._read_steps, []
+
+    def write():
+        worker.program(writer)
+        writer.finish("converged")
+        writer.close()
+
+    def read_steps(*arguments):
+        looks.append(moment)
+        if moment == "before":
+            write()
+        found = original(*arguments)
+        if moment == "after":
+            write()
+        return found
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "_read_steps", read_steps)
+        record = read(tmp_path)
+    assert looks == [moment]
+    assert (record.status, [len(stage.steps) for stage in record.stages]) == (None, steps)
+    later = read(tmp_path)
+    assert (later.status, [len(stage.steps) for stage in later.stages]) == ("converged", [4, 3, 2])
 
 
 @pytest.mark.parametrize("end", ENDS)

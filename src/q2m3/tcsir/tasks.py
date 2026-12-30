@@ -122,7 +122,8 @@ class Task:
         compute: Plain Python function ``compute(config, needs, *inputs)`` that returns a
             ``Result``. None when this program does not have the function.
         reads: Pairs of an upstream task and the names of the quantities that are read from it.
-            Their order is the order of ``inputs``.
+            Their order is the order of ``inputs``. The order of the names has no effect: each
+            input holds its quantities in the order of their sorted names.
 
     Attributes:
         id: Identity of the task. It covers all arguments except ``compute``.
@@ -130,9 +131,10 @@ class Task:
     Raises:
         TcsirError: ``non_finite`` when ``config`` or a default value of ``compute`` contains NaN
             or an infinite number.
-        TypeError: ``compute`` is not a plain function, ``typed`` rejects ``config`` or a default
-            value, or the names of the quantities are a single string. A ``MappingProxyType`` in
-            ``config`` has no deep copy. Convert it to a ``dict`` first.
+        TypeError: ``kind``, ``method`` or ``version`` is not a string, ``compute`` is not a plain
+            function, ``typed`` rejects ``config`` or a default value, or the names of the
+            quantities are a single string. A ``MappingProxyType`` in ``config`` has no deep copy.
+            Convert it to a ``dict`` first.
     """
 
     kind: str
@@ -144,6 +146,12 @@ class Task:
     id: str = field(init=False)
 
     def __post_init__(self) -> None:
+        for name in ("kind", "method", "version"):
+            value = getattr(self, name)
+            if not isinstance(value, str):
+                raise TypeError(
+                    f"The {name} of a task must be a string, not {type(value).__name__}."
+                )
         if self.compute is not None:
             function_id(self.compute)
         object.__setattr__(self, "config", copy.deepcopy(self.config))
@@ -362,7 +370,8 @@ class TaskStore:
         inputs = []
         for upstream, names in task.reads:
             found = self._find(upstream, names)
-            values = {name: found[name] for name in names}
+            # The identity does not show the order in ``reads``, so the function must not see it.
+            values = {name: found[name] for name in sorted(names)}
             inputs.append(Result(found.execution_id, found.status, values))
         self.computed[task.kind] += 1
         place = None if self._root is None else partial(self._directory, line, functions)

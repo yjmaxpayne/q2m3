@@ -47,6 +47,7 @@ class Axis:
 
     Raises:
         TcsirError: ``axis_labels`` when the labels do not name each position once.
+        TypeError: ``labels`` is a single string.
     """
 
     space: str
@@ -56,6 +57,8 @@ class Axis:
     labels: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        if isinstance(self.labels, str):
+            raise TypeError(f"Give a collection of labels, not the single string {self.labels!r}.")
         labels = tuple(self.labels)
         object.__setattr__(self, "labels", labels)
         if labels and not len(labels) == len(set(labels)) == self.size:

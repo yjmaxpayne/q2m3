@@ -6,9 +6,11 @@ expected populations come from matrix exponentials with their own constants.
 """
 
 import csv
+import inspect
 import json
 import os
 import pickle
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -22,7 +24,7 @@ import pytest
 from scipy.constants import physical_constants
 from scipy.linalg import eigh, expm
 
-from q2m3 import tcsir
+from q2m3 import exciton, tcsir
 from q2m3.exciton import (
     assemble,
     controlled_phase,
@@ -245,6 +247,76 @@ def test_site_axes_name_every_position():
     )
 
 
+def import_with_labels(labels):
+    record = SourceRecord.of(energies())
+    return import_site_matrix(ENERGIES, labels, "eV", UNKNOWN_ZERO, "test", record, "h")
+
+
+@pytest.mark.parametrize("labels", ["abc", "ab", "a", ""])
+@pytest.mark.parametrize("function", [site_axes, import_with_labels])
+def test_site_labels_cannot_be_a_single_string(function, labels):
+    """The letters would become the names of the sites."""
+    with pytest.raises(TypeError, match=f"not the single string '{labels}'"):
+        function(labels)
+
+
+def compare_with_reduction(reduction):
+    tensor = energies()
+    check_source(tensor, replace(SourceRecord.of(tensor), reduction=reduction))
+
+
+def task(reads=()):
+    return Task("kind", "method", "1", None, None, reads)
+
+
+# Each parameter that takes several names, with a call that gives it one value.
+NAMES = {
+    "Axis.labels": lambda names: Axis("site", 3, labels=names),
+    "SourceRecord.reduction": compare_with_reduction,
+    "Task.reads": lambda names: task(((task(), names),)),
+    "TaskStore.plan.needs": lambda names: TaskStore().plan(task(), names),
+    "TaskStore.run.needs": lambda names: TaskStore().run(task(), names),
+    "canonical.omit": lambda names: tcsir.canonical(UNKNOWN_ZERO, {"EnergyZero": names}),
+    "import_site_matrix.labels": import_with_labels,
+    "site_axes.labels": site_axes,
+}
+
+
+def public_calls():
+    """Return the public functions, classes and methods of the core and of this model by name."""
+    found = {name: getattr(tcsir, name) for name in tcsir.__all__}
+    for name, value in vars(exciton).items():
+        if getattr(value, "__module__", None) == exciton.__name__ and name[0] != "_":
+            found[name] = value
+    for name, value in list(found.items()):
+        if inspect.isclass(value):
+            found |= {f"{name}.{n}": getattr(value, n) for n in vars(value) if n[0] != "_"}
+    return {name: value for name, value in found.items() if callable(value)}
+
+
+def test_parameters_for_names_are_registered():
+    """A new parameter of this kind must also say what it does with one string."""
+    several = re.compile(r"\b(Iterable|Sequence|Collection|Set|tuple|list|set|frozenset)\[str\b")
+    found = {
+        f"{name}.{parameter.name}"
+        for name, value in public_calls().items()
+        for parameter in inspect.signature(value).parameters.values()
+        if several.search(str(parameter.annotation))
+    }
+    # ``plan`` makes the records ``Planned``. A caller only reads them.
+    assert found == {*NAMES, "Planned.needs"}
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_one_string_is_not_a_collection_of_names(name):
+    with pytest.raises((TypeError, TcsirError)) as caught:
+        NAMES[name]("abc")
+    if name == "SourceRecord.reduction":  # a comparison, so another value is a mismatch
+        assert caught.value.reason == "source_mismatch"
+    else:
+        assert "not the single string 'abc'" in str(caught.value)
+
+
 @pytest.mark.parametrize("kind, leakage", [("closed", 0.0), ("leaky", 12.5)])
 def test_import_declares_the_closure(kind, leakage):
     tensor = import_model(leakage, evidence(kind, leakage))
@@ -446,6 +518,25 @@ def test_controlled_phase_needs_an_energy():
     assert rejection(controlled_phase, energies("dimensionless"), 1000.0).reason == "unit"
 
 
+def tensor_of_shape(shape):
+    axes = tuple(Axis("site", size) for size in shape)
+    return Tensor("h", np.ones(shape), axes, "eV", "test", zero=sources.GROUND_STATE)
+
+
+@pytest.mark.parametrize("shape", [(2,), (2, 3), (3, 2), (), (2, 2, 2)], ids=str)
+def test_controlled_phase_needs_a_square_matrix(shape):
+    """``np.diag`` makes a matrix from a vector, and the answer would have two axes."""
+    assert rejection(controlled_phase, tensor_of_shape(shape), 1000.0).reason == "shape"
+    assert controlled_phase(tensor_of_shape((1, 1)), 1000.0).shape == (1,)
+
+
+@pytest.mark.parametrize("shape", [(2, 2), (1, 1)], ids=str)
+def test_shift_needs_one_axis_of_energies(shape):
+    """The shapes (2, 2) and (2, 2, 2, 2) are in the same ratio as (2,) and (2, 2)."""
+    assert rejection(shift_sites, tensor_of_shape(2 * shape), np.ones(shape)).reason == "shape"
+    assert shift_sites(tensor_of_shape((1, 1)), np.ones(1)).data.tolist() == [[2.0]]
+
+
 # --- Propagation ------------------------------------------------------------------------------
 
 
@@ -630,6 +721,22 @@ def test_propagation_rejects_before_the_first_step(change, reason):
     assert len(execution.stages) == 1
 
 
+def test_start_is_not_normalized():
+    given = sequence(*(frame(data) for data in FRAMES))
+    single, double = (propagate(given, k * START, 0.07, "ps").populations for k in (1, 2))
+    np.testing.assert_allclose(double, 4 * single, rtol=1e-12)
+    np.testing.assert_allclose(double.sum(axis=1), 4, rtol=1e-12)
+
+
+@pytest.mark.parametrize("site", [0, 2])
+@pytest.mark.parametrize("value", [np.nan, np.inf, complex(0, np.nan), complex(0, -np.inf)])
+def test_start_needs_finite_parts(value, site):
+    start = START.copy()
+    start[site] = value
+    found = rejection(propagate, sequence(frame(SITES)), start, 1.0, "fs")
+    assert found.reason == "non_finite"
+
+
 @pytest.mark.parametrize("unit", PER_HARTREE)
 def test_hermitian_limit_does_not_depend_on_the_unit(unit):
     def run(deviation):
@@ -779,6 +886,14 @@ def test_operators_identity():
         operators_id(frames[:2]),
     }
     assert len(different | {expected}) == 5
+
+
+@pytest.mark.parametrize("time", [7.0001, np.nextafter(7.0, 8.0)])
+def test_operators_identity_keeps_each_time(time):
+    first, *others = sequence(*(frame(data) for data in FRAMES))[::-1]
+    assert first.time == 7.0
+    changed = [replace(first, time=time), *others]
+    assert operators_id(changed) != operators_id([first, *others])
 
 
 def test_declare_uses_the_current_reduction():
@@ -1425,7 +1540,7 @@ def coupling(config, needs):
 def propagation(config, needs, coupling):
     zero = tcsir.EnergyZero("unknown", "random numbers")
     unchecked = Reduction("unknown", "no full model")
-    axes = site_axes("abc")
+    axes = site_axes(("a", "b", "c"))
     operators = []
     for k, row in enumerate(config["energies"]):
         matrix = np.diag(row) + coupling["J"]

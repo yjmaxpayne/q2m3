@@ -61,7 +61,10 @@ def site_axes(labels: Iterable[str]) -> tuple[Axis, Axis]:
 
     Raises:
         TcsirError: ``axis_labels`` when a label occurs twice.
+        TypeError: ``labels`` is a single string.
     """
+    if isinstance(labels, str):
+        raise TypeError(f"Give a collection of labels, not the single string {labels!r}.")
     names = tuple(labels)
     bra, ket = (
         Axis("single-excitation", len(names), basis, labels=names)
@@ -110,6 +113,7 @@ def import_site_matrix(
         TcsirError: The code of ``Tensor``, ``check_source`` or ``check_closure``.
             ``missing_evidence`` when only one of ``full`` and ``basis`` is given.
             ``missing_reason`` when ``reason`` is empty.
+        TypeError: ``labels`` is a single string.
     """
     tensor = Tensor(quantity, matrix, site_axes(labels), unit, source, zero=zero)
     check_source(tensor, replace(record, reduction=None))
@@ -173,7 +177,7 @@ def shift_sites(hamiltonian: Tensor, energies: np.ndarray) -> Tensor:
             is NaN or infinity.
     """
     energies = np.asarray(energies)
-    if hamiltonian.data.shape != 2 * energies.shape:
+    if energies.ndim != 1 or hamiltonian.data.shape != 2 * energies.shape:
         raise TcsirError(
             "shape",
             f"Energies of shape {energies.shape} do not fit a matrix of shape "
@@ -200,8 +204,11 @@ def controlled_phase(tensor: Tensor, tau: float) -> np.ndarray:
 
     Raises:
         TcsirError: ``unknown_zero`` when the zero is not of kind ``reference``. ``unit`` when the
-            unit is not an energy.
+            unit is not an energy. ``shape`` when the tensor is not a square matrix.
     """
+    shape = tensor.data.shape
+    if len(shape) != 2 or shape[0] != shape[1]:
+        raise TcsirError("shape", f"{tensor.quantity} has shape {shape}. It must be square.")
     energies = np.diag(absolute_energies(tensor)).astype(complex)
     return np.exp(-1j * energies * _hartree_per_unit(tensor) * tau)
 

@@ -59,6 +59,19 @@ returns the document, not a result object.
 
 .. autofunction:: q2m3.sqd.embedded_contract.read_embedded_result
 
+Checkpointed Embedded Runs
+--------------------------
+
+These functions save the steps of ``run_sqd_embedded``, resume a run and read its
+record. A rejection raises :class:`~q2m3.tcsir.TcsirError`. See :doc:`/user-guide/sqd`
+for an example, the reason codes and the limits.
+
+.. autofunction:: q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed
+
+.. autofunction:: q2m3.sqd.embedded_checkpoint.read_embedded_checkpoint
+
+.. autofunction:: q2m3.sqd.embedded_checkpoint.read_v1_result
+
 Configuration Contracts
 -----------------------
 

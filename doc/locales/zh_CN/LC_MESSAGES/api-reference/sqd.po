@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.5.1.dev17+g968cac293.d20261226\n"
+"Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-26 22:27+0800\n"
-"PO-Revision-Date: 2026-12-26 14:27+0000\n"
+"POT-Creation-Date: 2026-12-30 19:55+0800\n"
+"PO-Revision-Date: 2026-12-30 11:56+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -866,11 +866,149 @@ msgid ""
 "range, is nested too deeply, or     ``check_embedded_document`` rejects its document."
 msgstr "文件不是 UTF-8，不是严格的 JSON，含有重复的键或超出浮点范围的数，嵌套过深，或 ``check_embedded_document`` 拒绝其文档。"
 
-#: of q2m3.sqd.embedded_contract.read_embedded_result:4
+#: of q2m3.sqd.embedded_checkpoint.read_v1_result:12 q2m3.sqd.embedded_contract.read_embedded_result:4
 msgid "The file cannot be read."
 msgstr "无法读取文件。"
 
 #: ../../source/api-reference/sqd.rst:63
+msgid "Checkpointed Embedded Runs"
+msgstr "带检查点的嵌入运行"
+
+#: ../../source/api-reference/sqd.rst:65
+msgid ""
+"These functions save the steps of ``run_sqd_embedded``, resume a run and read its record. A "
+"rejection raises :class:`~q2m3.tcsir.TcsirError`. See :doc:`/user-guide/sqd` for an example, the "
+"reason codes and the limits."
+msgstr ""
+"这些函数保存 ``run_sqd_embedded`` 的各个步骤，恢复运行，并读取运行的记录。拒绝时抛出 :class:`~q2m3.tcsir.TcsirError`。示例、原因代码与限制见"
+" :doc:`/user-guide/sqd`。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:1
+msgid "Run ``run_sqd_embedded`` and save each step, or resume the run that a directory holds."
+msgstr "运行 ``run_sqd_embedded`` 并保存每个步骤，或恢复目录中已有的运行。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:3
+msgid ""
+"A resume reads the reference frames and the saved steps, and calculates only the missing steps. "
+"It needs the same arguments and the same software. The number of BLAS threads can change for HF "
+"and CASCI, but SQD needs one thread. ``timings_s`` and ``wall_s`` of the result cover only this "
+"call. The times in ``sqd_result`` belong to the call that calculated the step. Do not call "
+"``run_sqd_embedded`` in another thread at the same time."
+msgstr ""
+"恢复时读取参考框架与已保存的步骤，只计算缺少的步骤。恢复需要相同的参数与相同的软件。HF 与 CASCI 可以改变 BLAS 线程数，但 SQD 需要 1 个线程。结果的 "
+"``timings_s`` 与 ``wall_s`` 只覆盖本次调用。``sqd_result`` 中的时间属于计算该步骤的调用。不要同时在另一个线程中调用 "
+"``run_sqd_embedded``。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:9
+msgid ""
+"Directory of the run. It is made when it does not exist. One directory holds one run, with a "
+"subdirectory for each reference frame."
+msgstr "运行的目录。目录不存在时，程序建立它。一个目录保存一个运行，每个参考框架有一个子目录。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:11
+msgid "QM region, as in ``run_sqd_embedded``."
+msgstr "QM 区，含义同 ``run_sqd_embedded``。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:12
+msgid "Keyword arguments of ``run_sqd_embedded``."
+msgstr "``run_sqd_embedded`` 的关键字参数。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:14
+msgid "The result of ``run_sqd_embedded``."
+msgstr "``run_sqd_embedded`` 的结果。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:16
+msgid ""
+"``non_finite`` when an argument contains NaN or an infinite number.     ``request_mismatch`` when"
+" the directory holds a run with other arguments.     ``software_mismatch`` when the version of a "
+"compared package or the source of ``q2m3``     changed. ``locked`` when another run has the "
+"directory open. ``state_mismatch`` when a     saved step does not follow from the steps before "
+"it. ``missing_step``,     ``missing_field``, ``unknown_version`` or ``corrupt`` when the files "
+"are not complete or     not readable."
+msgstr ""
+"参数含 NaN 或无穷时为 ``non_finite``。目录中的运行使用其他参数时为 ``request_mismatch``。所比较的软件包的版本或 ``q2m3`` 的源码已改变时为 "
+"``software_mismatch``。另一个运行已打开该目录时为 ``locked``。已保存的步骤与它之前的步骤不衔接时为 ``state_mismatch``。文件不完整或不可读时为 "
+"``missing_step``、``missing_field``、``unknown_version`` 或 ``corrupt``。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:17
+msgid ""
+"The basis or the auxiliary basis names a file, or an alias for one in the     configuration of "
+"PySCF."
+msgstr "基组或辅助基组指向文件，或是 PySCF 配置中指向文件的别名。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:18
+msgid "The steps of the result are not all in the checkpoint."
+msgstr "结果的步骤没有全部保存在检查点中。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:19
+msgid "The directory cannot be read or written."
+msgstr "无法读取或写入该目录。"
+
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:20
+msgid ""
+"All errors of ``run_sqd_embedded``. After its loop has started, read the     status, the detail "
+"and the steps with ``read_embedded_checkpoint``."
+msgstr "``run_sqd_embedded`` 的全部错误。它的循环开始之后，请用 ``read_embedded_checkpoint`` 读取状态、详情与步骤。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_embedded_checkpoint:1
+msgid "Read the runs in a directory of ``run_sqd_embedded_checkpointed``."
+msgstr "读取 ``run_sqd_embedded_checkpointed`` 的目录中的运行。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_embedded_checkpoint:3
+msgid "This takes no lock, writes no file and calculates nothing."
+msgstr "该函数不加锁，不写文件，也不做计算。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_embedded_checkpoint:5
+msgid "Directory of the run."
+msgstr "运行的目录。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_embedded_checkpoint:7
+msgid ""
+"The record of each reference frame, ``vacuum`` before ``relaxed``. Its stages hold the "
+"``StepOutput`` of each saved step. ``head[\"detail\"]`` is not None when the program or the "
+"workflow gave no valid result, also with the status ``converged``."
+msgstr ""
+"每个参考框架的记录，``vacuum`` 在 ``relaxed`` 之前。记录的各阶段含有每个已保存步骤的 "
+"``StepOutput``。程序或工作流没有给出有效结果时，``head[\"detail\"]`` 不为 None。状态为 ``converged`` 时也是如此。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_embedded_checkpoint:11
+msgid "The directory holds no run."
+msgstr "目录中没有运行。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_embedded_checkpoint:12
+msgid "The files are not complete, not readable or do not belong together."
+msgstr "文件不完整、不可读，或不属于同一个运行。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_embedded_checkpoint:13
+msgid "The directory cannot be read."
+msgstr "无法读取该目录。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_v1_result:1
+msgid "Read a file of ``write_embedded_result`` as a TCSIR result."
+msgstr "把 ``write_embedded_result`` 写出的文件读取为 TCSIR 结果。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_v1_result:3
+msgid "The values are the entries of the document, so arrays are nested lists."
+msgstr "各个值是文档的条目，所以数组为嵌套列表。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_v1_result:5
+msgid "File with an ``embedded.result.v1`` document."
+msgstr "含 ``embedded.result.v1`` 文档的文件。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_v1_result:7
+msgid ""
+"The result. Such a file does not hold ``active_integrals``, ``step_densities`` and "
+"``step_outputs``. ``missing`` names them. Access to one of them raises ``TcsirError`` with the "
+"reason ``missing_field``."
+msgstr ""
+"结果。这种文件不含 ``active_integrals``、``step_densities`` 与 ``step_outputs``。``missing`` 列出它们。访问其中之一时抛出 "
+"``TcsirError``，原因为 ``missing_field``。"
+
+#: of q2m3.sqd.embedded_checkpoint.read_v1_result:11
+msgid "The file is not a valid ``embedded.result.v1`` document."
+msgstr "该文件不是有效的 ``embedded.result.v1`` 文档。"
+
+#: ../../source/api-reference/sqd.rst:76
 msgid "Configuration Contracts"
 msgstr "配置契约"
 
@@ -918,11 +1056,11 @@ msgstr "描述所提供的固定轨道哈密顿量的不可变元数据。"
 msgid "Copied read-only RCCSD amplitudes and declared solver provenance."
 msgstr "已复制的只读 RCCSD 振幅及所声明的求解器来源记录。"
 
-#: ../../source/api-reference/sqd.rst:81
+#: ../../source/api-reference/sqd.rst:94
 msgid "Result Contracts"
 msgstr "结果契约"
 
-#: ../../source/api-reference/sqd.rst:83
+#: ../../source/api-reference/sqd.rst:96
 msgid "See :doc:`sqd-results` for field units and absence rules."
 msgstr "字段单位与缺失值规则见 :doc:`sqd-results`。"
 
@@ -974,11 +1112,11 @@ msgstr "T2 基线的独立耦合簇可靠性标志。"
 msgid "Check each flag against its own diagnostic, returning this record."
 msgstr "逐一根据对应诊断检查各标志，并返回此记录。"
 
-#: ../../source/api-reference/sqd.rst:101
+#: ../../source/api-reference/sqd.rst:114
 msgid "Authenticated Integral Assembly"
 msgstr "经来源验证的积分构建"
 
-#: ../../source/api-reference/sqd.rst:103
+#: ../../source/api-reference/sqd.rst:116
 msgid ""
 "These lower-level producers create the provenance records required by ``run_sqd_from_integrals``."
 " The integral tensor uses real chemist ordering. The solver adds ``e_core`` exactly once."
@@ -1172,11 +1310,11 @@ msgstr "已收敛的只读振幅，带有 context 的标识。"
 msgid "Integrals disagree with the context Hamiltonian hash."
 msgstr "积分与 context 的哈密顿量哈希不一致。"
 
-#: ../../source/api-reference/sqd.rst:119
+#: ../../source/api-reference/sqd.rst:132
 msgid "Result Transport"
 msgstr "结果传输"
 
-#: ../../source/api-reference/sqd.rst:121
+#: ../../source/api-reference/sqd.rst:134
 msgid ""
 "These functions encode frozen SQD records as tagged tuples that pickle without custom reducers, "
 "and rebuild them in another process."
@@ -1238,7 +1376,7 @@ msgstr "重建期间 ``cancelled`` 被置位。"
 msgid "If a record type is defined outside ``q2m3.sqd.``."
 msgstr "记录类型定义在 ``q2m3.sqd.`` 之外。"
 
-#: ../../source/api-reference/sqd.rst:129
+#: ../../source/api-reference/sqd.rst:142
 msgid "Resource Policy"
 msgstr "资源策略"
 
@@ -1363,7 +1501,7 @@ msgstr "不可变模型。执行器必须遵守记录的在用数组调度、求
 msgid "Missing artifact, unvalidated model or runtime mismatch."
 msgstr "产物缺失、模型未经验证或运行环境不匹配。"
 
-#: ../../source/api-reference/sqd.rst:138
+#: ../../source/api-reference/sqd.rst:151
 msgid "Exceptions"
 msgstr "异常"
 
@@ -1431,7 +1569,7 @@ msgstr "某个蒙特卡洛步的活性空间与上一个已接受步不同。"
 msgid "The minimum singular value of the active-orbital overlap is below 0.9."
 msgstr "活性轨道重叠矩阵的最小奇异值小于 0.9。"
 
-#: ../../source/api-reference/sqd.rst:144
+#: ../../source/api-reference/sqd.rst:157
 msgid ""
 "``q2m3.sqd`` also exports two exceptions of the polarizable-embedding backend. They are defined "
 "in ``q2m3.interfaces.polarizable_embedding``."
@@ -1458,3 +1596,49 @@ msgstr "cppe 没有使环境的诱导偶极矩收敛。"
 
 #~ msgid "No calibrated resource bound applies to the requested operation."
 #~ msgstr "没有适用于所请求操作的已校准资源上界。"
+
+#~ msgid ""
+#~ "A resume reads the reference frames and the "
+#~ "saved steps, and calculates only the missing steps."
+#~ " It needs the same arguments, the same software"
+#~ " and the same thread settings. The times in "
+#~ "the result cover only this call. Do not call"
+#~ " ``run_sqd_embedded`` in another thread at the same "
+#~ "time."
+#~ msgstr ""
+#~ "恢复时读取参考框架与已保存的步骤，只计算缺少的步骤。恢复需要相同的参数、相同的软件与相同的线程设置。结果中的时间只覆盖本次调用。不要同时在另一个线程中调用 "
+#~ "``run_sqd_embedded``。"
+
+#~ msgid ""
+#~ "``request_mismatch`` when the directory holds a run "
+#~ "with other arguments.     ``software_mismatch`` when the "
+#~ "packages or the source of ``q2m3`` changed.     "
+#~ "``locked`` when another run has the directory open."
+#~ " ``state_mismatch`` when a saved     step does not "
+#~ "follow from the steps before it. ``missing_step``, "
+#~ "``missing_field``,     ``unknown_version`` or ``corrupt`` when "
+#~ "the files are not complete or not readable."
+#~ msgstr ""
+#~ "目录中的运行使用其他参数时为 ``request_mismatch``。软件包或 ``q2m3`` 的源码已改变时为 "
+#~ "``software_mismatch``。另一个运行已打开该目录时为 ``locked``。已保存的步骤与它之前的步骤不衔接时为 "
+#~ "``state_mismatch``。文件不完整或不可读时为 ``missing_step``、``missing_field``、``unknown_version``"
+#~ " 或 ``corrupt``。"
+
+#~ msgid "The basis or the auxiliary basis names a file."
+#~ msgstr "基组或辅助基组指向文件。"
+
+#~ msgid ""
+#~ "``request_mismatch`` when the directory holds a run "
+#~ "with other arguments.     ``software_mismatch`` when the "
+#~ "version of a compared package or the source of"
+#~ " ``q2m3``     changed. ``locked`` when another run has"
+#~ " the directory open. ``state_mismatch`` when a     "
+#~ "saved step does not follow from the steps "
+#~ "before it. ``missing_step``,     ``missing_field``, "
+#~ "``unknown_version`` or ``corrupt`` when the files are "
+#~ "not complete or     not readable."
+#~ msgstr ""
+#~ "目录中的运行使用其他参数时为 ``request_mismatch``。所比较的软件包的版本或 ``q2m3`` 的源码已改变时为 "
+#~ "``software_mismatch``。另一个运行已打开该目录时为 ``locked``。已保存的步骤与它之前的步骤不衔接时为 "
+#~ "``state_mismatch``。文件不完整或不可读时为 ``missing_step``、``missing_field``、``unknown_version``"
+#~ " 或 ``corrupt``。"

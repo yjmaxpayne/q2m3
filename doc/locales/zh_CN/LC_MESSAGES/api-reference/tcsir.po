@@ -1,0 +1,1592 @@
+# Simplified Chinese translations for q2m3.
+# Copyright (c) 2026 Ye Jun <yjmaxpayne@hotmail.com>
+# Distributed under the MIT license.
+# Ye Jun <yjmaxpayne@hotmail.com>, 2026.
+msgid ""
+msgstr ""
+"Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
+"Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
+"POT-Creation-Date: 2026-12-30 19:55+0800\n"
+"PO-Revision-Date: 2026-12-30 11:56+0000\n"
+"Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
+"Language: zh_CN\n"
+"Language-Team: Simplified Chinese\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.17.0\n"
+
+#: ../../source/api-reference/tcsir.rst:2
+msgid "TCSIR API"
+msgstr "TCSIR API"
+
+#: ../../source/api-reference/tcsir.rst:4
+msgid ""
+"``q2m3.tcsir`` holds the records and the executor of resumable calculations. It depends only on "
+"the standard library and NumPy. It needs no optional extra. It needs a POSIX system, also when an"
+" execution stays in memory."
+msgstr "``q2m3.tcsir`` 含有可恢复计算的记录与执行器。它只依赖标准库与 NumPy。它不需要可选 extra。它需要 POSIX 系统。执行只在内存中时也需要。"
+
+#: ../../source/api-reference/tcsir.rst:8
+msgid ""
+"Import all names on this page from ``q2m3.tcsir``. See :doc:`/user-guide/sqd` for examples and "
+"for the limits of checkpoints, tasks and closure declarations."
+msgstr "请从 ``q2m3.tcsir`` 导入本页的全部名称。示例，以及检查点、任务与封闭性声明的限制，见 :doc:`/user-guide/sqd`。"
+
+#: ../../source/api-reference/tcsir.rst:12
+msgid "Reason Codes"
+msgstr "原因代码"
+
+#: ../../source/api-reference/tcsir.rst:14
+msgid ""
+"A rejection raises ``TcsirError``. Test its ``reason``, not its message. ``REASONS`` is the set "
+"of all codes:"
+msgstr "拒绝时抛出 ``TcsirError``。请判断它的 ``reason``，不要判断它的消息。``REASONS`` 是全部代码的集合："
+
+#: ../../source/api-reference/tcsir.rst:20
+msgid "Group"
+msgstr "分组"
+
+#: ../../source/api-reference/tcsir.rst:21
+msgid "Reason codes"
+msgstr "原因代码"
+
+#: ../../source/api-reference/tcsir.rst:22
+msgid "Files and executions"
+msgstr "文件与执行"
+
+#: ../../source/api-reference/tcsir.rst:23
+msgid ""
+"``corrupt``, ``unknown_version``, ``missing_step``, ``missing_field``, ``state_mismatch``, "
+"``request_mismatch``, ``software_mismatch``, ``method_conflict``, ``locked``, ``not_converged``"
+msgstr "``corrupt``、``unknown_version``、``missing_step``、``missing_field``、``state_mismatch``、``request_mismatch``、``software_mismatch``、``method_conflict``、``locked``、``not_converged``"
+
+#: ../../source/api-reference/tcsir.rst:26
+msgid "Batches and snapshots"
+msgstr "批次与快照"
+
+#: ../../source/api-reference/tcsir.rst:27
+msgid "``batch_conflict``, ``duplicate_key``, ``duplicate_time``"
+msgstr "``batch_conflict``、``duplicate_key``、``duplicate_time``"
+
+#: ../../source/api-reference/tcsir.rst:28 ../../source/api-reference/tcsir.rst:105
+msgid "Tensors"
+msgstr "张量"
+
+#: ../../source/api-reference/tcsir.rst:29
+msgid ""
+"``non_finite``, ``shape``, ``unknown_unit``, ``unit``, ``convention``, ``axis_space``, "
+"``axis_sector``, ``axis_basis``, ``axis_size``, ``axis_labels``, ``missing_zero``, "
+"``unknown_zero``, ``missing_reason``, ``source_mismatch``"
+msgstr "``non_finite``、``shape``、``unknown_unit``、``unit``、``convention``、``axis_space``、``axis_sector``、``axis_basis``、``axis_size``、``axis_labels``、``missing_zero``、``unknown_zero``、``missing_reason``、``source_mismatch``"
+
+#: ../../source/api-reference/tcsir.rst:32
+msgid "Reductions"
+msgstr "约化"
+
+#: ../../source/api-reference/tcsir.rst:33
+msgid "``missing_reduction``, ``missing_evidence``, ``not_closed``, ``invalid_projection``"
+msgstr "``missing_reduction``、``missing_evidence``、``not_closed``、``invalid_projection``"
+
+#: of q2m3.tcsir.errors.TcsirError:1
+msgid "A TCSIR check rejected its input."
+msgstr "TCSIR 检查拒绝了它的输入。"
+
+#: ../../source/api-reference/tcsir.rst of q2m3.tcsir.execution.Codec.decode
+#: q2m3.tcsir.execution.Codec.encode
+msgid "Parameters"
+msgstr "参数"
+
+#: of q2m3.tcsir.errors.TcsirError:3
+msgid "One code of ``REASONS``. Callers can branch on it."
+msgstr "``REASONS`` 中的一个代码。调用方可以按它分支。"
+
+#: of q2m3.tcsir.errors.TcsirError:4
+msgid "Text for the user. It can change between releases."
+msgstr "给用户的文字。它可能随版本改变。"
+
+#: ../../source/api-reference/tcsir.rst
+msgid "Raises"
+msgstr "异常"
+
+#: of q2m3.tcsir.errors.TcsirError:6
+msgid "``reason`` is not in ``REASONS``."
+msgstr "``reason`` 不在 ``REASONS`` 中。"
+
+#: ../../source/api-reference/tcsir.rst of q2m3.tcsir.execution.Codec.decode
+#: q2m3.tcsir.execution.Codec.encode q2m3.tcsir.execution.Execution.close
+#: q2m3.tcsir.execution.current_execution
+msgid "Return type"
+msgstr "返回类型"
+
+#: ../../source/api-reference/tcsir.rst:40
+msgid "Tasks"
+msgstr "任务"
+
+#: ../../source/api-reference/tcsir.rst:42
+msgid "A task store calculates only the tasks that have no usable result."
+msgstr "任务存储只计算没有可用结果的任务。"
+
+#: of q2m3.tcsir.tasks.Task:1
+msgid "One calculation that can be reused."
+msgstr "一项可以复用的计算。"
+
+#: of q2m3.tcsir.tasks.Task:3
+msgid ""
+"Change ``version`` when a helper function or another value outside ``compute`` changes. The "
+"program cannot find such a change."
+msgstr "辅助函数或 ``compute`` 之外的其他值改变时，请更改 ``version``。程序不能发现这种改变。"
+
+#: of q2m3.tcsir.tasks.Task:6
+msgid "Kind of the calculation."
+msgstr "计算的种类。"
+
+#: of q2m3.tcsir.tasks.Task:7
+msgid "Name of the method."
+msgstr "方法的名称。"
+
+#: of q2m3.tcsir.tasks.Task:8
+msgid "Version of the method."
+msgstr "方法的版本。"
+
+#: of q2m3.tcsir.tasks.Task:9
+msgid ""
+"All input of the function, except the results of other tasks. ``typed`` defines which values are "
+"possible. The task keeps a deep copy."
+msgstr "函数的全部输入，其他任务的结果除外。``typed`` 规定哪些值可以使用。任务保存一份深拷贝。"
+
+#: of q2m3.tcsir.tasks.Task:11
+msgid ""
+"Plain Python function ``compute(config, needs, *inputs)`` that returns a ``Result``. None when "
+"this program does not have the function."
+msgstr "普通 Python 函数 ``compute(config, needs, *inputs)``，它返回 ``Result``。本程序没有该函数时为 None。"
+
+#: of q2m3.tcsir.tasks.Task:13
+msgid ""
+"Pairs of an upstream task and the names of the quantities that are read from it. Their order is "
+"the order of ``inputs``. The order of the names has no effect: each input holds its quantities in"
+" the order of their sorted names."
+msgstr "由上游任务与从中读取的量的名称组成的对。它们的顺序就是 ``inputs`` 的顺序。名称的顺序没有影响：每个输入按名称排序后的顺序保存它的量。"
+
+#: of q2m3.tcsir.tasks.Task:19
+msgid "Identity of the task. It covers all arguments except ``compute``."
+msgstr "任务的标识。它覆盖除 ``compute`` 之外的全部参数。"
+
+#: of q2m3.tcsir.tasks.Task
+msgid "type"
+msgstr "类型"
+
+#: of q2m3.tcsir.tasks.Task:21
+msgid "str"
+msgstr "str"
+
+#: of q2m3.tcsir.tasks.Task:23
+msgid ""
+"``non_finite`` when ``config`` or a default value of ``compute`` contains NaN     or an infinite "
+"number."
+msgstr "``config`` 或 ``compute`` 的默认值含有 NaN 或无穷大的数时为 ``non_finite``。"
+
+#: of q2m3.tcsir.tasks.Task:24
+msgid ""
+"``kind``, ``method`` or ``version`` is not a string, ``compute`` is not a plain     function, "
+"``typed`` rejects ``config`` or a default value, or the names of the     quantities are a single "
+"string. A ``MappingProxyType`` in ``config`` has no deep copy.     Convert it to a ``dict`` "
+"first."
+msgstr ""
+"``kind``、``method`` 或 ``version`` 不是字符串时抛出。``compute`` 不是普通函数时抛出。``typed`` 拒绝 ``config`` "
+"或某个默认值时，以及量的名称是单个字符串时，也抛出。``config`` 中的 ``MappingProxyType`` 没有深拷贝。请先把它转换为 ``dict``。"
+
+#: of q2m3.tcsir.Task.declaration:1
+msgid "Kind, method and version. One declaration belongs to one function."
+msgstr "种类、方法与版本。一个声明只属于一个函数。"
+
+#: of q2m3.tcsir.tasks.Planned:1
+msgid "What ``TaskStore.run`` does with one task."
+msgstr "``TaskStore.run`` 对一个任务执行的动作。"
+
+#: of q2m3.tcsir.tasks.Planned:3
+msgid "The task."
+msgstr "该任务。"
+
+#: of q2m3.tcsir.tasks.Planned:4
+msgid ""
+"``reuse``: the store has the result, or no calculation reads this task. ``backfill``: a converged"
+" result exists, but it does not have all necessary quantities, so the task runs again. "
+"``compute``: no converged result exists."
+msgstr "``reuse``：存储中有该结果，或没有计算读取该任务。``backfill``：有已收敛的结果，但它缺少部分必需的量，所以任务再次运行。``compute``：没有已收敛的结果。"
+
+#: of q2m3.tcsir.tasks.Planned:7
+msgid "Sorted names of the necessary quantities. Empty when no calculation reads the task."
+msgstr "排序后的必需量名称。没有计算读取该任务时为空。"
+
+#: of q2m3.tcsir.tasks.TaskStore:1
+msgid "Results of tasks in the memory of this process, and the directory for their checkpoints."
+msgstr "本进程内存中的任务结果，以及任务检查点的目录。"
+
+#: of q2m3.tcsir.tasks.TaskStore:3
+msgid ""
+"The store reuses a result when the identity of the task is the same, the status is ``converged`` "
+"and all necessary quantities are present. It keeps all results of a task."
+msgstr "任务标识相同，状态为 ``converged``，而且必需的量齐全时，存储复用结果。它保留一个任务的全部结果。"
+
+#: of q2m3.tcsir.tasks.TaskStore:6
+msgid ""
+"The results are not saved. A new process calls the functions again, and each function continues "
+"from the steps that it saved in ``checkpoint_directory()``. The store compares the functions with"
+" those of all earlier processes before it calls one."
+msgstr "结果不写入磁盘。新进程会再次调用各个函数，每个函数从它保存在 ``checkpoint_directory()`` 中的步骤继续。在调用函数之前，存储把它与之前全部进程的函数进行比较。"
+
+#: of q2m3.tcsir.tasks.TaskStore:10
+msgid ""
+"Directory for the checkpoints of all tasks. It is made when a function asks for its directory. "
+"None: ``checkpoint_directory()`` returns None."
+msgstr "全部任务的检查点目录。函数请求它的目录时，程序建立该目录。None：``checkpoint_directory()`` 返回 None。"
+
+#: of q2m3.tcsir.tasks.TaskStore:15
+msgid "Number of calls of the calculation functions for each task kind. Calls that failed count too."
+msgstr "每个任务种类的计算函数的调用次数。失败的调用也计入。"
+
+#: of q2m3.tcsir.tasks.TaskStore.plan:1
+msgid "List what ``run`` will do. This calls no calculation function and changes no file."
+msgstr "列出 ``run`` 将执行的动作。本方法不调用计算函数，也不改变文件。"
+
+#: of q2m3.tcsir.tasks.TaskStore.plan:3
+msgid "``compute`` and ``backfill`` do not tell how many steps a checkpoint holds."
+msgstr "``compute`` 与 ``backfill`` 不说明检查点含有多少个步骤。"
+
+#: of q2m3.tcsir.tasks.TaskStore.plan:5 q2m3.tcsir.tasks.TaskStore.run:5
+msgid "Task whose result is necessary."
+msgstr "需要其结果的任务。"
+
+#: of q2m3.tcsir.tasks.TaskStore.plan:6 q2m3.tcsir.tasks.TaskStore.run:6
+msgid "Names of the necessary quantities."
+msgstr "必需的量的名称。"
+
+#: ../../source/api-reference/tcsir.rst
+msgid "Returns"
+msgstr "返回值"
+
+#: of q2m3.tcsir.tasks.TaskStore.plan:8
+msgid "One line for each task of the workflow. Upstream tasks come first."
+msgstr "工作流的每个任务一行。上游任务在前。"
+
+#: of q2m3.tcsir.tasks.TaskStore.plan:10
+msgid ""
+"``state_mismatch`` when the config of a task changed after its construction.     ``corrupt`` or "
+"``unknown_version`` when a task file in the directory for the     checkpoints cannot be read, "
+"also that of an unrelated task. ``software_mismatch``     when such a file names a method of the "
+"workflow, but belongs to another version of     Python. ``missing_field`` when a task has a "
+"checkpoint but no task file.     ``method_conflict`` when one kind, method and version has two "
+"different functions,     in the workflow, the store or the task files. For a task that must run "
+"but has no     function: ``not_converged`` when the store has only results that did not converge,"
+"     and ``missing_field`` in all other cases."
+msgstr ""
+"任务的 config 在构造之后改变时为 ``state_mismatch``。检查点目录中的某个任务文件不可读时为 ``corrupt`` 或 "
+"``unknown_version``，无关任务的文件也是如此。这种文件指定了工作流中的方法，但属于另一个 Python 版本时为 "
+"``software_mismatch``。任务有检查点而没有任务文件时为 ``missing_field``。在工作流、存储或任务文件中，同一组种类、方法与版本有两个不同的函数时为 "
+"``method_conflict``。必须运行的任务没有函数时，分两种情况：存储中只有未收敛的结果时为 ``not_converged``，其他情况都为 ``missing_field``。"
+
+#: of q2m3.tcsir.tasks.TaskStore.plan:11
+msgid "``needs`` is a single string."
+msgstr "``needs`` 是单个字符串。"
+
+#: of q2m3.tcsir.tasks.TaskStore.plan:12
+msgid "The directory for the checkpoints cannot be read."
+msgstr "无法读取检查点目录。"
+
+#: of q2m3.tcsir.tasks.TaskStore.run:1
+msgid "Calculate the tasks that ``plan`` lists, and return the result of ``target``."
+msgstr "计算 ``plan`` 列出的任务，并返回 ``target`` 的结果。"
+
+#: of q2m3.tcsir.tasks.TaskStore.run:3
+msgid "A failure stops the run. The store keeps the results of the tasks before it."
+msgstr "失败会停止该次运行。存储保留在它之前的任务的结果。"
+
+#: of q2m3.tcsir.tasks.TaskStore.run:8
+msgid "A copy of a converged result that has all necessary quantities."
+msgstr "一个已收敛结果的副本，它含有全部必需的量。"
+
+#: of q2m3.tcsir.tasks.TaskStore.run:10
+msgid ""
+"See ``plan``. Also ``not_converged`` when a new result did not converge,     ``missing_field`` "
+"when a new result does not have a necessary quantity or a     function reads a quantity that its "
+"task does not declare, and     ``method_conflict`` when a function changed its own default "
+"values."
+msgstr ""
+"见 ``plan``。另外，新结果没有收敛时为 ``not_converged``。新结果缺少必需的量，或函数读取了其任务没有声明的量时为 "
+"``missing_field``。函数改变了自己的默认值时为 ``method_conflict``。"
+
+#: of q2m3.tcsir.tasks.TaskStore.run:11
+msgid "``needs`` is a single string, or a function did not return a ``Result``."
+msgstr "``needs`` 是单个字符串，或某个函数没有返回 ``Result``。"
+
+#: of q2m3.tcsir.tasks.TaskStore.run:12
+msgid "Any exception of a calculation function."
+msgstr "计算函数的任何异常。"
+
+#: of q2m3.tcsir.tasks.checkpoint_directory:1
+msgid "Return the directory where the running calculation function can save its steps."
+msgstr "返回正在运行的计算函数可以保存步骤的目录。"
+
+#: of q2m3.tcsir.tasks.checkpoint_directory:3
+msgid ""
+"The directory belongs to the task and to its necessary quantities, so a later process finds the "
+"same one. The first call makes it. A function can keep one execution there, or one in each of "
+"several subdirectories."
+msgstr "该目录属于任务及其必需的量，所以之后的进程找到同一个目录。第一次调用建立该目录。函数可以在其中保存一个执行，也可以在多个子目录中各保存一个执行。"
+
+#: of q2m3.tcsir.tasks.checkpoint_directory:7
+msgid ""
+"The directory. None when the ``TaskStore`` has no directory for checkpoints, outside a "
+"calculation function, and in a thread that the function started. Use ``Execution()``, which stays"
+" in memory, for None."
+msgstr ""
+"该目录。``TaskStore`` 没有检查点目录时为 None。在计算函数之外，以及在函数启动的线程中，也为 None。为 None 时，请使用 "
+"``Execution()``，它只在内存中执行。"
+
+#: of q2m3.tcsir.tasks.checkpoint_directory:11
+msgid ""
+"``method_conflict`` when another process started the same task with another     function after "
+"``plan``. ``software_mismatch``, ``corrupt``, ``unknown_version`` or     ``missing_field`` when "
+"this process cannot use the task file of the other process."
+msgstr ""
+"在 ``plan`` 之后，另一个进程用另一个函数启动了同一任务时为 ``method_conflict``。本进程不能使用另一个进程的任务文件时为 "
+"``software_mismatch``、``corrupt``、``unknown_version`` 或 ``missing_field``。"
+
+#: of q2m3.tcsir.tasks.checkpoint_directory:12
+msgid "The directory cannot be made, or its file system has no hard links."
+msgstr "无法建立该目录，或它的文件系统没有硬链接。"
+
+#: of q2m3.tcsir.tasks.function_id:1
+msgid "Return a digest of a plain Python function."
+msgstr "返回普通 Python 函数的摘要。"
+
+#: of q2m3.tcsir.tasks.function_id:3
+msgid ""
+"The digest covers the bytecode, the constants, the names of the variables and the default values,"
+" also in nested functions. Comments, line numbers and the file name have no effect. A docstring "
+"and the name of a local variable have an effect."
+msgstr "该摘要覆盖字节码、常量、变量名与默认值，也覆盖嵌套函数中的这些内容。注释、行号与文件名没有影响。docstring 与局部变量的名称有影响。"
+
+#: of q2m3.tcsir.tasks.function_id:7
+msgid ""
+"The digest does not cover the global variables and the other functions that the function reads, "
+"or the values in its closure. The function inside a decorator is such a value. Two versions of "
+"Python give different digests."
+msgstr "该摘要不覆盖函数读取的全局变量与其他函数，也不覆盖函数闭包中的值。装饰器内部的函数就是这样的值。两个 Python 版本给出不同的摘要。"
+
+#: of q2m3.tcsir.tasks.function_id:11
+msgid "Function made by ``def`` or ``lambda``."
+msgstr "由 ``def`` 或 ``lambda`` 建立的函数。"
+
+#: of q2m3.tcsir.recipes.recipe_id:7 q2m3.tcsir.tasks.function_id:13 q2m3.tcsir.tensors.array_id:8
+msgid "64 hexadecimal digits."
+msgstr "64 个十六进制数字。"
+
+#: of q2m3.tcsir.tasks.function_id:15
+msgid "``non_finite`` when a default value contains NaN or an infinite number."
+msgstr "默认值含有 NaN 或无穷大的数时为 ``non_finite``。"
+
+#: of q2m3.tcsir.tasks.function_id:16
+msgid "``function`` is another callable, or ``typed`` rejects a default value."
+msgstr "``function`` 是其他可调用对象，或 ``typed`` 拒绝某个默认值。"
+
+#: ../../source/api-reference/tcsir.rst:58
+msgid "Executions"
+msgstr "执行"
+
+#: ../../source/api-reference/tcsir.rst:60
+msgid ""
+"An execution records each step of an iteration. ``Execution()`` stays in memory. "
+"``Execution.open`` uses a directory."
+msgstr "一个执行记录一次迭代的每个步骤。``Execution()`` 只在内存中执行。``Execution.open`` 使用目录。"
+
+#: of q2m3.tcsir.execution.Execution:1
+msgid "One run of a program."
+msgstr "程序的一次运行。"
+
+#: of q2m3.tcsir.execution.Execution:3
+msgid ""
+"``Execution()`` stays in memory and writes no file. ``Execution.open`` writes each completed step"
+" to a directory, and a later process can continue from there. The directory stays locked until "
+"``close`` or the end of the process. Do not copy the directory during the run: a copy releases "
+"the lock until the next write."
+msgstr ""
+"``Execution()`` 只在内存中执行，不写文件。``Execution.open`` 把每个完成的步骤写入目录，之后的进程可以从那里继续。该目录保持锁定，直到调用 ``close`` "
+"或进程结束。不要在运行期间复制该目录：复制会释放锁，直到下一次写入。"
+
+#: of q2m3.tcsir.execution.Execution:10
+msgid "Identity of this run. Another run of the same request has another identity. A resume keeps it."
+msgstr "本次运行的标识。同一请求的另一次运行有另一个标识。恢复时保留该标识。"
+
+#: of q2m3.tcsir.execution.Execution:15
+msgid "``converged``, ``max_steps`` or ``failed``. None before the program ends."
+msgstr "``converged``、``max_steps`` 或 ``failed``。程序结束之前为 None。"
+
+#: of q2m3.tcsir.execution.Execution:19 q2m3.tcsir.execution.Execution.finish:7
+msgid "Text about the status."
+msgstr "关于状态的文字。"
+
+#: of q2m3.tcsir.execution.Execution:23
+msgid "Number of steps that were read and not calculated."
+msgstr "读取而没有计算的步骤数。"
+
+#: of q2m3.tcsir.execution.Execution.open:1
+msgid "Start an execution in a directory, or resume the one that the directory holds."
+msgstr "在目录中开始一个执行，或恢复目录中已有的执行。"
+
+#: of q2m3.tcsir.execution.Execution.open:3
+msgid ""
+"All saved steps are read and checked here, before the program calculates anything. The program "
+"then runs again from its start. ``iterate`` returns the saved steps while each input state is the"
+" same, bit for bit, and calculates only the missing ones. A rejected resume changes no file: the "
+"files change at the first new step or value, or when the program ends."
+msgstr ""
+"在程序做任何计算之前，本方法读取并检查全部已保存的步骤。然后程序从头再次运行。只要每个输入态逐位相同，``iterate`` "
+"就返回已保存的步骤，只计算缺少的步骤。被拒绝的恢复不改变文件：文件只在第一个新步骤或新值时，或在程序结束时改变。"
+
+#: of q2m3.tcsir.execution.Execution.open:8
+msgid "Directory of the execution. It is made when it does not exist."
+msgstr "执行的目录。目录不存在时，程序建立它。"
+
+#: of q2m3.tcsir.execution.Execution.open:9
+msgid "Recipe of the problem."
+msgstr "问题的配方。"
+
+#: of q2m3.tcsir.execution.Execution.open:10
+msgid "Recipe of the method and its settings."
+msgstr "方法及其设置的配方。"
+
+#: of q2m3.tcsir.execution.Execution.open:11 q2m3.tcsir.execution.read_execution:4
+msgid "Converts the step outputs."
+msgstr "转换步骤输出的编解码器。"
+
+#: of q2m3.tcsir.execution.Execution.open:12
+msgid ""
+"Identity of the software that calculates the steps. The names and the values must be strings. "
+"JSON does not keep some other types, for example a tuple, and the next process is then rejected."
+msgstr "计算步骤的软件的标识。名称与值必须是字符串。JSON 不保留某些其他类型，例如元组。使用这些类型时，下一个进程会被拒绝。"
+
+#: of q2m3.tcsir.execution.Execution.open:15
+msgid ""
+"A codec for each value that the program gets from ``prepare``. Its ``decode`` also receives the "
+"``context``. Each name is a string that becomes the name of a file, so it cannot contain ``/``."
+msgstr "程序用 ``prepare`` 取得的每个值的编解码器。它的 ``decode`` 还接收 ``context``。每个名称都是字符串，并成为文件名，所以它不能包含 ``/``。"
+
+#: of q2m3.tcsir.execution.Execution.open:19
+msgid ""
+"``locked`` when another execution, in this process or in another one, has     the directory open."
+" ``request_mismatch`` or ``software_mismatch`` when the directory     holds another request or "
+"software. ``missing_step``, ``missing_field``,     ``state_mismatch``, ``unknown_version`` or "
+"``corrupt`` when its files are not     complete or do not belong together."
+msgstr ""
+"本进程或其他进程中的另一个执行已打开该目录时为 ``locked``。目录中是另一个请求或软件时为 ``request_mismatch`` 或 "
+"``software_mismatch``。目录中的文件不完整或不属于同一个执行时为 "
+"``missing_step``、``missing_field``、``state_mismatch``、``unknown_version`` 或 ``corrupt``。"
+
+#: of q2m3.tcsir.execution.Execution.open:20
+msgid "A recipe holds a value without a canonical form."
+msgstr "配方含有没有规范形式的值。"
+
+#: of q2m3.tcsir.execution.Execution.open:21
+msgid "The directory cannot be read or written."
+msgstr "无法读取或写入该目录。"
+
+#: of q2m3.tcsir.Execution.stages:1
+msgid "Stages in the order of their calls."
+msgstr "按调用顺序排列的各阶段。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:1
+msgid "Run one stage in the calling thread."
+msgstr "在调用方的线程中运行一个阶段。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:3
+msgid ""
+"On disk each step is saved before ``stop`` receives it. A saved step is returned and not "
+"calculated. The program must then call all stages again with the same input."
+msgstr "在磁盘上，每个步骤在 ``stop`` 接收它之前保存。已保存的步骤直接返回，不再计算。这时程序必须用相同的输入再次调用全部阶段。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:6
+msgid ""
+"``step``, ``advance`` and ``stop`` cannot start another stage of the same execution, and they "
+"cannot call its ``finish``. They can use another execution."
+msgstr "``step``、``advance`` 与 ``stop`` 不能启动同一执行的另一个阶段，也不能调用它的 ``finish``。它们可以使用另一个执行。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:9
+msgid "Text for the reader. On disk it must be a string, or a resume can be rejected."
+msgstr "给读者的文字。在磁盘方式下，它必须是字符串，否则恢复可能被拒绝。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:10
+msgid ""
+"Input of the first step: arrays of numbers by name. It must hold everything that changes between "
+"steps. The functions receive a read-only copy. On disk the names must be strings, or a resume is "
+"rejected."
+msgstr "第一个步骤的输入：按名称给出的数值数组。它必须包含步骤之间改变的全部内容。各函数收到只读副本。在磁盘方式下，名称必须是字符串，否则恢复会被拒绝。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:13
+msgid "Returns the output of one step."
+msgstr "返回一个步骤的输出。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:14
+msgid "Returns the state of the next step. It does not run after the last step."
+msgstr "返回下一个步骤的态。最后一个步骤之后不运行它。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:15
+msgid "Receives the completed steps of this stage. A true value ends the stage."
+msgstr "接收本阶段已完成的步骤。返回真值时，该阶段结束。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:16
+msgid "Largest number of steps, 1 or more."
+msgstr "最大步骤数，不小于 1。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:18
+msgid "The steps, and ``converged`` when ``stop`` ended the stage or ``max_steps``."
+msgstr "各步骤，以及状态。``stop`` 结束该阶段时状态为 ``converged``，否则为 ``max_steps``。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:20
+msgid ""
+"The execution has ended or is closed, a stage of it is running, or a value     of ``prepared`` "
+"was not saved with ``prepare`` before the first step."
+msgstr "执行已结束或已关闭时抛出。它的一个阶段正在运行时，也抛出。``prepared`` 中的某个值没有在第一个步骤之前用 ``prepare`` 保存时，也抛出。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:21
+msgid ""
+"``state_mismatch`` when a saved step has another place or input state.     ``locked`` when this "
+"execution lost its lock before a write."
+msgstr "已保存的步骤有不同的位置或输入态时为 ``state_mismatch``。本执行在写入之前失去锁时为 ``locked``。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:22
+msgid "A value of the state is not an array of numbers."
+msgstr "态的某个值不是数值数组。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:23
+msgid "``max_steps`` is less than 1."
+msgstr "``max_steps`` 小于 1。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:24
+msgid "A step cannot be written."
+msgstr "无法写入某个步骤。"
+
+#: of q2m3.tcsir.execution.Execution.iterate:25
+msgid "Any exception of the three functions or of the codec. The stage keeps its     completed steps."
+msgstr "三个函数或编解码器的任何异常。该阶段保留它已完成的步骤。"
+
+#: of q2m3.tcsir.execution.Execution.prepare:1
+msgid "Return a value that all steps share."
+msgstr "返回全部步骤共用的一个值。"
+
+#: of q2m3.tcsir.execution.Execution.prepare:3
+msgid ""
+"On disk the first call saves the value, and later calls read it. Call it before the first step, "
+"because a resume cannot always calculate the same bits again."
+msgstr "在磁盘上，第一次调用保存该值，之后的调用读取它。请在第一个步骤之前调用，因为恢复时不一定能再次算出相同的位。"
+
+#: of q2m3.tcsir.execution.Execution.prepare:6
+msgid "Name of the value. On disk ``prepared`` must hold a codec for it."
+msgstr "值的名称。在磁盘上，``prepared`` 必须含有它的编解码器。"
+
+#: of q2m3.tcsir.execution.Execution.prepare:7 q2m3.tcsir.execution.prepare:7
+msgid "Calculates the value."
+msgstr "计算该值。"
+
+#: of q2m3.tcsir.execution.Execution.prepare:8
+msgid "Object that a codec needs to read the value. In memory it has no effect."
+msgstr "编解码器读取该值所需的对象。在内存中，它不起作用。"
+
+#: of q2m3.tcsir.execution.Execution.prepare:10
+msgid "The execution has ended or is closed."
+msgstr "执行已结束或已关闭。"
+
+#: of q2m3.tcsir.execution.Execution.prepare:11
+msgid ""
+"``missing_field`` or ``corrupt`` when the saved value cannot be decoded.     ``locked`` when this"
+" execution lost its lock before a write."
+msgstr "无法解码已保存的值时为 ``missing_field`` 或 ``corrupt``。本执行在写入之前失去锁时为 ``locked``。"
+
+#: of q2m3.tcsir.execution.Execution.prepare:12
+msgid "``prepared`` holds no codec for ``name``."
+msgstr "``prepared`` 中没有 ``name`` 的编解码器。"
+
+#: of q2m3.tcsir.execution.Execution.prepare:13
+msgid "The value cannot be written."
+msgstr "无法写入该值。"
+
+#: of q2m3.tcsir.execution.Execution.finish:1
+msgid "Record the terminal status. A second call can only change the detail."
+msgstr "记录终止状态。第二次调用只能改变详情。"
+
+#: of q2m3.tcsir.execution.Execution.finish:3
+msgid ""
+"After a replay without a new step, ``failed`` does not replace a status on disk, and "
+"``max_steps`` replaces only ``failed``."
+msgstr "在没有新步骤的重放之后，``failed`` 不替换磁盘上的状态，``max_steps`` 只替换 ``failed``。"
+
+#: of q2m3.tcsir.execution.Execution.finish:6
+msgid "``converged``, ``max_steps`` or ``failed``."
+msgstr "``converged``、``max_steps`` 或 ``failed``。"
+
+#: of q2m3.tcsir.execution.Execution.finish:9
+msgid ""
+"The execution is closed or has another terminal status, a stage of it is     running, or it has "
+"no step and ``status`` is ``converged``."
+msgstr "执行已关闭或已有另一个终止状态时抛出。它的一个阶段正在运行时，以及没有步骤而 ``status`` 为 ``converged`` 时，也抛出。"
+
+#: of q2m3.tcsir.execution.Execution.finish:10
+msgid ""
+"``state_mismatch`` when the program ended before it used all saved steps.     ``locked`` when "
+"this execution lost its lock before the write."
+msgstr "程序在使用全部已保存的步骤之前结束时为 ``state_mismatch``。本执行在写入之前失去锁时为 ``locked``。"
+
+#: of q2m3.tcsir.execution.Execution.finish:11
+msgid "``status`` has another value."
+msgstr "``status`` 为其他值。"
+
+#: of q2m3.tcsir.execution.Execution.finish:12
+msgid "The status cannot be written. The execution then has no status."
+msgstr "无法写入状态。这时该执行没有状态。"
+
+#: of q2m3.tcsir.execution.Execution.close:1
+msgid "End the use of this execution and release its lock. Its record stays readable."
+msgstr "结束对本执行的使用，并释放它的锁。它的记录仍可读取。"
+
+#: of q2m3.tcsir.execution.Step:1
+msgid "One completed step."
+msgstr "一个完成的步骤。"
+
+#: of q2m3.tcsir.execution.Step:3
+msgid "Complete input of the step, read-only."
+msgstr "步骤的完整输入，只读。"
+
+#: of q2m3.tcsir.execution.Step:4
+msgid "The object that the step returned."
+msgstr "步骤返回的对象。"
+
+#: of q2m3.tcsir.execution.Step:5
+msgid "Duration of the step function."
+msgstr "步骤函数的运行时长。"
+
+#: of q2m3.tcsir.execution.Step:6
+msgid ""
+"Number of the session that calculated the step, from 0. Each ``Execution.open`` of the directory "
+"that writes a file is one session, also in the same process."
+msgstr "计算该步骤的会话的编号，从 0 开始。每次对该目录调用 ``Execution.open`` 并写入文件，就是一个会话。在同一进程中也是如此。"
+
+#: of q2m3.tcsir.execution.Stage:1
+msgid "The steps of one ``iterate`` call."
+msgstr "一次 ``iterate`` 调用的各步骤。"
+
+#: of q2m3.tcsir.execution.Stage:3
+msgid "Text for the reader. Two stages can have the same label."
+msgstr "给读者的文字。两个阶段可以有相同的标签。"
+
+#: of q2m3.tcsir.execution.Stage:4
+msgid "Completed steps."
+msgstr "已完成的步骤。"
+
+#: of q2m3.tcsir.execution.Stage:5
+msgid "``converged``, ``max_steps`` or ``failed``. None while the stage runs, and after an interrupt."
+msgstr "``converged``、``max_steps`` 或 ``failed``。阶段正在运行时，以及中断之后为 None。"
+
+#: of q2m3.tcsir.execution.Codec:1
+msgid "Converts a step output to a JSON value and arrays, and back."
+msgstr "把步骤输出转换为 JSON 值与数组，也可以反向转换。"
+
+#: of q2m3.tcsir.execution.Codec:3
+msgid ""
+"``version`` names the set of fields. Change it when a field changes. For a shared value, "
+"``decode`` receives the ``context`` of ``prepare`` as a third argument."
+msgstr "``version`` 指定字段的集合。字段改变时，请更改它。对于共用的值，``decode`` 接收 ``prepare`` 的 ``context`` 作为第三个参数。"
+
+#: of q2m3.tcsir.execution.Codec.encode:1
+msgid "Return the declarations and the arrays of ``output``."
+msgstr "返回 ``output`` 的声明与数组。"
+
+#: of q2m3.tcsir.execution.Codec.decode:1
+msgid "Return the output that ``encode`` received."
+msgstr "返回 ``encode`` 收到的输出。"
+
+#: of q2m3.tcsir.execution.ExecutionRecord:1
+msgid "The execution that a directory holds."
+msgstr "目录中的执行。"
+
+#: of q2m3.tcsir.execution.ExecutionRecord:3
+msgid ""
+"Content of ``execution.tcsir``. Read ``detail`` too: the caller of a converged program can reject"
+" its result and say so there."
+msgstr "``execution.tcsir`` 的内容。请同时读取 ``detail``：程序已收敛时，它的调用方仍可以拒绝结果，并在该处说明。"
+
+#: of q2m3.tcsir.execution.ExecutionRecord:5
+msgid "Stages with all their saved steps."
+msgstr "各阶段，含有它们的全部已保存步骤。"
+
+#: of q2m3.tcsir.ExecutionRecord.status:1
+msgid "Terminal status. None when the program did not end."
+msgstr "终止状态。程序没有结束时为 None。"
+
+#: of q2m3.tcsir.execution.read_execution:1
+msgid "Read the execution in a directory. This takes no lock, writes no file and calculates nothing."
+msgstr "读取目录中的执行。本函数不加锁，不写文件，也不做计算。"
+
+#: of q2m3.tcsir.execution.read_execution:3
+msgid "Directory of the execution."
+msgstr "执行的目录。"
+
+#: of q2m3.tcsir.execution.read_execution:6
+msgid ""
+"``missing_step`` when a stage that ended does not have its number of steps, or     when a step "
+"before the last one is missing. ``missing_field``, ``state_mismatch``,     ``unknown_version`` or"
+" ``corrupt`` when the files are not complete or do not belong     together."
+msgstr ""
+"已结束的阶段的步骤数不符，或缺少最后一个步骤之前的某个步骤时为 ``missing_step``。文件不完整或不属于同一个执行时为 "
+"``missing_field``、``state_mismatch``、``unknown_version`` 或 ``corrupt``。"
+
+#: of q2m3.tcsir.execution.read_execution:7
+msgid "The directory holds no execution or cannot be read."
+msgstr "目录中没有执行，或无法读取该目录。"
+
+#: of q2m3.tcsir.execution.execution_factory:1
+msgid "Take the executions of the programs in this block from ``factory``."
+msgstr "本代码块中的程序从 ``factory`` 取得它们的执行。"
+
+#: of q2m3.tcsir.execution.execution_factory:3
+msgid ""
+"Returns the execution of a subject. ``prepare`` and ``execution_scope`` both call it, so it must "
+"return the same execution for the same subject."
+msgstr "返回一个主体的执行。``prepare`` 与 ``execution_scope`` 都调用它，所以对于同一个主体，它必须返回同一个执行。"
+
+#: of q2m3.tcsir.execution.execution_scope:1
+msgid "Make an execution current for one program run, and record how the program ends."
+msgstr "使一个执行成为一次程序运行的当前执行，并记录程序如何结束。"
+
+#: of q2m3.tcsir.execution.execution_scope:3
+msgid ""
+"A normal end records ``converged``. ``max_steps_error`` records ``max_steps``, and another "
+"exception records ``failed``. A ``TcsirError`` and an interrupt record nothing. A program without"
+" a step records nothing in memory. On disk it is an error, because the program did not use its "
+"directory."
+msgstr ""
+"正常结束时记录 ``converged``。``max_steps_error`` 使状态记录为 ``max_steps``，其他异常使状态记录为 "
+"``failed``。``TcsirError`` 与中断不记录任何内容。没有步骤的程序在内存中不记录任何内容。在磁盘上，这是错误，因为程序没有使用它的目录。"
+
+#: of q2m3.tcsir.execution.execution_scope:8 q2m3.tcsir.execution.prepare:5
+msgid "Input of the program. The factory receives it."
+msgstr "程序的输入。工厂函数接收它。"
+
+#: of q2m3.tcsir.execution.execution_scope:9
+msgid "Exception that the program raises at its step limit."
+msgstr "程序达到步骤上限时抛出的异常。"
+
+#: of q2m3.tcsir.execution.execution_scope:11
+msgid ""
+"The program ended normally while a stage of the execution is running, or     without a step when "
+"the execution is on disk."
+msgstr "程序正常结束，而执行的一个阶段正在运行时抛出。执行在磁盘上，而程序正常结束时没有步骤，也抛出。"
+
+#: of q2m3.tcsir.execution.execution_scope:12
+msgid "``state_mismatch`` when the program ended before it used all saved steps."
+msgstr "程序在使用全部已保存的步骤之前结束时为 ``state_mismatch``。"
+
+#: of q2m3.tcsir.execution.execution_scope:13
+msgid "The status of a normal end cannot be written."
+msgstr "无法写入正常结束的状态。"
+
+#: of q2m3.tcsir.execution.current_execution:1
+msgid "Return the execution of the running program, or a new one in memory."
+msgstr "返回正在运行的程序的执行，或一个新的内存执行。"
+
+#: of q2m3.tcsir.execution.prepare:1
+msgid "Return a value that all steps of a program share."
+msgstr "返回一个程序的全部步骤共用的值。"
+
+#: of q2m3.tcsir.execution.prepare:3
+msgid "The execution of ``subject`` supplies it. Without a factory, ``compute`` does."
+msgstr "该值由 ``subject`` 的执行提供。没有工厂函数时，由 ``compute`` 提供。"
+
+#: of q2m3.tcsir.execution.prepare:6
+msgid "Name of the value."
+msgstr "值的名称。"
+
+#: of q2m3.tcsir.execution.prepare:8
+msgid "Object that a codec needs to read the value."
+msgstr "编解码器读取该值所需的对象。"
+
+#: ../../source/api-reference/tcsir.rst:89
+msgid "Results, Batches and Snapshots"
+msgstr "结果、批次与快照"
+
+#: of q2m3.tcsir.records.Result:1
+msgid "Values that one execution returned."
+msgstr "一个执行返回的值。"
+
+#: of q2m3.tcsir.records.Result:3
+msgid ""
+"The record holds a deep copy of ``values``, and the arrays at its top level are read-only. A "
+"quantity with the value None is missing."
+msgstr "该记录保存 ``values`` 的深拷贝，其顶层的数组为只读。值为 None 的量视为缺少。"
+
+#: of q2m3.tcsir.records.Result:6
+msgid "Identity of the execution."
+msgstr "执行的标识。"
+
+#: of q2m3.tcsir.records.Result:7
+msgid "Terminal status of the execution. None when it has none."
+msgstr "执行的终止状态。没有终止状态时为 None。"
+
+#: of q2m3.tcsir.records.Result:8
+msgid "Value of each quantity."
+msgstr "每个量的值。"
+
+#: of q2m3.tcsir.records.Result:9
+msgid "Reason for each quantity that the execution did not store."
+msgstr "执行没有保存的每个量的原因。"
+
+#: of q2m3.tcsir.records.Result:11
+msgid "A value has no deep copy. Convert a ``MappingProxyType`` to a ``dict`` first."
+msgstr "某个值没有深拷贝。请先把 ``MappingProxyType`` 转换为 ``dict``。"
+
+#: of q2m3.tcsir.records.collect:1
+msgid "Return the results of a summary in their order."
+msgstr "按原有顺序返回一份汇总所用的结果。"
+
+#: of q2m3.tcsir.records.collect:3
+msgid "``not_converged`` when the status of a result is not ``converged``."
+msgstr "某个结果的状态不是 ``converged`` 时为 ``not_converged``。"
+
+#: of q2m3.tcsir.records.Batches:1
+msgid "Samples in batches. A batch that is added again counts once."
+msgstr "分批次的样本。重复加入的批次只计一次。"
+
+#: of q2m3.tcsir.records.Batches.add:1
+msgid "Add the samples of one batch."
+msgstr "加入一个批次的样本。"
+
+#: of q2m3.tcsir.records.Batches.add:3
+msgid "Identity of the batch."
+msgstr "批次的标识。"
+
+#: of q2m3.tcsir.records.Batches.add:4
+msgid "Array of numbers. The first axis enumerates the samples."
+msgstr "数值数组。第一个轴枚举样本。"
+
+#: of q2m3.tcsir.records.Batches.add:6
+msgid ""
+"``batch_conflict`` when the same batch has other content. The comparison     includes the dtype, "
+"the shape and every bit. The first content stays."
+msgstr "同一批次有其他内容时为 ``batch_conflict``。比较包括 dtype、形状与每一位。程序保留第一次的内容。"
+
+#: of q2m3.tcsir.records.Batches.add:7
+msgid "``values`` is a scalar, a subclass of an array, or not an array of numbers."
+msgstr "``values`` 是标量或数组的子类，或不是数值数组。"
+
+#: of q2m3.tcsir.Batches.count:1
+msgid "Number of samples."
+msgstr "样本数。"
+
+#: of q2m3.tcsir.Batches.mean:1
+msgid "Mean over all samples, in double precision at least."
+msgstr "全部样本的平均值，至少使用双精度。"
+
+#: of q2m3.tcsir.Batches.mean:3
+msgid "There are no samples."
+msgstr "没有样本。"
+
+#: of q2m3.tcsir.records.Snapshot:1
+msgid "Value at one physical time."
+msgstr "一个物理时间上的值。"
+
+#: of q2m3.tcsir.records.Snapshot:3
+msgid "Identity of the configuration."
+msgstr "构型的标识。"
+
+#: of q2m3.tcsir.records.Snapshot:4
+msgid "Physical time. All snapshots of a sequence use the same unit."
+msgstr "物理时间。一个序列的全部快照使用同一个单位。"
+
+#: of q2m3.tcsir.records.Snapshot:5
+msgid "Any value."
+msgstr "任意值。"
+
+#: of q2m3.tcsir.records.merge_snapshots:1
+msgid "Return the snapshots in the order of physical time. The order of arrival has no effect."
+msgstr "按物理时间的顺序返回快照。到达顺序没有影响。"
+
+#: of q2m3.tcsir.records.merge_snapshots:3
+msgid ""
+"``non_finite`` when a time is NaN or infinite. ``duplicate_key`` when two     snapshots have the "
+"same key. ``duplicate_time`` when two have the same time."
+msgstr "某个时间为 NaN 或无穷大时为 ``non_finite``。两个快照的键相同时为 ``duplicate_key``。两个快照的时间相同时为 ``duplicate_time``。"
+
+#: ../../source/api-reference/tcsir.rst:107
+msgid ""
+"A tensor declares its axes, unit, convention, energy zero and source. ``ENERGY_UNITS`` maps each "
+"energy unit to its value in hartree. Its keys are ``hartree``, ``eV`` and ``cm^-1``."
+msgstr "张量声明它的轴、单位、约定、能量零点与来源。``ENERGY_UNITS`` 给出每个能量单位对应的 hartree 值。它的键为 ``hartree``、``eV`` 与 ``cm^-1``。"
+
+#: of q2m3.tcsir.tensors.Axis:1
+msgid "One axis of a tensor."
+msgstr "张量的一个轴。"
+
+#: of q2m3.tcsir.tensors.Axis:3
+msgid "Set that the positions enumerate, for example ``orbital``."
+msgstr "各位置所枚举的集合，例如 ``orbital``。"
+
+#: of q2m3.tcsir.tensors.Axis:4
+msgid "Number of positions."
+msgstr "位置的数量。"
+
+#: of q2m3.tcsir.tensors.Axis:5
+msgid "Basis of the space."
+msgstr "空间的基。"
+
+#: of q2m3.tcsir.tensors.Axis:6
+msgid "Symmetry or spin sector."
+msgstr "对称性或自旋分区。"
+
+#: of q2m3.tcsir.tensors.Axis:7
+msgid "One distinct label for each position, or empty."
+msgstr "每个位置一个互不相同的标签，或为空。"
+
+#: of q2m3.tcsir.tensors.Axis:9
+msgid "``axis_labels`` when the labels do not name each position once."
+msgstr "标签没有逐一对应每个位置时为 ``axis_labels``。"
+
+#: of q2m3.tcsir.tensors.Axis:10
+msgid "``labels`` is a single string."
+msgstr "``labels`` 是单个字符串。"
+
+#: of q2m3.tcsir.tensors.EnergyZero:1
+msgid "Zero of an energy."
+msgstr "能量的零点。"
+
+#: of q2m3.tcsir.tensors.EnergyZero:3
+msgid ""
+"``reference`` when the zero is known. ``unknown`` when the source declares no zero. "
+"``difference`` when the values do not depend on the zero, for example a coupling."
+msgstr "零点已知时为 ``reference``。来源没有声明零点时为 ``unknown``。数值不依赖零点时为 ``difference``，例如耦合。"
+
+#: of q2m3.tcsir.tensors.EnergyZero:5
+msgid "The reference state, or the reason for the two other kinds."
+msgstr "参考态，或另外两种类型的原因。"
+
+#: of q2m3.tcsir.tensors.EnergyZero:7
+msgid "``missing_zero`` when ``kind`` has another value. ``missing_reason`` when     ``text`` is empty."
+msgstr "``kind`` 为其他值时为 ``missing_zero``。``text`` 为空时为 ``missing_reason``。"
+
+#: of q2m3.tcsir.tensors.Tensor:1
+msgid "An array and its declarations. ``data`` becomes a read-only copy."
+msgstr "数组及其声明。``data`` 成为只读副本。"
+
+#: of q2m3.tcsir.tensors.SourceRecord:6 q2m3.tcsir.tensors.Tensor:3
+msgid "Name of the quantity."
+msgstr "量的名称。"
+
+#: of q2m3.tcsir.tensors.Tensor:4
+msgid "Real or complex numbers."
+msgstr "实数或复数。"
+
+#: of q2m3.tcsir.tensors.Tensor:5
+msgid "One axis for each dimension of ``data``."
+msgstr "``data`` 的每个维度对应一个轴。"
+
+#: of q2m3.tcsir.tensors.Tensor:6
+msgid "A key of ``ENERGY_UNITS``, or ``dimensionless``, ``fs``, ``ps`` or ``e*bohr``."
+msgstr "``ENERGY_UNITS`` 的一个键，或 ``dimensionless``、``fs``、``ps``、``e*bohr`` 之一。"
+
+#: of q2m3.tcsir.tensors.Tensor:7
+msgid "Origin of the values."
+msgstr "数值的来源。"
+
+#: of q2m3.tcsir.tensors.Tensor:8
+msgid "Order of the indices, for example the notation of two-electron integrals."
+msgstr "指标的顺序，例如双电子积分的记法。"
+
+#: of q2m3.tcsir.tensors.Tensor:9
+msgid "Zero of the energy. An energy unit requires it."
+msgstr "能量的零点。使用能量单位时必须给出。"
+
+#: of q2m3.tcsir.tensors.Tensor:10
+msgid "Relation to a full model. A tensor that is not used for a propagation needs none."
+msgstr "与全模型的关系。不用于传播的张量不需要它。"
+
+#: of q2m3.tcsir.tensors.Tensor:12
+msgid ""
+"``shape``, ``non_finite``, ``unknown_unit`` or ``missing_zero``.     ``missing_evidence`` when "
+"``reduction`` belongs to another tensor."
+msgstr ""
+"``shape``、``non_finite``、``unknown_unit`` 或 ``missing_zero``。``reduction`` 属于另一个张量时为 "
+"``missing_evidence``。"
+
+#: of q2m3.tcsir.tensors.Tensor:13
+msgid ""
+"``data`` is a subclass of ``ndarray``, or its dtype is not a boolean, integer,     real or "
+"complex type. Extended precision is not supported."
+msgstr "``data`` 是 ``ndarray`` 的子类，或它的 dtype 不是布尔、整数、实数或复数类型。不支持扩展精度。"
+
+#: of q2m3.tcsir.tensors.check_axes:1
+msgid "Compare two groups of axes in order."
+msgstr "按顺序比较两组轴。"
+
+#: of q2m3.tcsir.tensors.check_axes:3
+msgid "Axes to check."
+msgstr "待检查的轴。"
+
+#: of q2m3.tcsir.tensors.check_axes:4
+msgid "Expected axes."
+msgstr "期望的轴。"
+
+#: of q2m3.tcsir.tensors.check_axes:6
+msgid ""
+"``shape`` when the number of axes differs. Otherwise the code names the first     field that "
+"differs: ``axis_space``, ``axis_sector``, ``axis_basis``, ``axis_size`` or     ``axis_labels``."
+msgstr ""
+"轴的数量不同时为 ``shape``。否则，代码指出第一个不同的字段：``axis_space``、``axis_sector``、``axis_basis``、``axis_size`` 或 "
+"``axis_labels``。"
+
+#: of q2m3.tcsir.tensors.contract:1
+msgid "Sum the products of equal positions over all axes. No factor is conjugated."
+msgstr "在全部轴上，对相同位置的乘积求和。不对任何因子取共轭。"
+
+#: of q2m3.tcsir.tensors.contract:3
+msgid "Tensor in ``unit``, for example integrals."
+msgstr "以 ``unit`` 为单位的张量，例如积分。"
+
+#: of q2m3.tcsir.tensors.contract:4
+msgid "Dimensionless tensor with the same axes and convention."
+msgstr "轴与约定都相同的无量纲张量。"
+
+#: of q2m3.tcsir.tensors.contract:5
+msgid "Unit that the caller expects of ``coefficient``. There is no conversion."
+msgstr "调用方期望 ``coefficient`` 具有的单位。程序不做换算。"
+
+#: of q2m3.tcsir.tensors.contract:6
+msgid "Name of the result."
+msgstr "结果的名称。"
+
+#: of q2m3.tcsir.tensors.contract:8
+msgid "A tensor without axes. It has the unit, the energy zero and the source of ``coefficient``."
+msgstr "没有轴的张量。它的单位、能量零点与来源和 ``coefficient`` 相同。"
+
+#: of q2m3.tcsir.tensors.contract:10
+msgid ""
+"The code of ``check_axes``, ``convention`` or ``unit`` when the declarations do     not match. "
+"``non_finite`` when the sum overflows."
+msgstr "声明不一致时，为 ``check_axes`` 的代码、``convention`` 或 ``unit``。求和溢出时为 ``non_finite``。"
+
+#: of q2m3.tcsir.tensors.absolute_energies:1
+msgid "Return the data for a use that depends on the energy zero, for example a controlled phase."
+msgstr "为依赖能量零点的用途返回数据，例如受控相位。"
+
+#: of q2m3.tcsir.tensors.absolute_energies:3
+msgid "Tensor with a known energy zero."
+msgstr "能量零点已知的张量。"
+
+#: of q2m3.tcsir.tensors.absolute_energies:5
+msgid "The read-only data in the unit of the tensor."
+msgstr "以张量的单位表示的只读数据。"
+
+#: of q2m3.tcsir.tensors.absolute_energies:7
+msgid "``unknown_zero`` when the zero is not of kind ``reference``."
+msgstr "零点不是 ``reference`` 类型时为 ``unknown_zero``。"
+
+#: of q2m3.tcsir.tensors.array_id:1
+msgid "Return the SHA-256 identity of the shape and the numbers of an array."
+msgstr "返回数组的形状与数值的 SHA-256 标识。"
+
+#: of q2m3.tcsir.tensors.array_id:3
+msgid ""
+"Memory layout, byte order, precision and negative zeros have no effect. Integers, real numbers "
+"and complex numbers have different identities."
+msgstr "内存布局、字节序、精度与负零没有影响。整数、实数与复数的标识不同。"
+
+#: of q2m3.tcsir.tensors.array_id:6
+msgid "Boolean, integer, real or complex array."
+msgstr "布尔、整数、实数或复数数组。"
+
+#: of q2m3.tcsir.tensors.array_id:10
+msgid "``values`` is not a plain array, has another dtype, or has an integer beyond     int64."
+msgstr "``values`` 不是普通数组，或 dtype 为其他类型，或含有超出 int64 的整数。"
+
+#: of q2m3.tcsir.tensors.tensor_id:1
+msgid "Return the identity of the values and of the declarations that give them a meaning."
+msgstr "返回数值以及赋予数值含义的声明的标识。"
+
+#: of q2m3.tcsir.tensors.tensor_id:3
+msgid "The source text and the reduction of the tensor have no effect."
+msgstr "张量的来源文字与约化声明没有影响。"
+
+#: of q2m3.tcsir.tensors.tensor_id:5
+msgid "64 hexadecimal digits. Each call reads the data again."
+msgstr "64 个十六进制数字。每次调用都重新读取数据。"
+
+#: of q2m3.tcsir.tensors.SourceRecord.of:7 q2m3.tcsir.tensors.check_source:10
+#: q2m3.tcsir.tensors.tensor_id:7
+msgid "The data has an integer beyond int64."
+msgstr "数据含有超出 int64 的整数。"
+
+#: of q2m3.tcsir.tensors.SourceRecord:1
+msgid "Registered declarations of a source and the identity of its values."
+msgstr "来源的已登记声明，以及其数值的标识。"
+
+#: of q2m3.tcsir.tensors.SourceRecord:3
+msgid ""
+"Make it from a separate reading of the source, before any import. A record that ``of`` makes from"
+" the imported tensor cannot find a mistake of the import."
+msgstr "请在任何导入之前，由对来源单独的一次读取建立它。如果用 ``of`` 从导入的张量建立记录，该记录不能发现导入的错误。"
+
+#: of q2m3.tcsir.tensors.SourceRecord:7
+msgid "Axes with the labels of the source."
+msgstr "带有来源标签的轴。"
+
+#: of q2m3.tcsir.tensors.SourceRecord:8
+msgid "Unit of the source, without a conversion."
+msgstr "来源的单位，不做换算。"
+
+#: of q2m3.tcsir.tensors.SourceRecord:9
+msgid "Order of the indices."
+msgstr "指标的顺序。"
+
+#: of q2m3.tcsir.tensors.SourceRecord:10
+msgid "Zero of the energy."
+msgstr "能量的零点。"
+
+#: of q2m3.tcsir.tensors.SourceRecord:11
+msgid "``array_id`` of the values."
+msgstr "数值的 ``array_id``。"
+
+#: of q2m3.tcsir.tensors.SourceRecord:12
+msgid ""
+"``kind``, ``model``, ``projection``, ``tolerance`` and ``unit`` of the reduction, or None. The "
+"leakage is not registered, because its last digits depend on the computer."
+msgstr "约化声明的 ``kind``、``model``、``projection``、``tolerance`` 与 ``unit``，或 None。登记不含泄漏，因为它的末几位数字取决于计算机。"
+
+#: of q2m3.tcsir.tensors.SourceRecord.of:1
+msgid "Return the record of a tensor."
+msgstr "返回一个张量的记录。"
+
+#: of q2m3.tcsir.tensors.SourceRecord.of:3
+msgid "Its source text has no effect."
+msgstr "它的来源文字没有影响。"
+
+#: of q2m3.tcsir.tensors.SourceRecord.of:5
+msgid "The declarations and the identity of the values."
+msgstr "声明与数值的标识。"
+
+#: of q2m3.tcsir.tensors.check_source:1
+msgid "Compare a tensor with the registration of its source."
+msgstr "把张量与其来源的登记进行比较。"
+
+#: of q2m3.tcsir.tensors.check_source:3
+msgid ""
+"The order is: axes, unit, convention, quantity, energy zero, reduction, values. This check finds "
+"values at a wrong position. It cannot find an error of the source."
+msgstr "比较顺序为：轴、单位、约定、量、能量零点、约化声明、数值。该检查能发现位置错误的数值。它不能发现来源本身的错误。"
+
+#: of q2m3.tcsir.tensors.check_source:6
+msgid "Tensor in the unit of the source."
+msgstr "以来源的单位表示的张量。"
+
+#: of q2m3.tcsir.tensors.check_source:7
+msgid "Registration from a separate reading."
+msgstr "由单独的一次读取得到的登记。"
+
+#: of q2m3.tcsir.tensors.check_source:9
+msgid ""
+"The first difference: the code of ``check_axes``, ``unit``, ``convention``, or     "
+"``source_mismatch`` for the others."
+msgstr "第一处差异：``check_axes`` 的代码、``unit``、``convention``，其他差异为 ``source_mismatch``。"
+
+#: of q2m3.tcsir.tensors.write_tensor:1
+msgid "Write a tensor and all its declarations to one sealed file. An existing file is replaced."
+msgstr "把张量及其全部声明写入一个封装文件。已有的文件会被替换。"
+
+#: of q2m3.tcsir.tensors.write_tensor:3
+msgid "File to write. Its directory must exist."
+msgstr "要写入的文件。它的目录必须存在。"
+
+#: of q2m3.tcsir.tensors.write_tensor:4
+msgid "Tensor to write."
+msgstr "要写入的张量。"
+
+#: of q2m3.tcsir.sealed.write_sealed:11 q2m3.tcsir.tensors.write_tensor:6
+msgid "The file cannot be written. An existing file does not change."
+msgstr "无法写入文件。已有的文件不改变。"
+
+#: of q2m3.tcsir.tensors.write_tensor:7
+msgid "A declaration contains a value that is not JSON, for example a NumPy integer."
+msgstr "某个声明含有不属于 JSON 的值，例如 NumPy 整数。"
+
+#: of q2m3.tcsir.tensors.read_tensor:1
+msgid "Read a file of ``write_tensor``. All checks of the records run again."
+msgstr "读取 ``write_tensor`` 写出的文件。记录的全部检查会再次运行。"
+
+#: of q2m3.tcsir.tensors.read_tensor:3
+msgid "File to read."
+msgstr "要读取的文件。"
+
+#: of q2m3.tcsir.tensors.read_tensor:5
+msgid "The tensor with the same numbers, dtype and declarations."
+msgstr "数值、dtype 与声明都相同的张量。"
+
+#: of q2m3.tcsir.tensors.read_tensor:7
+msgid ""
+"``corrupt`` or ``unknown_version`` as in ``read_sealed``. ``missing_field`` when     the file "
+"lacks the data or a declaration. The code of ``Tensor`` or another record when     the content is"
+" not valid, for example ``missing_evidence``."
+msgstr ""
+"含义同 ``read_sealed`` 的 ``corrupt`` 或 ``unknown_version``。文件缺少数据或某个声明时为 ``missing_field``。内容无效时，为 "
+"``Tensor`` 或其他记录的代码，例如 ``missing_evidence``。"
+
+#: of q2m3.tcsir.sealed.read_sealed:9 q2m3.tcsir.tensors.read_tensor:8
+msgid "The file cannot be opened."
+msgstr "无法打开文件。"
+
+#: ../../source/api-reference/tcsir.rst:140
+msgid "Closure Declarations"
+msgstr "封闭性声明"
+
+#: ../../source/api-reference/tcsir.rst:142
+msgid "The leakage norm is not an error bound of a population."
+msgstr "泄漏范数不是布居的误差界。"
+
+#: of q2m3.tcsir.tensors.Reduction:1
+msgid "Relation of a reduced operator to a full model."
+msgstr "约化算符与全模型的关系。"
+
+#: of q2m3.tcsir.tensors.Reduction:3
+msgid ""
+"Only ``check_closure`` finds the evidence for ``closed`` and ``leaky``. This record checks that "
+"the evidence is complete and consistent. It cannot check that somebody did the calculation."
+msgstr "只有 ``check_closure`` 能得出 ``closed`` 与 ``leaky`` 的证据。本记录检查证据是否完整一致。它不能检查是否有人做过该计算。"
+
+#: of q2m3.tcsir.tensors.Reduction:6
+msgid ""
+"``closed`` when the full operator does not lead out of the selected states, within the tolerance."
+" ``leaky`` when it does. ``unknown`` when nobody checked it."
+msgstr "在容差之内，全算符不离开所选的态时为 ``closed``。离开时为 ``leaky``。没有人检查过时为 ``unknown``。"
+
+#: of q2m3.tcsir.tensors.Reduction:8
+msgid "Why there was no check. ``unknown`` requires it."
+msgstr "没有做检查的原因。``unknown`` 必须给出它。"
+
+#: of q2m3.tcsir.tensors.Reduction:9
+msgid ""
+"2-norm of the part that leads out of the selected states. It is not an error bound of a "
+"population."
+msgstr "离开所选态的部分的 2-范数。它不是布居的误差界。"
+
+#: of q2m3.tcsir.tensors.Reduction:11
+msgid "Absolute limit of the leakage."
+msgstr "泄漏的绝对限值。"
+
+#: of q2m3.tcsir.tensors.Reduction:12
+msgid "Energy unit of ``leakage`` and ``tolerance``."
+msgstr "``leakage`` 与 ``tolerance`` 的能量单位。"
+
+#: of q2m3.tcsir.tensors.Reduction:13
+msgid "Identity of the full operator."
+msgstr "全算符的标识。"
+
+#: of q2m3.tcsir.tensors.Reduction:14
+msgid "Identity of the projection basis."
+msgstr "投影基的标识。"
+
+#: of q2m3.tcsir.tensors.Reduction:15
+msgid "Identity of the operator that was checked. The declaration of a sequence has none."
+msgstr "被检查的算符的标识。序列的声明没有该标识。"
+
+#: of q2m3.tcsir.tensors.Reduction:17
+msgid ""
+"``missing_reduction`` when ``kind`` has another value. ``missing_reason`` when     an ``unknown``"
+" reduction has no reason. ``missing_evidence`` when an ``unknown``     reduction has evidence, or"
+" when the evidence of another kind is incomplete or     contradicts it."
+msgstr ""
+"``kind`` 为其他值时为 ``missing_reduction``。``unknown`` 约化声明没有原因时为 ``missing_reason``。下列情况为 "
+"``missing_evidence``：``unknown`` 约化声明带有证据，或其他种类的证据不完整，或证据与种类矛盾。"
+
+#: of q2m3.tcsir.reductions.check_closure:1
+msgid "Check whether a reduced operator is the full operator on a closed set of states."
+msgstr "检查约化算符是否为全算符在一组封闭的态上的形式。"
+
+#: of q2m3.tcsir.reductions.check_closure:3
+msgid ""
+"With the full operator Q and the selected states V, the reduced operator must be V†QV. The "
+"leakage is the 2-norm of QV - V(V†QV). It is not an error bound of a population."
+msgstr "对于全算符 Q 与所选的态 V，约化算符必须为 V†QV。泄漏是 QV - V(V†QV) 的 2-范数。它不是布居的误差界。"
+
+#: of q2m3.tcsir.reductions.check_closure:6
+msgid "Hermitian operator Q of the full model, in an energy unit."
+msgstr "全模型的厄米算符 Q，使用能量单位。"
+
+#: of q2m3.tcsir.reductions.check_closure:7
+msgid ""
+"Matrix V with one selected state in each column. Its axes are the ket axis of ``full`` and the "
+"ket axis of ``reduced``."
+msgstr "矩阵 V，每列为一个所选的态。它的轴为 ``full`` 的 ket 轴与 ``reduced`` 的 ket 轴。"
+
+#: of q2m3.tcsir.reductions.check_closure:9
+msgid "Operator on the selected states, in the unit of ``full``."
+msgstr "所选态上的算符，单位与 ``full`` 相同。"
+
+#: of q2m3.tcsir.reductions.check_closure:10
+msgid "Absolute limit of the leakage and of each element of ``reduced`` - V†QV, in the unit of ``full``."
+msgstr "泄漏与 ``reduced`` - V†QV 每个元素的绝对限值，单位与 ``full`` 相同。"
+
+#: of q2m3.tcsir.reductions.check_closure:13
+msgid ""
+"``reduced`` with a new reduction. The reduction is ``closed`` when the leakage is within the "
+"tolerance, otherwise ``leaky``."
+msgstr "带有新约化声明的 ``reduced``。泄漏在容差之内时，约化声明为 ``closed``，否则为 ``leaky``。"
+
+#: of q2m3.tcsir.reductions.check_closure:16
+msgid ""
+"The first of these checks that fails. ``non_finite`` for the tolerance. The code     of "
+"``check_axes`` or ``unit`` for the declarations. The bra axis and the ket axis of an     operator"
+" can have different basis names only. ``invalid_projection`` when V has no     column, an element"
+" of V†V - 1 exceeds 1e-10, or an element of Q - Q† exceeds 1e-6 cm^-1.     ``source_mismatch`` "
+"when ``reduced`` is not V†QV."
+msgstr ""
+"下列检查中第一个失败的检查。容差的检查为 ``non_finite``。声明的检查为 ``check_axes`` 的代码或 ``unit``。算符的 bra 轴与 ket "
+"轴只可以有不同的基名称。V 没有列、V†V - 1 的某个元素超过 1e-10，或 Q - Q† 的某个元素超过 1e-6 cm^-1 时为 "
+"``invalid_projection``。``reduced`` 不等于 V†QV 时为 ``source_mismatch``。"
+
+#: of q2m3.tcsir.reductions.merge_reductions:1
+msgid "Return the reduction of a sequence of operators."
+msgstr "返回算符序列的约化声明。"
+
+#: of q2m3.tcsir.reductions.merge_reductions:3
+msgid "Reduction of each operator, in the order of time."
+msgstr "每个算符的约化声明，按时间顺序排列。"
+
+#: of q2m3.tcsir.reductions.merge_reductions:5
+msgid ""
+"``unknown`` when a part is ``unknown`` or the parts use different projection bases. Otherwise "
+"``leaky`` when a part is ``leaky``, and ``closed`` when all parts are ``closed``. The leakage is "
+"the largest one. The tolerance is the largest one of a ``closed`` sequence and the smallest one "
+"of a ``leaky`` sequence. There is no ``matrix``, so the result does not fit a tensor."
+msgstr ""
+"某个部分为 ``unknown``，或各部分使用不同的投影基时为 ``unknown``。否则，某个部分为 ``leaky`` 时为 ``leaky``，全部部分为 ``closed`` 时为 "
+"``closed``。泄漏取最大值。``closed`` 序列的容差取最大值，``leaky`` 序列的容差取最小值。结果没有 ``matrix``，所以它不适用于张量。"
+
+#: of q2m3.tcsir.reductions.merge_reductions:11
+msgid "``missing_reduction`` when there are no parts. ``unit`` when the parts have     different units."
+msgstr "没有任何部分时为 ``missing_reduction``。各部分的单位不同时为 ``unit``。"
+
+#: ../../source/api-reference/tcsir.rst:152
+msgid "Recipes and Sealed Files"
+msgstr "配方与封装文件"
+
+#: of q2m3.tcsir.recipes.canonical:1
+msgid "Return the JSON value that defines equality of two recipes."
+msgstr "返回定义两个配方是否相等的 JSON 值。"
+
+#: of q2m3.tcsir.recipes.canonical:3
+msgid ""
+"A whole float below 2**53 becomes an integer, and a negative zero becomes zero. An array becomes "
+"nested lists. Mapping keys become sorted strings. A dataclass becomes a mapping of its fields and"
+" its class name under ``record``."
+msgstr "小于 2**53 的整值浮点数变为整数，负零变为零。数组变为嵌套列表。映射的键变为排序后的字符串。数据类变为由其字段构成的映射，类名在 ``record`` 之下。"
+
+#: of q2m3.tcsir.recipes.canonical:7
+msgid "Recipe of numbers, strings, None, sequences, mappings, arrays and dataclasses."
+msgstr "由数、字符串、None、序列、映射、数组与数据类构成的配方。"
+
+#: of q2m3.tcsir.recipes.canonical:8
+msgid "Fields that do not change a result, by dataclass name. All other fields are included."
+msgstr "不改变结果的字段，按数据类名称给出。其他全部字段都包含在内。"
+
+#: of q2m3.tcsir.recipes.canonical:10
+msgid "A value that ``json.dumps`` accepts."
+msgstr "``json.dumps`` 接受的值。"
+
+#: of q2m3.tcsir.recipes.canonical:12 q2m3.tcsir.recipes.recipe_id:9 q2m3.tcsir.recipes.typed:11
+msgid "``non_finite`` when a number is NaN or infinite."
+msgstr "某个数为 NaN 或无穷大时为 ``non_finite``。"
+
+#: of q2m3.tcsir.recipes.canonical:13
+msgid ""
+"The recipe contains another type, two mapping keys are the same string, a     dataclass has a "
+"field with the name ``record``, or the omitted fields of a dataclass in     the recipe are a "
+"single string."
+msgstr "配方含有其他类型时，以及映射的两个键是同一个字符串时抛出。数据类有名称为 ``record`` 的字段时，也抛出。配方中某个数据类的省略字段是单个字符串时，也抛出。"
+
+#: of q2m3.tcsir.recipes.typed:1
+msgid "Return a JSON value that keeps what a function can observe in ``value``."
+msgstr "返回一个 JSON 值，它保留函数能在 ``value`` 中观察到的内容。"
+
+#: of q2m3.tcsir.recipes.typed:3
+msgid ""
+"It keeps the type of each number and container, negative zeros, the order and the key types of a "
+"mapping, the dtype, shape and bytes of an array, and the module and name of a dataclass. The "
+"memory layout of an array has no effect."
+msgstr "它保留每个数与容器的类型，以及负零。它保留映射的顺序与键类型。它保留数组的 dtype、形状与字节，以及数据类的模块与名称。数组的内存布局没有影响。"
+
+#: of q2m3.tcsir.recipes.typed:7
+msgid "Value that is given to a user function."
+msgstr "传给用户函数的值。"
+
+#: of q2m3.tcsir.recipes.typed:9
+msgid "A value that ``json.dumps`` accepts and that ``canonical`` does not change."
+msgstr "``json.dumps`` 接受且 ``canonical`` 不会改变的值。"
+
+#: of q2m3.tcsir.recipes.typed:12
+msgid ""
+"The value contains another type. A subclass of a supported number, container or     array is "
+"another type, because it can hold content that this form does not show."
+msgstr "该值含有其他类型。受支持的数、容器或数组的子类属于其他类型，因为它可以含有本形式不显示的内容。"
+
+#: of q2m3.tcsir.recipes.recipe_id:1
+msgid "Return the SHA-256 identity of a recipe."
+msgstr "返回配方的 SHA-256 标识。"
+
+#: of q2m3.tcsir.recipes.recipe_id:3
+msgid ""
+"One of ``problem``, ``request``, ``task``, ``function``, ``needs``, ``tensor`` and ``models``. "
+"Equal recipes of two kinds have different identities."
+msgstr ""
+"``problem``、``request``、``task``、``function``、``needs``、``tensor`` 与 ``models`` "
+"之一。两个种类的相等配方有不同的标识。"
+
+#: of q2m3.tcsir.recipes.recipe_id:5
+msgid "Any value that ``canonical`` accepts."
+msgstr "``canonical`` 接受的任意值。"
+
+#: of q2m3.tcsir.recipes.recipe_id:10
+msgid "The recipe contains an unsupported type."
+msgstr "配方含有不支持的类型。"
+
+#: of q2m3.tcsir.recipes.recipe_id:11
+msgid "``kind`` is unknown."
+msgstr "``kind`` 未知。"
+
+#: of q2m3.tcsir.sealed.write_sealed:1
+msgid "Write a sealed file in one step. Other processes see the old file or the complete new one."
+msgstr "一次性写入封装文件。其他进程看到旧文件，或完整的新文件。"
+
+#: of q2m3.tcsir.sealed.write_sealed:3
+msgid "File to write. Its directory must exist and must support hard links for ``exclusive``."
+msgstr "要写入的文件。它的目录必须存在。使用 ``exclusive`` 时，该目录必须支持硬链接。"
+
+#: of q2m3.tcsir.sealed.write_sealed:4
+msgid "Version of the content, one line of text."
+msgstr "内容的版本，一行文字。"
+
+#: of q2m3.tcsir.sealed.write_sealed:5
+msgid "Declaration that ``json.dumps`` accepts. JSON changes tuples to lists and keys to strings."
+msgstr "``json.dumps`` 接受的声明。JSON 把元组变为列表，把键变为字符串。"
+
+#: of q2m3.tcsir.sealed.write_sealed:7
+msgid "Arrays by name."
+msgstr "按名称给出的数组。"
+
+#: of q2m3.tcsir.sealed.write_sealed:8
+msgid "Keep an existing file and raise an error."
+msgstr "保留已有的文件，并抛出错误。"
+
+#: of q2m3.tcsir.sealed.write_sealed:10
+msgid "``exclusive`` is set and the file exists."
+msgstr "设置了 ``exclusive``，而文件已存在。"
+
+#: of q2m3.tcsir.sealed.write_sealed:12
+msgid ""
+"An array contains objects, is a subclass or has a dtype that npy cannot store.     ``meta`` "
+"contains a value that is not JSON."
+msgstr "某个数组含有对象，或是子类，或它的 dtype 不能存为 npy。``meta`` 含有不属于 JSON 的值。"
+
+#: of q2m3.tcsir.sealed.read_sealed:1
+msgid "Read a sealed file. The checks run in this order: digest, version, content."
+msgstr "读取封装文件。检查按此顺序运行：摘要、版本、内容。"
+
+#: of q2m3.tcsir.sealed.read_sealed:3
+msgid "File that ``write_sealed`` wrote."
+msgstr "``write_sealed`` 写出的文件。"
+
+#: of q2m3.tcsir.sealed.read_sealed:4
+msgid "Version that the caller can read."
+msgstr "调用方能读取的版本。"
+
+#: of q2m3.tcsir.sealed.read_sealed:6
+msgid "The declaration and the arrays by name."
+msgstr "声明与按名称给出的数组。"
+
+#: of q2m3.tcsir.sealed.read_sealed:8
+msgid ""
+"``corrupt`` when the digest does not match or the content cannot be read.     ``unknown_version``"
+" when the file has another version."
+msgstr "摘要不符，或无法读取内容时为 ``corrupt``。文件为其他版本时为 ``unknown_version``。"
+
+#~ msgid ""
+#~ "Pairs of an upstream task and the names of "
+#~ "the quantities that are read from it. Their "
+#~ "order is the order of ``inputs``."
+#~ msgstr "由上游任务与从中读取的量的名称组成的对。它们的顺序就是 ``inputs`` 的顺序。"
+
+#~ msgid ""
+#~ "``compute`` is not a plain function, ``typed`` "
+#~ "rejects ``config`` or a default     value, or the"
+#~ " names of the quantities are a single string. "
+#~ "A ``MappingProxyType`` in     ``config`` has no deep "
+#~ "copy. Convert it to a ``dict`` first."
+#~ msgstr ""
+#~ "``compute`` 不是普通函数时抛出。``typed`` 拒绝 ``config`` "
+#~ "或某个默认值时，以及量的名称是单个字符串时，也抛出。``config`` 中的 ``MappingProxyType`` 没有深拷贝。请先把它转换为"
+#~ " ``dict``。"
+
+#~ msgid "Identity of the software that calculates the steps."
+#~ msgstr "计算步骤的软件的标识。"
+
+#~ msgid ""
+#~ "A codec for each value that the program gets"
+#~ " from ``prepare``. Its ``decode`` also receives the "
+#~ "``context``."
+#~ msgstr "程序用 ``prepare`` 取得的每个值的编解码器。它的 ``decode`` 还接收 ``context``。"
+
+#~ msgid "Text for the reader."
+#~ msgstr "给读者的文字。"
+
+#~ msgid ""
+#~ "Input of the first step: arrays of numbers by"
+#~ " name. It must hold everything that changes "
+#~ "between steps. The functions receive a read-only "
+#~ "copy."
+#~ msgstr "第一个步骤的输入：按名称给出的数值数组。它必须包含步骤之间改变的全部内容。各函数收到只读副本。"
+
+#~ msgid ""
+#~ "The execution has ended or is closed, or a "
+#~ "value of ``prepared`` was not     saved with "
+#~ "``prepare`` before the first step."
+#~ msgstr "执行已结束或已关闭，或 ``prepared`` 中的某个值没有在第一个步骤之前用 ``prepare`` 保存。"
+
+#~ msgid ""
+#~ "The execution is closed or has another terminal "
+#~ "status, or it has no step     and ``status`` "
+#~ "is ``converged``."
+#~ msgstr "执行已关闭，或已有另一个终止状态，或没有步骤而 ``status`` 为 ``converged``。"
+
+#~ msgid "Number of the process that calculated the step, from 0."
+#~ msgstr "计算该步骤的进程的编号，从 0 开始。"
+
+#~ msgid ""
+#~ "The first of these checks that fails. ``non_finite``"
+#~ " for the tolerance. The code     of ``check_axes`` "
+#~ "or ``unit`` for the declarations. The bra axis "
+#~ "and the ket axis of an     operator can have"
+#~ " different basis names only. ``invalid_projection`` when "
+#~ "an element of     V†V - 1 exceeds 1e-10, or"
+#~ " an element of Q - Q† exceeds 1e-6 cm^-1."
+#~ " ``source_mismatch``     when ``reduced`` is not V†QV."
+#~ msgstr ""
+#~ "下列检查中第一个失败的检查。容差的检查为 ``non_finite``。声明的检查为 ``check_axes`` 的代码或 "
+#~ "``unit``。算符的 bra 轴与 ket 轴只可以有不同的基名称。V†V - 1 的某个元素超过"
+#~ " 1e-10，或 Q - Q† 的某个元素超过 1e-6 cm^-1 时为 "
+#~ "``invalid_projection``。``reduced`` 不等于 V†QV 时为 ``source_mismatch``。"
+
+#~ msgid "The recipe contains another type, or two mapping keys are the same string."
+#~ msgstr "配方含有其他类型，或映射的两个键是同一个字符串。"
+
+#~ msgid ""
+#~ "``q2m3.tcsir`` holds the records and the executor of"
+#~ " resumable calculations. It depends only on the "
+#~ "standard library and NumPy. It needs no optional "
+#~ "extra. Directory checkpoints need a POSIX system."
+#~ msgstr "``q2m3.tcsir`` 含有可恢复计算的记录与执行器。它只依赖标准库与 NumPy。它不需要可选 extra。目录检查点需要 POSIX 系统。"

@@ -712,7 +712,8 @@ def execution_scope(subject: Any, max_steps_error: type[Exception]) -> Iterator[
         max_steps_error: Exception that the program raises at its step limit.
 
     Raises:
-        RuntimeError: The program ended normally without a step, and the execution is on disk.
+        RuntimeError: The program ended normally while a stage of the execution is running, or
+            without a step when the execution is on disk.
         TcsirError: ``state_mismatch`` when the program ended before it used all saved steps.
         OSError: The status of a normal end cannot be written.
     """

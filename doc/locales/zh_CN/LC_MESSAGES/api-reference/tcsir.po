@@ -778,8 +778,10 @@ msgid "Exception that the program raises at its step limit."
 msgstr "程序达到步骤上限时抛出的异常。"
 
 #: of q2m3.tcsir.execution.execution_scope:11
-msgid "The program ended normally without a step, and the execution is on disk."
-msgstr "程序正常结束而没有步骤，并且执行在磁盘上。"
+msgid ""
+"The program ended normally while a stage of the execution is running, or     without a step when "
+"the execution is on disk."
+msgstr "程序正常结束，而执行的一个阶段正在运行时抛出。执行在磁盘上，而程序正常结束时没有步骤，也抛出。"
 
 #: of q2m3.tcsir.execution.execution_scope:12
 msgid "``state_mismatch`` when the program ended before it used all saved steps."

@@ -970,6 +970,76 @@ def test_scope_inside_a_stage_cannot_end_the_execution(tmp_path, place):
     assert summary(execution.stages) == [("outer", 2, "failed")]
 
 
+# Its first line is the answer to a call that another thread makes during a stage. Its second line
+# is the end of the execution.
+OTHER_THREAD = r"""
+import json, sys, threading
+folder, root, source, call = sys.argv[1:]
+sys.path.insert(0, folder)
+import execution_worker as worker
+import numpy as np
+from q2m3.tcsir import Execution
+
+execution = worker.open_execution(root, prepared=None) if root else Execution()
+main, calls = threading.get_ident(), []
+
+def attempt():
+    try:
+        execution.finish("converged") if call == "finish" else stage("inner")
+        answer = ["accepted"]
+    except Exception as error:
+        answer = [type(error).__name__, str(error)]
+    print(json.dumps([*answer, threading.get_ident() != main]), flush=True)
+
+def wrap(name, function):
+    def wrapped(*arguments):
+        calls.append(name)
+        if name == source and calls.count(name) == 2:
+            thread = threading.Thread(target=attempt)
+            thread.start()
+            thread.join()
+        return function(*arguments)
+    return wrapped
+
+def stage(label):
+    state = {"x": np.ones(2), "seeds": np.array([1])}
+    step, stop = wrap("step", worker.calculate), wrap("stop", lambda steps: len(steps) == 3)
+    execution.iterate(label, state, step, worker.advance, stop, 9)
+
+stage("outer")
+execution.finish("converged")
+execution.close()
+stages = [[s.label, len(s.steps), s.status] for s in execution.stages]
+print(json.dumps([execution.status, stages]))
+"""
+
+
+@pytest.mark.parametrize(
+    "call, text", [("finish", "end the execution"), ("iterate", "start another stage")]
+)
+@pytest.mark.parametrize("source", ["step", "stop"])
+@pytest.mark.parametrize("place", ["memory", "disk"])
+def test_call_from_another_thread_is_rejected(tmp_path, place, source, call, text):
+    """A function can wait for a thread that uses the same execution."""
+    root = tmp_path / "run"
+    options = [
+        str(Path(worker.__file__).parent),
+        str(root) if place == "disk" else "",
+        source,
+        call,
+    ]
+    done = subprocess.run(
+        [sys.executable, "-c", OTHER_THREAD, *options], capture_output=True, text=True, timeout=120
+    )
+    lines = [json.loads(line) for line in done.stdout.splitlines()]
+    message = f"A function of a running stage cannot {text}."
+    assert lines[:1] == [["RuntimeError", message, True]], done.stderr
+    assert done.returncode == 0, done.stderr
+    assert lines[1:] == [["converged", [["outer", 3, "converged"]]]]
+    if place == "disk":
+        assert recorded(root) == ("converged", None, [("outer", 3, "converged")])
+
+
 STAGE_ENDS = {  # end of the first stage: its error, and the stages in the record
     "normal": (None, [("outer", 3, "converged")]),
     "error": (ArithmeticError(), [("outer", 1, "failed")]),
@@ -1592,6 +1662,33 @@ def test_failed_status_write_is_noted(tmp_path, monkeypatch, error):
     assert run.execution.status is None
     assert recorded(tmp_path)[0] is None
     assert run_on_disk(tmp_path).calculated == 0
+
+
+def test_finish_after_a_failed_write_at_the_end_of_a_stage(tmp_path, monkeypatch):
+    """The stage is over when the program receives the error, so the program can record its end."""
+
+    def end_of_stage(path, meta):  # the record of an ended stage, before the end of the execution
+        return path.name == HEAD and meta["status"] is None and meta["stages"][-1:] == [ended]
+
+    ended, stages = {"label": "outer", "steps": 3, "status": "converged"}, [
+        ("outer", 3, "converged")
+    ]
+    execution = new_execution("disk", tmp_path)
+    with monkeypatch.context() as patch:
+        failing_writes(patch, end_of_stage)
+        with pytest.raises(OSError, match="No space left"):
+            staged(execution)
+        assert (execution.status, recorded(tmp_path)) == (None, (None, None, []))
+        execution.finish("failed", "no space")
+    execution.close()
+    assert (execution.status, execution.detail) == ("failed", "no space")
+    assert summary(execution.stages) == stages
+    assert recorded(tmp_path) == ("failed", "no space", stages)
+    again = new_execution("disk", tmp_path)
+    staged(again)
+    again.finish("converged")
+    again.close()
+    assert (again.replayed, recorded(tmp_path)) == (3, ("converged", None, stages))
 
 
 def test_root_is_fixed_at_open(tmp_path, monkeypatch):

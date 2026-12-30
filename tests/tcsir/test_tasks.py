@@ -18,6 +18,7 @@ import threading
 from collections import Counter
 from dataclasses import FrozenInstanceError, fields
 from enum import StrEnum
+from itertools import permutations
 from pathlib import Path
 from types import CodeType, MappingProxyType
 
@@ -1099,6 +1100,26 @@ def test_order_of_the_names_does_not_change_the_input():
     for store in (TaskStore, lambda: shared):  # calculated again, and reused
         assert [store().run(target, ("d",))["d"] for target in targets] == [-1.0, -1.0]
     assert shared.computed == {"pair": 1, "difference": 1}
+
+
+def test_order_of_three_names_does_not_change_the_input():
+    """Three names have orders that an exchange of two names does not give."""
+
+    def triple(config, needs):
+        return Result("triple", "converged", {"z": 3, "x": 1, "y": 2})
+
+    def digits(config, needs, triple):
+        a, b, c = triple.values.values()
+        return Result("digits", "converged", {"d": 100 * a + 10 * b + c})
+
+    source, shared = Task("triple", "m", "1", 0, triple), TaskStore()
+    targets = [
+        Task("digits", "m", "1", 0, digits, ((source, names),)) for names in permutations("xyz")
+    ]
+    assert len(targets) == 6 and len({target.id for target in targets}) == 1
+    for store in (TaskStore, lambda: shared):  # calculated again, and reused
+        assert [store().run(target, ("d",))["d"] for target in targets] == [123] * 6
+    assert shared.computed == {"triple": 1, "digits": 1}
 
 
 def test_function_receives_only_what_the_task_declares():

@@ -429,28 +429,33 @@ He LOCAL-GTH
 # PySCF looks for a title before each element when it reads the file of an alias.
 HELIUM_TITLE = HELIUM.replace('BASIS "ao basis" PRINT', "#BASIS SET: (3s) -> [1s]")
 ALIASES = {"USER_BASIS_ALIAS": HELIUM_TITLE, "USER_GTH_ALIAS": HELIUM_CP2K}
+ALIAS_FORMS = ["mybasis", "My-Basis", " my_ba sis", "uncmybasis", "UNC-My-Basis", "mybasis@1s"]
+ALIAS_CASES = [(form, name, "mybasis") for form in ALIAS_FORMS for name in ALIASES]
+# PySCF looks in this table before its own GTH table, so the file replaces a basis of PySCF.
+ALIAS_CASES.append(("gth-szv", "USER_BASIS_ALIAS", "gthszv"))
 
 
 @pytest.mark.parametrize("argument", ["qm", "integrals"])
-@pytest.mark.parametrize("name", ALIASES)
 @pytest.mark.parametrize(
-    "form", ["mybasis", "My-Basis", " my_ba sis", "uncmybasis", "UNC-My-Basis", "mybasis@1s"]
+    "form, name, key", ALIAS_CASES, ids=[f"{form}-{name}" for form, name, _ in ALIAS_CASES]
 )
-def test_basis_alias_of_the_user_is_rejected(tmp_path, monkeypatch, argument, name, form):
+def test_basis_alias_of_the_user_is_rejected(tmp_path, monkeypatch, argument, name, form, key):
     """The configuration file of PySCF can give a file a name. The recipe shows only the name."""
     from pyscf import gto
 
     (tmp_path / "local.dat").write_text(ALIASES[name])
     monkeypatch.setattr(gto.basis, "USER_BASIS_DIR", str(tmp_path))
-    monkeypatch.setitem(getattr(gto.basis, name), "mybasis", "local.dat")
-    assert gto.M(atom="He 0 0 0", basis=form, verbose=0).nao > 0  # PySCF reads the file
+    monkeypatch.setitem(getattr(gto.basis, name), key, "local.dat")
+    helium = gto.M(atom="He 0 0 0", basis=form, verbose=0)
+    assert helium.nao > 0  # PySCF reads the file
+    assert helium._basis["He"][0][1][0] == 6.36242139  # and not a basis of its own
     changes = {
         "qm": {"qm": replace(ARGUMENTS["qm"], basis=form)},
         "integrals": {"integrals": IntegralSpec.density_fitting(form)},
     }[argument]
     with pytest.raises(ValueError, match="basis alias"):
         _recipes(**VACUUM, **changes)
-    monkeypatch.delitem(getattr(gto.basis, name), "mybasis")
+    monkeypatch.delitem(getattr(gto.basis, name), key)
     _recipes(**VACUUM, **changes)  # the same text is accepted when it is no alias
 
 
@@ -632,7 +637,7 @@ def test_every_source_file_is_in_the_software(package, monkeypatch):
     monkeypatch.setattr(checkpoint, "__file__", str(package / "sqd" / "embedded_checkpoint.py"))
     files = [p for p in package.rglob("*") if p.suffix in (".py", ".json")]
     names = {path.relative_to(package).as_posix() for path in files}
-    assert {"__init__.py", "tcsir/recipes.py", "sqd/_embedded_s1.py", "exciton.py"} <= names
+    assert {"__init__.py", "tcsir/recipes.py", "sqd/embedded_checkpoint.py", "exciton.py"} <= names
     assert reason() is None
     accepted = []
     for path in files:

@@ -1,0 +1,406 @@
+# Simplified Chinese translations for q2m3.
+# Copyright (c) 2026 Ye Jun <yjmaxpayne@hotmail.com>
+# Distributed under the MIT license.
+# Ye Jun <yjmaxpayne@hotmail.com>, 2026.
+msgid ""
+msgstr ""
+"Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
+"Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
+"POT-Creation-Date: 2026-12-30 08:43+0800\n"
+"PO-Revision-Date: 2026-12-30 00:43+0000\n"
+"Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
+"Language: zh_CN\n"
+"Language-Team: Simplified Chinese\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.17.0\n"
+
+#: ../../source/api-reference/exciton.rst:2
+msgid "Exciton API"
+msgstr "激子 API"
+
+#: ../../source/api-reference/exciton.rst:4
+msgid ""
+"``q2m3.exciton`` applies :doc:`tcsir` to single-excitation models of site energies and couplings."
+" It imports a site matrix, checks its declarations and propagates a state. It needs no optional "
+"extra."
+msgstr "``q2m3.exciton`` 把 :doc:`tcsir` 用于由位点能与耦合构成的单激发模型。它导入位点矩阵，检查矩阵的声明，并传播一个态。它不需要可选 extra。"
+
+#: ../../source/api-reference/exciton.rst:8
+msgid "This interface is experimental. It can change in a later release."
+msgstr "本接口是试验接口。它可能在之后的版本中改变。"
+
+#: ../../source/api-reference/exciton.rst:10
+msgid "Scope:"
+msgstr "范围："
+
+#: ../../source/api-reference/exciton.rst:12
+msgid ""
+"An import compares the matrix with a registration of its source. Make the registration from a "
+"separate reading. The check cannot find an error of the source."
+msgstr "导入时，程序把矩阵与其来源的登记进行比较。请用单独的一次读取建立登记。该检查不能发现来源本身的错误。"
+
+#: ../../source/api-reference/exciton.rst:14
+msgid ""
+"``propagate`` needs a reduction for each operator. Without ``full_model``, the populations belong"
+" to the reduced model."
+msgstr "``propagate`` 要求每个算符都有约化声明。没有 ``full_model`` 时，布居属于约化模型。"
+
+#: ../../source/api-reference/exciton.rst:16
+msgid ""
+"With ``full_model``, each operator must be ``closed`` within 1e-6 cm^-1. Otherwise, the request "
+"is rejected."
+msgstr "给出 ``full_model`` 时，每个算符都必须在 1e-6 cm^-1 之内为 ``closed``。否则，程序拒绝该请求。"
+
+#: ../../source/api-reference/exciton.rst:18
+msgid "The leakage norm is not an error bound of a population."
+msgstr "泄漏范数不是布居的误差界。"
+
+#: ../../source/api-reference/exciton.rst:19
+msgid ""
+"When you change the basis of the full space, change the basis name of its axes. The program "
+"cannot find a change that the axes do not declare."
+msgstr "改变全空间的基时，请同时改变其轴的基名称。程序不能发现轴没有声明的改变。"
+
+#: ../../source/api-reference/exciton.rst:21
+msgid ""
+"A synthetic sequence of site matrices tests the program. Its populations do not predict energy "
+"transfer in a real complex."
+msgstr "位点矩阵的合成序列用于测试程序。它的布居不预测真实复合物中的能量转移。"
+
+#: ../../source/api-reference/exciton.rst:24
+msgid "This example imports a matrix, checks its closure and propagates a state:"
+msgstr "本示例导入一个矩阵，检查它的封闭性，并传播一个态："
+
+#: ../../source/api-reference/exciton.rst:83
+msgid "Functions"
+msgstr "函数"
+
+#: of q2m3.exciton.site_axes:1
+msgid "Return the bra axis and the ket axis of a single-excitation matrix."
+msgstr "返回单激发矩阵的 bra 轴与 ket 轴。"
+
+#: ../../source/api-reference/exciton.rst
+msgid "Parameters"
+msgstr "参数"
+
+#: of q2m3.exciton.site_axes:3
+msgid "One distinct label for each site, in the order of the matrix."
+msgstr "每个位点一个互不相同的标签，按矩阵的顺序排列。"
+
+#: ../../source/api-reference/exciton.rst
+msgid "Returns"
+msgstr "返回值"
+
+#: of q2m3.exciton.site_axes:5
+msgid "Two axes that differ only in the name of the basis."
+msgstr "两个轴，它们只有基名称不同。"
+
+#: ../../source/api-reference/exciton.rst
+msgid "Raises"
+msgstr "异常"
+
+#: of q2m3.exciton.site_axes:7
+msgid "``axis_labels`` when a label occurs twice."
+msgstr "某个标签出现两次时为 ``axis_labels``。"
+
+#: ../../source/api-reference/exciton.rst
+msgid "Return type"
+msgstr "返回类型"
+
+#: of q2m3.exciton.import_site_matrix:1
+msgid "Return a site matrix as a tensor after a comparison with the registration of its source."
+msgstr "把位点矩阵与其来源的登记比较，然后以张量形式返回该矩阵。"
+
+#: of q2m3.exciton.import_site_matrix:3
+msgid ""
+"The declarations and the values are compared first. The closure check is next. The comparison of "
+"the reduction is last. This function does not check that the matrix is Hermitian."
+msgstr "程序先比较声明与数值，再检查封闭性，最后比较约化声明。本函数不检查矩阵是否为厄米矩阵。"
+
+#: of q2m3.exciton.import_site_matrix:6
+msgid "Values in ``unit``, one row and one column for each label."
+msgstr "以 ``unit`` 为单位的数值，每个标签对应一行与一列。"
+
+#: of q2m3.exciton.import_site_matrix:7
+msgid "Label of each site, as the source of the matrix gives them."
+msgstr "每个位点的标签，与矩阵来源给出的标签相同。"
+
+#: of q2m3.exciton.import_site_matrix:8
+msgid "Energy unit of the source."
+msgstr "来源的能量单位。"
+
+#: of q2m3.exciton.import_site_matrix:9
+msgid "Zero of the energy."
+msgstr "能量零点。"
+
+#: of q2m3.exciton.import_site_matrix:10
+msgid "Origin of the values."
+msgstr "数值的来源。"
+
+#: of q2m3.exciton.import_site_matrix:11
+msgid "Registration from a separate reading of the source."
+msgstr "由单独的一次读取得到的来源登记。"
+
+#: of q2m3.exciton.import_site_matrix:12
+msgid "Name of the quantity."
+msgstr "量的名称。"
+
+#: of q2m3.exciton.import_site_matrix:13
+msgid "Operator of the full model for ``check_closure``. It needs ``basis``."
+msgstr "用于 ``check_closure`` 的全模型算符。它需要 ``basis``。"
+
+#: of q2m3.exciton.import_site_matrix:14
+msgid "Projection basis for ``check_closure``. It needs ``full``."
+msgstr "用于 ``check_closure`` 的投影基。它需要 ``full``。"
+
+#: of q2m3.exciton.import_site_matrix:15
+msgid "Limit for ``check_closure`` in ``unit``. The default is 1e-6 cm^-1."
+msgstr "``check_closure`` 的限值，以 ``unit`` 为单位。默认值为 1e-6 cm^-1。"
+
+#: of q2m3.exciton.import_site_matrix:16
+msgid "Why there is no closure check. It has no effect when ``full`` is given."
+msgstr "没有做封闭性检查的原因。给出 ``full`` 时，它不起作用。"
+
+#: of q2m3.exciton.import_site_matrix:18
+msgid ""
+"The tensor in ``unit``. Its reduction is the result of the closure check, ``unknown`` with "
+"``reason``, or None when there is neither."
+msgstr "以 ``unit`` 为单位的张量。它的约化声明是封闭性检查的结果，或带 ``reason`` 的 ``unknown``。两者都没有时为 None。"
+
+#: of q2m3.exciton.import_site_matrix:21
+msgid ""
+"The code of ``Tensor``, ``check_source`` or ``check_closure``.     ``missing_evidence`` when only"
+" one of ``full`` and ``basis`` is given.     ``missing_reason`` when ``reason`` is empty."
+msgstr ""
+"``Tensor``、``check_source`` 或 ``check_closure`` 的代码。只给出 ``full`` 与 ``basis`` 之一时为 "
+"``missing_evidence``。``reason`` 为空时为 ``missing_reason``。"
+
+#: of q2m3.exciton.assemble:1
+msgid "Return the Hamiltonian of site energies and couplings in hartree."
+msgstr "返回由位点能与耦合构成的哈密顿量，单位为 hartree。"
+
+#: of q2m3.exciton.assemble:3
+msgid "Matrix with the site energies on its diagonal, in an energy unit."
+msgstr "对角线为位点能的矩阵，使用能量单位。"
+
+#: of q2m3.exciton.assemble:4
+msgid ""
+"Matrix of the couplings with the same axes, in an energy unit. Its energy zero must be of kind "
+"``difference``, because the result has the zero of ``energies``."
+msgstr "耦合矩阵，轴与前者相同，使用能量单位。它的能量零点必须为 ``difference`` 类型，因为结果使用 ``energies`` 的零点。"
+
+#: of q2m3.exciton.assemble:7
+msgid "The sum. Its reduction is ``unknown``."
+msgstr "两者之和。它的约化声明为 ``unknown``。"
+
+#: of q2m3.exciton.assemble:9
+msgid ""
+"The code of ``check_axes``. ``unknown_zero`` when the couplings depend on an     energy zero. "
+"``unit`` when a unit is not an energy."
+msgstr "``check_axes`` 的代码。耦合依赖能量零点时为 ``unknown_zero``。某个单位不是能量单位时为 ``unit``。"
+
+#: of q2m3.exciton.shift_sites:1
+msgid "Add an energy to each site. The energy zero does not change."
+msgstr "给每个位点加上一个能量。能量零点不变。"
+
+#: of q2m3.exciton.shift_sites:3
+msgid "Site matrix."
+msgstr "位点矩阵。"
+
+#: of q2m3.exciton.shift_sites:4
+msgid "One value for each site, in the unit of ``hamiltonian``."
+msgstr "每个位点一个值，单位与 ``hamiltonian`` 相同。"
+
+#: of q2m3.exciton.shift_sites:6
+msgid "The new operator. Its reduction is ``unknown``, also when ``hamiltonian`` was checked."
+msgstr "新算符。它的约化声明为 ``unknown``，``hamiltonian`` 已经过检查时也是如此。"
+
+#: of q2m3.exciton.shift_sites:8
+msgid ""
+"``shape`` when there is not one value for each site. ``non_finite`` when a value     is NaN or "
+"infinity."
+msgstr "值的数量不是每个位点一个时为 ``shape``。某个值为 NaN 或无穷大时为 ``non_finite``。"
+
+#: of q2m3.exciton.controlled_phase:1
+msgid "Return the phase factor exp(-i E tau) of each site energy E."
+msgstr "返回每个位点能 E 的相位因子 exp(-i E tau)。"
+
+#: of q2m3.exciton.controlled_phase:3
+msgid "A controlled evolution makes this phase observable, so it depends on the energy zero."
+msgstr "受控演化使该相位可以观测，所以它依赖能量零点。"
+
+#: of q2m3.exciton.controlled_phase:5
+msgid "Site matrix with a known energy zero."
+msgstr "能量零点已知的位点矩阵。"
+
+#: of q2m3.exciton.controlled_phase:6
+msgid "Time in atomic units."
+msgstr "时间，使用原子单位。"
+
+#: of q2m3.exciton.controlled_phase:8
+msgid "One complex number for each site."
+msgstr "每个位点一个复数。"
+
+#: of q2m3.exciton.controlled_phase:10
+msgid ""
+"``unknown_zero`` when the zero is not of kind ``reference``. ``unit`` when the     unit is not an"
+" energy."
+msgstr "零点不是 ``reference`` 类型时为 ``unknown_zero``。单位不是能量单位时为 ``unit``。"
+
+#: of q2m3.exciton.propagate:1
+msgid "Propagate a state while each operator acts for ``dt``, in the order of time."
+msgstr "传播一个态。每个算符按时间顺序各作用 ``dt``。"
+
+#: of q2m3.exciton.propagate:3
+msgid "The times of the snapshots give the order only. All checks come before the first step."
+msgstr "快照的时间只给出顺序。全部检查在第一个步骤之前完成。"
+
+#: of q2m3.exciton.propagate:5
+msgid "Hermitian site matrices with their reductions, in any order of arrival."
+msgstr "带约化声明的厄米位点矩阵，到达顺序不限。"
+
+#: of q2m3.exciton.propagate:6
+msgid "Amplitude of each site. The program does not normalize it."
+msgstr "每个位点的振幅。程序不对它做归一化。"
+
+#: of q2m3.exciton.propagate:7
+msgid "Time for which each operator acts."
+msgstr "每个算符作用的时间。"
+
+#: of q2m3.exciton.propagate:8
+msgid "Unit of ``dt``, ``fs`` or ``ps``."
+msgstr "``dt`` 的单位，为 ``fs`` 或 ``ps``。"
+
+#: of q2m3.exciton.propagate:9
+msgid ""
+"Execution that receives one stage. The caller ends it. None: no step is saved. The recipes of an "
+"execution on disk must cover ``operators_id``, ``start``, ``dt`` and ``time_unit``."
+msgstr "接收一个阶段的执行。调用方负责结束它。None：不保存任何步骤。磁盘上的执行，其配方必须覆盖 ``operators_id``、``start``、``dt`` 与 ``time_unit``。"
+
+#: of q2m3.exciton.propagate:12
+msgid "See ``sequence_reduction``. None: the populations belong to the reduced model."
+msgstr "见 ``sequence_reduction``。None：布居属于约化模型。"
+
+#: of q2m3.exciton.propagate:14
+msgid "The populations after each operator, with the reduction of the sequence."
+msgstr "每个算符作用之后的布居，带有该序列的约化声明。"
+
+#: of q2m3.exciton.propagate:16
+msgid ""
+"The code of ``sequence_reduction``, or of ``check_axes`` when the operators do     not have the "
+"same sites. ``convention`` when an element of an operator differs from its     Hermitian "
+"conjugate by more than 1e-6 cm^-1. ``unit`` when an operator is not an energy     or "
+"``time_unit`` is unknown. ``shape`` when an operator is not a matrix or ``start`` has     not one"
+" amplitude for each site. ``non_finite`` when ``start`` or ``dt`` is not finite.     The code of "
+"``Execution.iterate``."
+msgstr ""
+"``sequence_reduction`` 的代码。各算符的位点不同时，为 ``check_axes`` 的代码。算符的某个元素与其厄米共轭相差超过 1e-6 cm^-1 时为 "
+"``convention``。某个算符不是能量，或 ``time_unit`` 未知时为 ``unit``。某个算符不是矩阵，或 ``start`` 的振幅不是每个位点一个时为 "
+"``shape``。``start`` 或 ``dt`` 不是有限值时为 ``non_finite``。另有 ``Execution.iterate`` 的代码。"
+
+#: of q2m3.exciton.sequence_reduction:1
+msgid "Return the reduction of a sequence of operators."
+msgstr "返回算符序列的约化声明。"
+
+#: of q2m3.exciton.sequence_reduction:3
+msgid "Operators with their reductions."
+msgstr "带约化声明的算符。"
+
+#: of q2m3.exciton.sequence_reduction:4
+msgid ""
+"Identity of the full operator that the caller asks for, or one identity for each snapshot key. "
+"None: the sequence stands for the reduced model only."
+msgstr "调用方所要求的全算符的标识，或每个快照键对应一个标识。None：该序列只代表约化模型。"
+
+#: of q2m3.exciton.sequence_reduction:7
+msgid "The result of ``merge_reductions``."
+msgstr "``merge_reductions`` 的结果。"
+
+#: of q2m3.exciton.sequence_reduction:9
+msgid ""
+"The code of ``merge_snapshots``. ``missing_reduction`` when an operator has no     reduction, or "
+"there are no operators. ``missing_evidence`` when an operator changed     after its closure "
+"check. ``not_closed``, ``source_mismatch`` or ``unit`` when the     operators cannot stand for "
+"``full_model``. Each must be ``closed`` within 1e-6 cm^-1 and     belong to the model that "
+"``full_model`` names, and all must use one projection basis and     one unit. ``unit`` also when "
+"operators with a closure check have different units and     none is ``unknown``."
+msgstr ""
+"``merge_snapshots`` 的代码。某个算符没有约化声明，或没有算符时为 ``missing_reduction``。某个算符在封闭性检查之后改变时为 "
+"``missing_evidence``。各算符不能代表 ``full_model`` 时为 ``not_closed``、``source_mismatch`` 或 "
+"``unit``。每个算符都必须在 1e-6 cm^-1 之内为 ``closed``，并属于 ``full_model`` "
+"指定的模型。全部算符必须使用同一个投影基与同一个单位。经过封闭性检查的算符单位不同，且没有算符为 ``unknown`` 时，也为 ``unit``。"
+
+#: of q2m3.exciton.operators_id:1
+msgid "Return the identity of the operators and their times."
+msgstr "返回各算符及其时间的标识。"
+
+#: of q2m3.exciton.operators_id:3
+msgid ""
+"The order of arrival, the keys and the reductions have no effect. The identity does not cover the"
+" start state or the time step."
+msgstr "到达顺序、键与约化声明没有影响。该标识不覆盖初始态与时间步长。"
+
+#: of q2m3.exciton.operators_id:6
+msgid "Operators."
+msgstr "算符。"
+
+#: of q2m3.exciton.operators_id:8
+msgid "64 hexadecimal digits."
+msgstr "64 个十六进制数字。"
+
+#: of q2m3.exciton.operators_id:10
+msgid "The code of ``merge_snapshots``."
+msgstr "``merge_snapshots`` 的代码。"
+
+#: of q2m3.exciton.declare:1
+msgid "Give stored populations the current reduction of the operators that made them."
+msgstr "为已保存的布居赋予产生它们的算符的当前约化声明。"
+
+#: of q2m3.exciton.declare:3
+msgid "Populations of an earlier propagation."
+msgstr "之前一次传播的布居。"
+
+#: of q2m3.exciton.declare:4
+msgid "Identity of the operators that this propagation returned."
+msgstr "该次传播返回的算符标识。"
+
+#: of q2m3.exciton.declare:5
+msgid "The same operators at the same times, with their current reductions."
+msgstr "相同时间的相同算符，带有当前的约化声明。"
+
+#: of q2m3.exciton.declare:6
+msgid "See ``sequence_reduction``."
+msgstr "见 ``sequence_reduction``。"
+
+#: of q2m3.exciton.declare:8
+msgid "The same populations with the current reduction."
+msgstr "相同的布居，带有当前的约化声明。"
+
+#: of q2m3.exciton.declare:10
+msgid ""
+"``source_mismatch`` when ``snapshots`` are other operators or have other times.     The code of "
+"``sequence_reduction``."
+msgstr "``snapshots`` 是其他算符，或时间不同时为 ``source_mismatch``。另有 ``sequence_reduction`` 的代码。"
+
+#: ../../source/api-reference/exciton.rst:104
+msgid "Result"
+msgstr "结果"
+
+#: of q2m3.exciton.Propagation:1
+msgid "Populations and the declaration of the operators that made them."
+msgstr "布居，以及产生它们的算符的声明。"
+
+#: of q2m3.exciton.Propagation:3
+msgid "One row for each snapshot in the order of time, one column for each site."
+msgstr "每个快照一行，按时间顺序排列。每个位点一列。"
+
+#: of q2m3.exciton.Propagation:4
+msgid "Reduction of the sequence of operators."
+msgstr "算符序列的约化声明。"
+
+#: of q2m3.exciton.Propagation:5
+msgid "Identity of the operators and their times, from ``operators_id``."
+msgstr "各算符及其时间的标识，来自 ``operators_id``。"

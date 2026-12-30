@@ -551,3 +551,277 @@ it does not compare fields that occur twice, such as ``solver`` and
 
 ``write_embedded_result`` applies the same check before it writes. If the function
 raises an exception, an existing file at the path keeps its content.
+
+Checkpoints and resumed runs
+----------------------------
+
+``run_sqd_embedded_checkpointed`` runs ``run_sqd_embedded`` and saves each completed
+step in a directory. A later process can continue the run. The function takes the
+directory first. The other arguments and the result are those of
+``run_sqd_embedded``.
+
+This example starts a run, resumes it and reads its record. It needs the ``sqd`` and
+``pe`` extras:
+
+.. code-block:: python
+
+   import numpy as np
+
+   from q2m3.environment import PE_WATER_PNA6W1, MMEnvironment, PlacedMolecule
+   from q2m3.interfaces.embedded_frame import ActiveSpaceSpec
+   from q2m3.molecule import MoleculeConfig
+   from q2m3.sqd import read_embedded_checkpoint, run_sqd_embedded_checkpointed
+
+   hydrogen = MoleculeConfig(
+       name="H2", symbols=["H", "H"],
+       coords=[[0.0, 0.0, 0.0], [0.0, 0.0, 0.74]],
+       charge=0, active_electrons=2, active_orbitals=2, basis="6-31g",
+   )
+   water = PlacedMolecule(PE_WATER_PNA6W1, np.eye(3), np.array([0.0, 3.0, 0.4]))
+   options = dict(
+       active=ActiveSpaceSpec.contiguous(2, 2),
+       environment=MMEnvironment((water,)),
+       model="pe", frame="relaxed", solver="casci",
+   )
+   directory = "h2-water.checkpoint"
+
+   # Start the run. The same call resumes it when the directory holds a part of it.
+   first = run_sqd_embedded_checkpointed(directory, hydrogen, **options)
+   again = run_sqd_embedded_checkpointed(directory, hydrogen, **options)
+   assert again.total_energy == first.total_energy
+   assert again.timings_s["solver"] is None  # the second call calculated no step
+
+   record = read_embedded_checkpoint(directory)["relaxed"]
+   print(record.status, record.head["detail"])
+   for stage in record.stages:
+       for step in stage.steps:
+           print(stage.label, step.output.e_total, step.wall_s, step.session)
+
+To resume a run after an interrupt, start the same program again. The function
+reads the reference frames and the saved steps. It calculates only the missing steps.
+Only ``model="pe"`` iterates. With another model, each reference frame has one step.
+
+``read_embedded_checkpoint`` returns one record for each reference frame. It takes no
+lock, writes no file and calculates nothing. Read both fields of the end of a run:
+
+- ``record.status`` is ``converged``, ``max_steps`` or ``failed``. It is ``None`` when
+  the program did not end.
+- ``record.head["detail"]`` is not ``None`` when the run gave no valid result. This is
+  possible also with the status ``converged``.
+
+``read_v1_result`` reads a file of ``write_embedded_result`` as a
+:class:`~q2m3.tcsir.Result`. Such a file does not hold the steps, so it cannot resume
+a run.
+
+Times of a resumed run
+~~~~~~~~~~~~~~~~~~~~~~
+
+After a resume, ``timings_s`` and ``wall_s`` of the result cover only the current call.
+They do not include the steps that earlier calls calculated. When the current call
+calculated no step, ``timings_s["solver"]`` is ``None``.
+
+Only the execution record shows which process calculated each step. ``step.session`` is
+the number of that process, from 0. ``step.wall_s`` is the time of that step.
+
+Rejected runs
+~~~~~~~~~~~~~
+
+A rejection raises :class:`~q2m3.tcsir.TcsirError`. Its ``reason`` is a stable code. The
+text of the message can change between releases. This code continues the previous
+example:
+
+.. code-block:: python
+
+   from q2m3.tcsir import TcsirError
+
+   try:
+       run_sqd_embedded_checkpointed(directory, hydrogen, **{**options, "solver": "hf"})
+   except TcsirError as error:
+       assert error.reason == "request_mismatch"
+       print(error)
+
+.. list-table::
+   :header-rows: 1
+
+   * - Reason code
+     - Meaning for a checkpointed run
+   * - ``request_mismatch``
+     - The directory holds a run with other arguments or another reference frame.
+   * - ``software_mismatch``
+     - A package version or a source file of ``q2m3`` changed.
+   * - ``locked``
+     - Another run has the directory open, or its lock file was removed.
+   * - ``state_mismatch``
+     - The program did not repeat a saved step bit for bit, or a file belongs to another
+       run or place.
+   * - ``missing_step``
+     - A step file is missing.
+   * - ``missing_field``
+     - A file or an entry of a file is missing.
+   * - ``unknown_version``
+     - This version of q2m3 cannot read the format of a file.
+   * - ``corrupt``
+     - A file is damaged or cannot be decoded.
+
+:doc:`/api-reference/tcsir` lists all reason codes. Errors of ``run_sqd_embedded``, for
+example ``PELoopConvergenceError``, do not change.
+
+Limits of checkpoints
+~~~~~~~~~~~~~~~~~~~~~
+
+- One directory holds one run. When the directory holds a reference frame that the call
+  does not use, the call is rejected with ``request_mismatch``. Use a new directory for
+  each run.
+- An old checkpoint cannot resume after a source file of ``q2m3`` changed. This is
+  also true for a change of a comment. Keep the source until the run ends.
+- The program calculates the source digest when it imports
+  ``q2m3.sqd.embedded_checkpoint``. It does not find an edit between the import of
+  another ``q2m3`` module and this import. Start a new process after each edit.
+- Do not copy a checkpoint directory during a run. A copy tool in the same process
+  releases the lock until the next write. Another run can then open the directory.
+- The file system of a checkpoint must support hard links. Network file systems were
+  not tested.
+- An SQD run needs one BLAS thread. This is also true for a resume. Another number of
+  threads raises ``ValueError``. HF and CASCI runs can continue with another number of
+  threads. If a saved step does not repeat bit for bit, the run stops with
+  ``state_mismatch``.
+- Do not call ``run_sqd_embedded_checkpointed`` and ``run_sqd_embedded`` in different
+  threads at the same time. During its call, the checkpointed function replaces
+  internal functions of ``run_sqd_embedded`` for all threads.
+- The basis must be a name. A basis file raises ``ValueError``, because the record
+  cannot show the content of the file.
+
+Reusable tasks
+--------------
+
+``q2m3.tcsir`` supplies the records and the executor of these checkpoints. You can use
+it for your own calculations. A ``Task`` declares one calculation: its kind, method,
+version, input and function. ``TaskStore`` calculates only the tasks that have no
+usable result.
+
+This example has two tasks. The first one iterates and can resume. It needs no extra:
+
+.. code-block:: python
+
+   import numpy as np
+
+   from q2m3.tcsir import Execution, Result, Task, TaskStore, checkpoint_directory
+
+
+   class NumberCodec:
+       """File form of a step output that is one number."""
+
+       version = "example.number.v1"
+
+       @staticmethod
+       def encode(output):
+           return output, {}
+
+       @staticmethod
+       def decode(meta, arrays):
+           return meta
+
+
+   def square_root(config, needs):
+       directory = checkpoint_directory()
+       if directory is None:
+           execution = Execution()  # stays in memory
+       else:
+           execution = Execution.open(
+               directory, problem=config, request={"method": "newton"},
+               codec=NumberCodec, software={"example": "1"},
+           )
+       try:
+           steps, status = execution.iterate(
+               "newton",
+               {"x": np.array(config["start"])},
+               step=lambda state: float((state["x"] + config["square"] / state["x"]) / 2),
+               advance=lambda state, output: {"x": np.array(output)},
+               stop=lambda steps: abs(steps[-1].output ** 2 - config["square"]) < 1e-12,
+               max_steps=50,
+           )
+           execution.finish(status)
+       finally:
+           execution.close()
+       return Result(execution.id, status, {"root": steps[-1].output})
+
+
+   def double(config, needs, root):
+       return Result("double", "converged", {"value": 2 * root.values["root"]})
+
+
+   root = Task("root", "newton", "1", {"square": 2.0, "start": 1.0}, square_root)
+   doubled = Task("double", "product", "1", {}, double, reads=((root, ("root",)),))
+
+   store = TaskStore("tasks.checkpoint")
+   print([(line.task.kind, line.action) for line in store.plan(doubled, ["value"])])
+   result = store.run(doubled, ["value"])
+   assert abs(result.values["value"] - 2 * 2**0.5) < 1e-12
+
+   store.run(doubled, ["value"])  # reads the stored result
+   assert store.computed == {"root": 1, "double": 1}
+
+   in_memory = TaskStore().run(doubled, ["value"])  # writes no file
+   assert in_memory.values["value"] == result.values["value"]
+
+``store.plan`` lists the action for each task. It calls no function. The actions are
+``reuse``, ``backfill`` and ``compute``.
+
+``TaskStore`` keeps the results in memory only. A new process calls the functions
+again. Each function then continues from its saved steps.
+
+``checkpoint_directory()`` returns ``None`` when the store has no directory. The function
+must then use ``Execution()``, which stays in memory. The value is also ``None``
+outside a calculation function and in a thread that the function started.
+
+Changes that the program cannot find
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+One kind, method and version belongs to one function. A changed function with the old
+version is rejected with ``method_conflict``. The program cannot find these three
+changes:
+
+- The function reads an external variable that the task does not declare. Put each
+  input in ``config`` or ``reads``.
+- A helper function that the function calls has changed. Increase the version of the
+  method.
+- A value in the closure of the function has changed. The function inside a decorator
+  is such a value. Increase the version of the method.
+
+In these cases, the store can return an old result, or an old step can be used.
+
+Limits of tasks and executions
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- Call ``close()`` when an execution ends. Without it, the directory stays locked until
+  the process ends.
+- An execution cannot resume when the program caught an error of a middle stage and
+  then ran another stage. The resume is rejected with ``state_mismatch``.
+- ``Task.config`` cannot contain a ``MappingProxyType``. Convert it to a ``dict`` first.
+- Two versions of Python give different function digests. The store rejects a task file
+  of another version with ``software_mismatch``.
+
+Reduced models and closure declarations
+---------------------------------------
+
+A reduced operator can lose a part of its full model. ``q2m3.tcsir`` records this
+relation as a ``Reduction``. ``q2m3.exciton`` requires the declaration of each operator
+that it propagates. See :doc:`/api-reference/exciton` for an example.
+
+- ``closed``: the full operator does not lead out of the selected states, within the
+  tolerance.
+- ``leaky``: the full operator leads out of the selected states.
+- ``unknown``: nobody checked the relation. The declaration gives the reason.
+
+``check_closure`` makes the first two declarations. A request for populations of the
+full model is rejected with ``not_closed`` when an operator is not ``closed``. Without
+such a request, the populations belong to the reduced model only.
+
+Obey these rules:
+
+- The leakage norm is not an error bound of a population. Do not report it as an
+  accuracy.
+- When you change the basis of the full space, change the basis name in the axis
+  declaration. The program cannot find a change that the axes do not declare.
+- Use one projection basis for all operators of a sequence. The declaration of a
+  sequence with different projection bases is ``unknown``.

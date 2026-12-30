@@ -13,6 +13,8 @@ package-level exports. Use the module pages for specific entry points.
    environment
    sqd
    sqd-results
+   tcsir
+   exciton
    fragments
    solvation
    sampling
@@ -38,6 +40,10 @@ Package Groups
    * - :doc:`sqd`
      - Sample-based diagonalization workflows, contracts, integral assembly,
        and resource policy.
+   * - :doc:`tcsir`
+     - Resumable executions, reusable tasks, declared tensors, and closure declarations.
+   * - :doc:`exciton`
+     - Import and propagation of single-excitation site models.
    * - :doc:`fragments`
      - Fragment interaction energies, result contracts, reference import, and report.
    * - :doc:`solvation`

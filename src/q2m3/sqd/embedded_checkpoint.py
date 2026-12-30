@@ -181,9 +181,9 @@ def read_v1_result(path: str | Path) -> tcsir.Result:
         path: File with an ``embedded.result.v1`` document.
 
     Returns:
-        The result. ``missing`` names the quantities that such a file does not hold:
-        ``active_integrals``, ``step_densities`` and ``step_outputs``. Access to one of them
-        raises ``TcsirError`` with the reason ``missing_field``.
+        The result. Such a file does not hold ``active_integrals``, ``step_densities`` and
+        ``step_outputs``. ``missing`` names them. Access to one of them raises ``TcsirError``
+        with the reason ``missing_field``.
 
     Raises:
         ValueError: The file is not a valid ``embedded.result.v1`` document.
@@ -400,7 +400,8 @@ def run_sqd_embedded_checkpointed(
 
     A resume reads the reference frames and the saved steps, and calculates only the missing steps.
     It needs the same arguments, the same software and the same thread settings. The times in the
-    result cover only this call. Do not call ``run_sqd_embedded`` in another thread at the same time.
+    result cover only this call. Do not call ``run_sqd_embedded`` in another thread at the same
+    time.
 
     Args:
         checkpoint: Directory of the run. It is made when it does not exist. One directory holds

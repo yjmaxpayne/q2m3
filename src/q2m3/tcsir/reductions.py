@@ -50,8 +50,8 @@ def check_closure(full: Tensor, basis: Tensor, reduced: Tensor, tolerance: float
             unit of ``full``.
 
     Returns:
-        ``reduced`` with a new reduction: ``closed`` when the leakage is within the tolerance,
-        otherwise ``leaky``.
+        ``reduced`` with a new reduction. The reduction is ``closed`` when the leakage is within
+        the tolerance, otherwise ``leaky``.
 
     Raises:
         TcsirError: The first of these checks that fails. ``non_finite`` for the tolerance. The code

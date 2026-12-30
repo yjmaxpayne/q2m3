@@ -5,13 +5,14 @@ Package boundaries
 ------------------
 
 q2m3 has separate entry points for QPE, solvation, SQD, and fragment interaction energies.
+The exciton module is a separate application of the TCSIR core.
 The diagram shows their main computational dependencies.
 
 .. mermaid::
 
    flowchart TB
        accTitle: q2m3 package architecture
-       accDescr: Fragment interaction workflows call the integral SQD solver and core resource estimates. Solvation runs Monte Carlo with Catalyst QPE circuits or with SQD. SQD and solvation share the MM environment model.
+       accDescr: Fragment interaction workflows call the integral SQD solver and core resource estimates. Solvation runs Monte Carlo with Catalyst QPE circuits or with SQD. SQD and solvation share the MM environment model. SQD and the exciton module use the TCSIR core.
 
        user["User scripts"]
        fragments["fragments<br/>counterpoise, AVAS, references, reports"]
@@ -23,6 +24,8 @@ The diagram shows their main computational dependencies.
        profiling["profiling<br/>memory, timing, IR diagnostics"]
        utils["utils<br/>I/O and plotting"]
        environment["environment<br/>solvent species, MM environment, PE parameters"]
+       exciton["exciton<br/>site models and propagation"]
+       tcsir["tcsir<br/>executions, tasks, tensors, closure declarations"]
 
        user --> fragments
        user --> sqd
@@ -30,6 +33,10 @@ The diagram shows their main computational dependencies.
        user --> solvation
        user --> profiling
        user --> utils
+       user --> exciton
+       user --> tcsir
+       exciton --> tcsir
+       sqd --> tcsir
        fragments --> sqd
        fragments --> core
        sqd --> interfaces
@@ -52,6 +59,10 @@ The diagram shows their main computational dependencies.
    * - ``q2m3.sqd``
      - LUCJ sampling, subspace solvers, reference tiers, input provenance, resource guards,
        and versioned documents of embedded results.
+   * - ``q2m3.tcsir``
+     - Resumable executions, reusable tasks, declared tensors, and closure declarations.
+   * - ``q2m3.exciton``
+     - Import and propagation of single-excitation site models.
    * - ``q2m3.core``
      - QPE circuits, QM/MM orchestration, RDMs, quantum resource estimates, and device selection.
    * - ``q2m3.interfaces``
@@ -184,10 +195,30 @@ The embedded entry repeats the active-space solve until the QM density and the e
 The geometry and integral entries share the SQD executor.
 With ``solver="sqd"``, the embedded entry calls the same executor.
 
+``run_sqd_embedded_checkpointed`` runs the embedded entry on TCSIR executions.
+It saves the reference frame and each step, so a later process can continue the run.
+``run_sqd_embedded`` keeps its own loop and writes no checkpoint.
+
 The executor checks frame and Hamiltonian hashes, tensor shapes, symmetries, constants, energies, and residuals.
 It applies a shared wall deadline and polls process-tree RSS.
 Preprocessing performed before ``run_sqd_from_integrals`` is outside that call's resource measurement.
 See :doc:`user-guide/sqd` for platform and calibration limits.
+
+TCSIR core
+----------
+
+``q2m3.tcsir`` depends only on the standard library and NumPy.
+It starts no thread or process. It has three layers:
+
+1. An ``Execution`` runs the steps of one iteration and saves each of them.
+2. A ``Task`` declares one calculation. ``TaskStore`` reuses a result when the task identity is the same.
+   The function of a task can keep its executions in ``checkpoint_directory()``.
+3. A ``Tensor`` declares axes, unit, convention, energy zero, and source.
+   Its ``Reduction`` states the relation to a full model.
+
+The task identity comes from the declared input. File digests find damaged files only.
+A rejection raises ``TcsirError`` with a stable reason code.
+See :doc:`user-guide/sqd` for examples and limits.
 
 Source map
 ----------
@@ -209,6 +240,12 @@ Paths below are relative to ``src/q2m3``.
      - ``fragments/sqd_stage.py``, ``fragments/_sqd_child.py``, ``sqd/transport.py``
    * - Embedded SQD workflow, frames, and result documents
      - ``sqd/embedded.py``, ``interfaces/embedded_frame.py``, ``sqd/embedded_contract.py``
+   * - Checkpointed embedded runs
+     - ``sqd/embedded_checkpoint.py``
+   * - Executions, tasks, tensors, and closure checks
+     - ``tcsir/execution.py``, ``tcsir/tasks.py``, ``tcsir/tensors.py``, ``tcsir/reductions.py``
+   * - Exciton site models
+     - ``exciton.py``
    * - Results, imported references, and reports
      - ``fragments/result.py``, ``fragments/importers.py``, ``fragments/report.py``
    * - Resource estimates

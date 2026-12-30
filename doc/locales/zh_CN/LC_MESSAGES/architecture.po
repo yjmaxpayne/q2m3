@@ -4,10 +4,10 @@
 # Ye Jun <yjmaxpayne@hotmail.com>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: q2m3 0.5.1.dev17+g968cac293.d20261226\n"
+"Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-26 20:47+0800\n"
-"PO-Revision-Date: 2026-12-26 12:48+0000\n"
+"POT-Creation-Date: 2026-12-30 08:43+0800\n"
+"PO-Revision-Date: 2026-12-30 00:43+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -28,98 +28,115 @@ msgstr "包边界"
 #: ../../source/architecture.rst:7
 msgid ""
 "q2m3 has separate entry points for QPE, solvation, SQD, and fragment interaction energies. The "
-"diagram shows their main computational dependencies."
-msgstr "q2m3 为 QPE、溶剂化、SQD 和片段相互作用能提供独立入口。图中展示主要计算依赖。"
+"exciton module is a separate application of the TCSIR core. The diagram shows their main "
+"computational dependencies."
+msgstr "q2m3 为 QPE、溶剂化、SQD 和片段相互作用能提供独立的入口。激子模块是 TCSIR 核心的一个独立应用。下图显示它们的主要计算依赖关系。"
 
-#: ../../source/architecture.rst:48
+#: ../../source/architecture.rst:55
 msgid "Package"
 msgstr "软件包"
 
-#: ../../source/architecture.rst:49 ../../source/architecture.rst:200
+#: ../../source/architecture.rst:56 ../../source/architecture.rst:231
 msgid "Responsibility"
 msgstr "职责"
 
-#: ../../source/architecture.rst:50
+#: ../../source/architecture.rst:57
 msgid "``q2m3.fragments``"
 msgstr "``q2m3.fragments``"
 
-#: ../../source/architecture.rst:51
+#: ../../source/architecture.rst:58
 msgid "Fragment inputs, counterpoise subsystems, active spaces, interaction energies, and reports."
 msgstr "片段输入、counterpoise 子体系、活性空间、相互作用能和报告。"
 
-#: ../../source/architecture.rst:52
+#: ../../source/architecture.rst:59
 msgid "``q2m3.sqd``"
 msgstr "``q2m3.sqd``"
 
-#: ../../source/architecture.rst:53
+#: ../../source/architecture.rst:60
 msgid ""
 "LUCJ sampling, subspace solvers, reference tiers, input provenance, resource guards, and "
 "versioned documents of embedded results."
 msgstr "LUCJ 采样、子空间求解器、参考等级、输入来源、资源限制，以及嵌入结果的带版本文档。"
 
-#: ../../source/architecture.rst:55
+#: ../../source/architecture.rst:62
+msgid "``q2m3.tcsir``"
+msgstr "``q2m3.tcsir``"
+
+#: ../../source/architecture.rst:63
+msgid "Resumable executions, reusable tasks, declared tensors, and closure declarations."
+msgstr "可恢复的执行、可复用的任务、带声明的张量与封闭性声明。"
+
+#: ../../source/architecture.rst:64
+msgid "``q2m3.exciton``"
+msgstr "``q2m3.exciton``"
+
+#: ../../source/architecture.rst:65
+msgid "Import and propagation of single-excitation site models."
+msgstr "单激发位点模型的导入与传播。"
+
+#: ../../source/architecture.rst:66
 msgid "``q2m3.core``"
 msgstr "``q2m3.core``"
 
-#: ../../source/architecture.rst:56
+#: ../../source/architecture.rst:67
 msgid "QPE circuits, QM/MM orchestration, RDMs, quantum resource estimates, and device selection."
 msgstr "QPE 电路、QM/MM 编排、RDM、量子资源估算和设备选择。"
 
-#: ../../source/architecture.rst:57
+#: ../../source/architecture.rst:68
 msgid "``q2m3.interfaces``"
 msgstr "``q2m3.interfaces``"
 
-#: ../../source/architecture.rst:58
+#: ../../source/architecture.rst:69
 msgid ""
 "Chemistry conversion, fixed-MO embedding, the cppe polarizable-embedding adapter, embedding "
 "frames with exact or fitted integrals, and density matrices."
 msgstr "化学数据转换、固定 MO 嵌入、cppe 极化嵌入适配层、使用精确或拟合积分的嵌入框架，以及密度矩阵。"
 
-#: ../../source/architecture.rst:60
+#: ../../source/architecture.rst:71
 msgid "``q2m3.environment``"
 msgstr "``q2m3.environment``"
 
-#: ../../source/architecture.rst:61
+#: ../../source/architecture.rst:72
 msgid "Solvent species, placed molecules, PE parameters, and the MM environment model."
 msgstr "溶剂物种、放置的分子、PE 参数和 MM 环境模型。"
 
-#: ../../source/architecture.rst:62
+#: ../../source/architecture.rst:73
 msgid "``q2m3.solvation``"
 msgstr "``q2m3.solvation``"
 
-#: ../../source/architecture.rst:63
+#: ../../source/architecture.rst:74
 msgid "Catalyst circuit construction, IR caching, MC execution, and solvation analysis."
 msgstr "Catalyst 电路构建、IR 缓存、MC 执行和溶剂化分析。"
 
-#: ../../source/architecture.rst:64
+#: ../../source/architecture.rst:75
 msgid "``q2m3.sampling``"
 msgstr "``q2m3.sampling``"
 
-#: ../../source/architecture.rst:65
+#: ../../source/architecture.rst:76
 msgid "Classical MC moves, water geometry, and MM force-field helpers."
 msgstr "经典 MC 移动、水分子几何和 MM 力场辅助函数。"
 
-#: ../../source/architecture.rst:66
+#: ../../source/architecture.rst:77
 msgid "``q2m3.profiling``"
 msgstr "``q2m3.profiling``"
 
-#: ../../source/architecture.rst:67
+#: ../../source/architecture.rst:78
 msgid "Runtime, memory, and compilation measurements."
 msgstr "运行时间、内存和编译测量。"
 
-#: ../../source/architecture.rst:68
+#: ../../source/architecture.rst:79
 msgid "``q2m3.utils``"
 msgstr "``q2m3.utils``"
 
-#: ../../source/architecture.rst:69
+#: ../../source/architecture.rst:80
 msgid "File I/O and plotting."
 msgstr "文件读写和绘图。"
 
-#: ../../source/architecture.rst:72
+#: ../../source/architecture.rst:83
 msgid "Fragment workflow"
 msgstr "片段工作流"
 
-#: ../../source/architecture.rst:74
+#: ../../source/architecture.rst:85
 msgid ""
 "q2m3 exports ``q2m3.run`` and ``q2m3.Molecule`` lazily. They resolve to "
 "``q2m3.fragments.workflow.run`` and ``q2m3.fragments.molecule.Molecule``. The workflow accepts "
@@ -129,52 +146,52 @@ msgstr ""
 "q2m3 延迟导出 ``q2m3.run`` 和 ``q2m3.Molecule``。它们分别指向 ``q2m3.fragments.workflow.run`` 和 "
 "``q2m3.fragments.molecule.Molecule``。工作流接收几何，可指定两个片段的划分。它不调用 ``QuantumQMMM`` 或溶剂化编排器。"
 
-#: ../../source/architecture.rst:79
+#: ../../source/architecture.rst:90
 msgid ""
 "For a dimer, counterpoise constructs ``AB``, ``A``, and ``B`` in the dimer basis. Each monomer "
 "retains the other fragment's basis functions as ghost atoms. A single molecule uses subsystem "
 "``M``."
 msgstr "对于二聚体，counterpoise 在二聚体基组中构建 ``AB``、``A`` 和 ``B``。每个单体以虚原子形式保留另一片段的基函数。单分子使用子体系 ``M``。"
 
-#: ../../source/architecture.rst:105
+#: ../../source/architecture.rst:116
 msgid ""
 "Both modes check AVAS spaces before correlated calculations. Dimer runs also check whether "
 "monomer spaces correspond to the dimer space. A mismatch raises ``ActiveSpaceMismatchError``."
 msgstr "两种模式均在关联计算前检查 AVAS 空间。二聚体计算还检查单体空间与二聚体空间的对应关系。不匹配时抛出 ``ActiveSpaceMismatchError``。"
 
-#: ../../source/architecture.rst:109
+#: ../../source/architecture.rst:120
 msgid ""
 "``classical_only`` computes HF and frozen-core MP2 without constructing an SQD runner. ``full`` "
 "requires the SQD extra. It adds:"
 msgstr "``classical_only`` 计算 HF 和冻结芯 MP2，不构建 SQD 执行器。``full`` 需要 SQD extra。它增加以下计算："
 
-#: ../../source/architecture.rst:112
+#: ../../source/architecture.rst:123
 msgid "A frozen-core CCSD(T) reference when its predicted cost fits ``CCSDTBudget``."
 msgstr "预测成本符合 ``CCSDTBudget`` 时，计算冻结芯 CCSD(T) 参考。"
 
-#: ../../source/architecture.rst:113
+#: ../../source/architecture.rst:124
 msgid "Active-space integrals and an ``IntegralContext`` for each subsystem."
 msgstr "为各子体系构建活性空间积分和 ``IntegralContext``。"
 
-#: ../../source/architecture.rst:114
+#: ../../source/architecture.rst:125
 msgid "A CCSD seed and SQD calculation for each subsystem."
 msgstr "为各子体系构建 CCSD 种子并执行 SQD。"
 
-#: ../../source/architecture.rst:115
+#: ../../source/architecture.rst:126
 msgid "QPE cost estimates and SQD workload and memory estimates from those integrals."
 msgstr "从这些积分估算 QPE 成本、SQD 工作量和内存。"
 
-#: ../../source/architecture.rst:117
+#: ../../source/architecture.rst:128
 msgid ""
 "A budget-rejected CCSD(T) reference remains absent with a reason. The QPE estimate uses double "
 "factorization. It does not execute a ``QPEEngine`` circuit."
 msgstr "预算拒绝 CCSD(T) 时，参考值保持缺失并附带原因。QPE 估算使用双因子分解，不执行 ``QPEEngine`` 电路。"
 
-#: ../../source/architecture.rst:121
+#: ../../source/architecture.rst:132
 msgid "Execution and result boundaries"
 msgstr "执行与结果边界"
 
-#: ../../source/architecture.rst:123
+#: ../../source/architecture.rst:134
 msgid ""
 "``SubprocessSQDRunner`` starts one child interpreter for all subsystem jobs. The child runs jobs "
 "serially. Its OpenMP, MKL, OpenBLAS, and Rayon thread counts are one. The parent retains its "
@@ -183,7 +200,7 @@ msgstr ""
 "``SubprocessSQDRunner`` 为所有子体系任务启动一个子解释器。子解释器串行执行任务。其 OpenMP、MKL、OpenBLAS 和 Rayon "
 "线程数均为一。父进程保留原线程设置。"
 
-#: ../../source/architecture.rst:127
+#: ../../source/architecture.rst:138
 msgid ""
 "The child builds each CCSD seed before calling ``run_sqd_from_integrals``. SQD applies its own "
 "supervisor, resource caps, and reference policy. The first job failure stops later jobs. The "
@@ -192,7 +209,7 @@ msgstr ""
 "子解释器在调用 ``run_sqd_from_integrals`` 前构建各 CCSD 种子。SQD "
 "使用自身的监督执行器、资源上限和参考策略。首个任务失败后不再执行后续任务。父进程传递失败并清理本阶段进程。"
 
-#: ../../source/architecture.rst:131
+#: ../../source/architecture.rst:142
 msgid ""
 "For each energy layer, the dimer result computes ``E(AB) - E(A) - E(B)`` in Hartree. A missing "
 "subsystem energy makes that interaction energy absent. Only a T0 ``exact_casci`` baseline "
@@ -202,7 +219,7 @@ msgstr ""
 "各能量层均以 Hartree 计算 ``E(AB) - E(A) - E(B)``。任一子体系能量缺失时，该相互作用能也缺失。只有 T0 ``exact_casci`` 基准可提供 "
 "``e_casci``。结果保留各完整 ``SQDResult``、来源记录、警告和缺失原因。"
 
-#: ../../source/architecture.rst:136
+#: ../../source/architecture.rst:147
 msgid ""
 "Error decomposition separates algorithm, active-space, basis, and model differences. The same-"
 "basis reference uses computed CCSD(T), or an imported reference when CCSD(T) is absent. Missing "
@@ -213,45 +230,45 @@ msgstr ""
 "误差分解区分算法、活性空间、基组和模型差异。同基组参考优先使用计算得到的 CCSD(T)。CCSD(T) 缺失时使用导入参考。输入缺失时，相应误差保持缺失。``render_report`` "
 "从结果生成 Markdown 报告。导入的实验 Ks 值与结果并列展示，不附带统计结论。"
 
-#: ../../source/architecture.rst:143
+#: ../../source/architecture.rst:154
 msgid "Optional fragment tools"
 msgstr "可选片段工具"
 
-#: ../../source/architecture.rst:145
+#: ../../source/architecture.rst:156
 msgid "These tools require explicit calls. ``run`` does not invoke them:"
 msgstr "以下工具需要显式调用。``run`` 不调用它们："
 
-#: ../../source/architecture.rst:147
+#: ../../source/architecture.rst:158
 msgid ""
 "``structure`` reads experimental dimers, normalizes X-H bonds, and supports DFT-D3(BJ) geometry "
 "optimization."
 msgstr "``structure`` 读取实验二聚体、规范 X-H 键长，并支持 DFT-D3(BJ) 几何优化。"
 
-#: ../../source/architecture.rst:148
+#: ../../source/architecture.rst:159
 msgid "``external.psi4`` runs an external Psi4 interpreter for an HF counterpoise comparison."
 msgstr "``external.psi4`` 使用外部 Psi4 解释器执行 HF counterpoise 对照。"
 
-#: ../../source/architecture.rst:149
+#: ../../source/architecture.rst:160
 msgid "``diagnostics.entropy`` computes DMRG orbital entropies and mutual information."
 msgstr "``diagnostics.entropy`` 计算 DMRG 轨道熵和互信息。"
 
-#: ../../source/architecture.rst:151
+#: ../../source/architecture.rst:162
 msgid ""
 "``importers`` reads CSV or QCSchema reference energies. ``run(references=...)`` invokes this "
 "importer when callers supply reference paths."
 msgstr "``importers`` 读取 CSV 或 QCSchema 参考能量。调用者传入参考文件路径时，``run(references=...)`` 调用该导入器。"
 
-#: ../../source/architecture.rst:154
+#: ../../source/architecture.rst:165
 msgid ""
 "These workflows do not implement polarizable MM or an SQD-MC loop. Fragment interaction energies "
 "are not solvation free energies."
 msgstr "这些工作流不实现可极化 MM 或 SQD-MC 循环。片段相互作用能不是溶剂化自由能。"
 
-#: ../../source/architecture.rst:158
+#: ../../source/architecture.rst:169
 msgid "QPE and solvation"
 msgstr "QPE 与溶剂化"
 
-#: ../../source/architecture.rst:160
+#: ../../source/architecture.rst:171
 msgid ""
 "``QuantumQMMM.compute_ground_state`` constructs a Hamiltonian through the PySCF/PennyLane "
 "converter. It calls ``QPEEngine`` for energy estimation and can request RDM measurements. A "
@@ -260,7 +277,7 @@ msgstr ""
 "``QuantumQMMM.compute_ground_state`` 通过 PySCF/PennyLane 转换器构建哈密顿量。它调用 ``QPEEngine`` 估算能量，也可请求 RDM"
 " 测量。没有 PennyLane 哈密顿量时，经典回退路径用于检查 QM/MM 数据流程。"
 
-#: ../../source/architecture.rst:164
+#: ../../source/architecture.rst:175
 msgid ""
 "Solvation uses a separate orchestrator with ``fixed``, ``hf_corrected``, and ``dynamic`` modes. "
 "Catalyst compiles circuit structure for repeated execution. The IR cache keys include molecule, "
@@ -273,7 +290,7 @@ msgstr ""
 "缓存键包含分子、基组、活性空间、估算线数、Trotter 深度、电路类型和嵌入模式。动态更新只改变对角系数。非对角项可能改变算符集合，因此完整单电子嵌入要求固定哈密顿量。能量模型和物理限制见 "
 ":doc:`user-guide/core-concepts`。"
 
-#: ../../source/architecture.rst:171
+#: ../../source/architecture.rst:182
 msgid ""
 "``device_type=\"auto\"`` selects an available PennyLane device. Catalyst execution depends "
 "separately on the JAX/Catalyst backend. A Lightning GPU device name alone does not establish GPU "
@@ -282,11 +299,11 @@ msgstr ""
 "``device_type=\"auto\"`` 选择可用的 PennyLane 设备。Catalyst 执行另由 JAX/Catalyst 后端决定。仅有 Lightning GPU "
 "设备名称，不能证明编译电路在 GPU 上执行。"
 
-#: ../../source/architecture.rst:176
+#: ../../source/architecture.rst:187
 msgid "SQD entry points"
 msgstr "SQD 入口"
 
-#: ../../source/architecture.rst:178
+#: ../../source/architecture.rst:189
 msgid ""
 "The geometry entry constructs a vacuum RHF frame, active-space integrals, and a CCSD seed. The "
 "integral entry accepts those data with an authenticated ``IntegralContext`` and ``CCSDSeed``. "
@@ -302,7 +319,16 @@ msgstr ""
 "环境中构建真空框架或弛豫框架。框架保存不依赖环境的积分，所以环路的各步共用这些积分。嵌入入口重复求解活性空间，直到 QM 密度与环境响应自洽。几何入口和积分入口共享 SQD "
 "执行器。``solver=\"sqd\"`` 时，嵌入入口调用同一个执行器。"
 
-#: ../../source/architecture.rst:187
+#: ../../source/architecture.rst:198
+msgid ""
+"``run_sqd_embedded_checkpointed`` runs the embedded entry on TCSIR executions. It saves the "
+"reference frame and each step, so a later process can continue the run. ``run_sqd_embedded`` "
+"keeps its own loop and writes no checkpoint."
+msgstr ""
+"``run_sqd_embedded_checkpointed`` 用 TCSIR "
+"执行来运行嵌入入口。它保存参考框架与每个步骤，所以之后的进程可以继续该运行。``run_sqd_embedded`` 保留自己的循环，不写检查点。"
+
+#: ../../source/architecture.rst:202
 msgid ""
 "The executor checks frame and Hamiltonian hashes, tensor shapes, symmetries, constants, energies,"
 " and residuals. It applies a shared wall deadline and polls process-tree RSS. Preprocessing "
@@ -312,79 +338,136 @@ msgstr ""
 "执行器检查框架和哈密顿量哈希、张量形状、对称性、常数、能量和残差。它使用共享墙钟截止时间，轮询进程树 RSS。调用 ``run_sqd_from_integrals`` "
 "前的预处理不在该调用的资源测量范围内。平台与校准限制见 :doc:`user-guide/sqd`。"
 
-#: ../../source/architecture.rst:193
+#: ../../source/architecture.rst:208
+msgid "TCSIR core"
+msgstr "TCSIR 核心"
+
+#: ../../source/architecture.rst:210
+msgid ""
+"``q2m3.tcsir`` depends only on the standard library and NumPy. It starts no thread or process. It"
+" has three layers:"
+msgstr "``q2m3.tcsir`` 只依赖标准库与 NumPy。它不启动线程或进程。它有三层："
+
+#: ../../source/architecture.rst:213
+msgid "An ``Execution`` runs the steps of one iteration and saves each of them."
+msgstr "``Execution`` 运行一次迭代的各个步骤，并保存每个步骤。"
+
+#: ../../source/architecture.rst:214
+msgid ""
+"A ``Task`` declares one calculation. ``TaskStore`` reuses a result when the task identity is the "
+"same. The function of a task can keep its executions in ``checkpoint_directory()``."
+msgstr "``Task`` 声明一项计算。任务标识相同时，``TaskStore`` 复用结果。任务的函数可以把它的执行保存在 ``checkpoint_directory()`` 中。"
+
+#: ../../source/architecture.rst:216
+msgid ""
+"A ``Tensor`` declares axes, unit, convention, energy zero, and source. Its ``Reduction`` states "
+"the relation to a full model."
+msgstr "``Tensor`` 声明轴、单位、约定、能量零点与来源。它的 ``Reduction`` 说明它与全模型的关系。"
+
+#: ../../source/architecture.rst:219
+msgid ""
+"The task identity comes from the declared input. File digests find damaged files only. A "
+"rejection raises ``TcsirError`` with a stable reason code. See :doc:`user-guide/sqd` for examples"
+" and limits."
+msgstr "任务标识来自声明的输入。文件摘要只用于发现损坏的文件。拒绝时抛出 ``TcsirError``，它带有稳定的原因代码。示例与限制见 :doc:`user-guide/sqd`。"
+
+#: ../../source/architecture.rst:224
 msgid "Source map"
 msgstr "源码位置"
 
-#: ../../source/architecture.rst:195
+#: ../../source/architecture.rst:226
 msgid "Paths below are relative to ``src/q2m3``."
 msgstr "以下路径相对于 ``src/q2m3``。"
 
-#: ../../source/architecture.rst:201
+#: ../../source/architecture.rst:232
 msgid "Source"
 msgstr "源码"
 
-#: ../../source/architecture.rst:202
+#: ../../source/architecture.rst:233
 msgid "Public fragment entry and orchestration"
 msgstr "片段公开入口与编排"
 
-#: ../../source/architecture.rst:203
+#: ../../source/architecture.rst:234
 msgid "``__init__.py``, ``fragments/workflow.py``"
 msgstr "``__init__.py``, ``fragments/workflow.py``"
 
-#: ../../source/architecture.rst:204
+#: ../../source/architecture.rst:235
 msgid "Geometry, counterpoise, and AVAS checks"
 msgstr "几何、counterpoise 和 AVAS 检查"
 
-#: ../../source/architecture.rst:205
+#: ../../source/architecture.rst:236
 msgid "``fragments/molecule.py``, ``fragments/counterpoise.py``, ``fragments/active_space.py``"
 msgstr "``fragments/molecule.py``, ``fragments/counterpoise.py``, ``fragments/active_space.py``"
 
-#: ../../source/architecture.rst:206
+#: ../../source/architecture.rst:237
 msgid "Integral assembly and classical references"
 msgstr "积分组装与经典参考"
 
-#: ../../source/architecture.rst:207
+#: ../../source/architecture.rst:238
 msgid "``fragments/integrals.py``, ``fragments/references.py``"
 msgstr "``fragments/integrals.py``, ``fragments/references.py``"
 
-#: ../../source/architecture.rst:208
+#: ../../source/architecture.rst:239
 msgid "SQD child process and transport"
 msgstr "SQD 子进程与数据传递"
 
-#: ../../source/architecture.rst:209
+#: ../../source/architecture.rst:240
 msgid "``fragments/sqd_stage.py``, ``fragments/_sqd_child.py``, ``sqd/transport.py``"
 msgstr "``fragments/sqd_stage.py``, ``fragments/_sqd_child.py``, ``sqd/transport.py``"
 
-#: ../../source/architecture.rst:210
+#: ../../source/architecture.rst:241
 msgid "Embedded SQD workflow, frames, and result documents"
 msgstr "嵌入 SQD 工作流、框架与结果文档"
 
-#: ../../source/architecture.rst:211
+#: ../../source/architecture.rst:242
 msgid "``sqd/embedded.py``, ``interfaces/embedded_frame.py``, ``sqd/embedded_contract.py``"
 msgstr "``sqd/embedded.py``, ``interfaces/embedded_frame.py``, ``sqd/embedded_contract.py``"
 
-#: ../../source/architecture.rst:212
+#: ../../source/architecture.rst:243
+msgid "Checkpointed embedded runs"
+msgstr "带检查点的嵌入运行"
+
+#: ../../source/architecture.rst:244
+msgid "``sqd/embedded_checkpoint.py``"
+msgstr "``sqd/embedded_checkpoint.py``"
+
+#: ../../source/architecture.rst:245
+msgid "Executions, tasks, tensors, and closure checks"
+msgstr "执行、任务、张量与封闭性检查"
+
+#: ../../source/architecture.rst:246
+msgid "``tcsir/execution.py``, ``tcsir/tasks.py``, ``tcsir/tensors.py``, ``tcsir/reductions.py``"
+msgstr "``tcsir/execution.py``、``tcsir/tasks.py``、``tcsir/tensors.py``、``tcsir/reductions.py``"
+
+#: ../../source/architecture.rst:247
+msgid "Exciton site models"
+msgstr "激子位点模型"
+
+#: ../../source/architecture.rst:248
+msgid "``exciton.py``"
+msgstr "``exciton.py``"
+
+#: ../../source/architecture.rst:249
 msgid "Results, imported references, and reports"
 msgstr "结果、导入参考与报告"
 
-#: ../../source/architecture.rst:213
+#: ../../source/architecture.rst:250
 msgid "``fragments/result.py``, ``fragments/importers.py``, ``fragments/report.py``"
 msgstr "``fragments/result.py``, ``fragments/importers.py``, ``fragments/report.py``"
 
-#: ../../source/architecture.rst:214
+#: ../../source/architecture.rst:251
 msgid "Resource estimates"
 msgstr "资源估算"
 
-#: ../../source/architecture.rst:215
+#: ../../source/architecture.rst:252
 msgid "``fragments/resources.py``, ``core/resource_estimation.py``, ``sqd/resources.py``"
 msgstr "``fragments/resources.py``, ``core/resource_estimation.py``, ``sqd/resources.py``"
 
-#: ../../source/architecture.rst:216
+#: ../../source/architecture.rst:253
 msgid "QPE and solvation entry points"
 msgstr "QPE 与溶剂化入口"
 
-#: ../../source/architecture.rst:217
+#: ../../source/architecture.rst:254
 msgid "``core/quantum_qmmm.py``, ``solvation/orchestrator.py``"
 msgstr "``core/quantum_qmmm.py``, ``solvation/orchestrator.py``"
 
@@ -431,3 +514,9 @@ msgstr "``core/quantum_qmmm.py``, ``solvation/orchestrator.py``"
 #~ "``IntegralContext`` 和 ``CCSDSeed``。片段工作流将 AVAS 选择的子体系哈密顿量交给积分入口。嵌入入口"
 #~ " ``run_sqd_embedded`` 在 MM 环境中构建真空框架或弛豫框架。它重复求解活性空间，直到 QM "
 #~ "密度与环境响应自洽。几何入口和积分入口共享 SQD 执行器。``solver=\"sqd\"`` 时，嵌入入口调用同一个执行器。"
+
+#~ msgid ""
+#~ "q2m3 has separate entry points for QPE, solvation,"
+#~ " SQD, and fragment interaction energies. The diagram"
+#~ " shows their main computational dependencies."
+#~ msgstr "q2m3 为 QPE、溶剂化、SQD 和片段相互作用能提供独立入口。图中展示主要计算依赖。"

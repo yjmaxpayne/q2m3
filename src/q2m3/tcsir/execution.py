@@ -288,9 +288,9 @@ class Execution:
                 also receives the ``context``.
 
         Raises:
-            TcsirError: ``locked`` when another execution, in this process or in another one, has the
-                directory open. ``request_mismatch`` or ``software_mismatch`` when the directory holds
-                another request or software. ``missing_step``, ``missing_field``,
+            TcsirError: ``locked`` when another execution, in this process or in another one, has
+                the directory open. ``request_mismatch`` or ``software_mismatch`` when the directory
+                holds another request or software. ``missing_step``, ``missing_field``,
                 ``state_mismatch``, ``unknown_version`` or ``corrupt`` when its files are not
                 complete or do not belong together.
             TypeError: A recipe holds a value without a canonical form.
@@ -684,8 +684,8 @@ def execution_scope(subject: Any, max_steps_error: type[Exception]) -> Iterator[
 
     A normal end records ``converged``. ``max_steps_error`` records ``max_steps``, and another
     exception records ``failed``. A ``TcsirError`` and an interrupt record nothing. A program
-    without a step records nothing in memory. On disk it is an error, because the program did not use
-    its directory.
+    without a step records nothing in memory. On disk it is an error, because the program did not
+    use its directory.
 
     Args:
         subject: Input of the program. The factory receives it.

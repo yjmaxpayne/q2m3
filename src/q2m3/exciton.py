@@ -272,10 +272,10 @@ def sequence_reduction(
         TcsirError: The code of ``merge_snapshots``. ``missing_reduction`` when an operator has no
             reduction, or there are no operators. ``missing_evidence`` when an operator changed
             after its closure check. ``not_closed``, ``source_mismatch`` or ``unit`` when the
-            operators cannot stand for ``full_model``. Each must be ``closed`` within 1e-6 cm^-1 and belong to
-            the model that ``full_model`` names, and all must use one projection basis and one unit.
-            ``unit`` also when operators with a closure check have different units and none is
-            ``unknown``.
+            operators cannot stand for ``full_model``. Each must be ``closed`` within 1e-6 cm^-1 and
+            belong to the model that ``full_model`` names, and all must use one projection basis and
+            one unit. ``unit`` also when operators with a closure check have different units and
+            none is ``unknown``.
     """
     ordered = merge_snapshots(snapshots)
     for part in ordered:

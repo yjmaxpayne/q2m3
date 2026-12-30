@@ -299,15 +299,15 @@ class TaskStore:
             One line for each task of the workflow. Upstream tasks come first.
 
         Raises:
-            TcsirError: ``state_mismatch`` when the config of a task changed after its
-                construction. ``corrupt`` or ``unknown_version`` when a task file in the directory
-                for the checkpoints cannot be read, also that of an unrelated task.
-                ``software_mismatch`` when such a file names a method of the workflow, but belongs to
-                another version of Python. ``missing_field`` when a task has a checkpoint but no
-                task file. ``method_conflict`` when one kind, method and version has two different
-                functions, in the workflow, the store or the task files. For a task that must run
-                but has no function: ``not_converged`` when the store has only results that did
-                not converge, and ``missing_field`` in all other cases.
+            TcsirError: ``state_mismatch`` when the config of a task changed after its construction.
+                ``corrupt`` or ``unknown_version`` when a task file in the directory for the
+                checkpoints cannot be read, also that of an unrelated task. ``software_mismatch``
+                when such a file names a method of the workflow, but belongs to another version of
+                Python. ``missing_field`` when a task has a checkpoint but no task file.
+                ``method_conflict`` when one kind, method and version has two different functions,
+                in the workflow, the store or the task files. For a task that must run but has no
+                function: ``not_converged`` when the store has only results that did not converge,
+                and ``missing_field`` in all other cases.
             TypeError: ``needs`` is a single string.
             OSError: The directory for the checkpoints cannot be read.
         """

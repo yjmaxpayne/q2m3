@@ -109,9 +109,10 @@ class Reduction:
         matrix: Identity of the operator that was checked. The declaration of a sequence has none.
 
     Raises:
-        TcsirError: ``missing_reduction`` when ``kind`` has another value. ``missing_reason`` when an
-            ``unknown`` reduction has no reason. ``missing_evidence`` when an ``unknown`` reduction
-            has evidence, or when the evidence of another kind is incomplete or contradicts it.
+        TcsirError: ``missing_reduction`` when ``kind`` has another value. ``missing_reason`` when
+            an ``unknown`` reduction has no reason. ``missing_evidence`` when an ``unknown``
+            reduction has evidence, or when the evidence of another kind is incomplete or
+            contradicts it.
     """
 
     kind: Literal["closed", "leaky", "unknown"]

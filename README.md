@@ -31,6 +31,7 @@
 q2m3 is a research framework for hybrid quantum-classical QM/MM
 (quantum mechanics / molecular mechanics). It connects PySCF molecular models
 to PennyLane quantum algorithms and resource estimates.
+Embedded SQD runs can save each step and resume in a later process.
 
 The project is an alpha proof of concept. Its small-system checks do not
 establish production chemistry accuracy. Read each example's assumptions before

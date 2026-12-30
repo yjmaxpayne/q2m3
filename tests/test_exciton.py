@@ -7,15 +7,22 @@ expected populations come from matrix exponentials with their own constants.
 
 import csv
 import json
+import os
+import pickle
+import subprocess
+import sys
+from collections import Counter
 from dataclasses import fields, replace
+from functools import partial
 from itertools import combinations, product
 from pathlib import Path
 
 import numpy as np
 import pytest
 from scipy.constants import physical_constants
-from scipy.linalg import expm
+from scipy.linalg import eigh, expm
 
+from q2m3 import tcsir
 from q2m3.exciton import (
     assemble,
     controlled_phase,
@@ -41,6 +48,7 @@ from q2m3.tcsir import (
     TcsirError,
     Tensor,
     check_closure,
+    check_source,
     tensor_id,
 )
 
@@ -887,7 +895,7 @@ def sample_labels(name):
     return labels if name == "A" else [*labels[:7], "A378_BIOMT2"]
 
 
-@pytest.fixture(params=ARCHIVES)
+@pytest.fixture(params=ARCHIVES, scope="module")
 def sample(request):
     """Return the name of a model and its import arguments."""
     arrays, labels = read_sample(f"{request.param}.npz"), sample_labels(request.param)
@@ -1010,3 +1018,1020 @@ def test_archive_has_its_own_energy_zero(sample):
     )
     found = populations_at(tensor, archive["t"])
     np.testing.assert_allclose(found, archive["p"], rtol=0, atol=1e-10)
+
+
+# --- Replacement of a method, a frame or a function -------------------------------------------
+
+CALLS = []  # number of the frame for the electrons, name of the kind for the others
+
+
+@pytest.fixture
+def calls():
+    CALLS.clear()
+    return CALLS
+
+
+def site_energies(moved=None):
+    """Return the energies of the sites in 80 frames, in cm^-1.
+
+    The change of a moved frame differs between the sites. An equal change of all sites would not
+    change the populations.
+    """
+    waves = 80 * np.sin(np.arange(80)[:, None] / 7 + np.arange(8))
+    values = np.diag(read_sample("A.npz")["H"]) + waves
+    if moved is not None:
+        values[moved] += 200 * np.cos(np.arange(8))
+    return values
+
+
+def electrons(config, needs):
+    CALLS.append(config["frame"])
+    return Result("electrons", "converged", {name: config["found"][name] for name in needs})
+
+
+def dipole_coupling(config, needs, frame):
+    CALLS.append("coupling")
+    return Result("coupling", "converged", {"J": frame["dipole"]})
+
+
+def doubled_dipole_coupling(config, needs, frame):
+    CALLS.append("coupling")
+    return Result("coupling", "converged", {"J": 2 * frame["dipole"]})
+
+
+def density_coupling(config, needs, frame):
+    CALLS.append("coupling")
+    return Result("coupling", "converged", {"J": frame["density"]})
+
+
+def any_coupling(config, needs, frame):
+    CALLS.append("coupling")
+    (value,) = frame.values.values()
+    return Result("coupling", "converged", {"J": value})
+
+
+def evolution(config, needs, coupling, *frames):
+    """Propagate from each of the eight sites. The axes are time, site and start site."""
+    CALLS.append("propagation")
+    labels = [f"site {n}" for n in range(1, 9)]
+    interaction = site_tensor(
+        "site_couplings", coupling["J"], "cm^-1", sources.COUPLING_ZERO, labels=labels
+    )
+    operators = []
+    for k, found in enumerate(frames):
+        diagonal = np.diag(found["energy"])
+        energy = site_tensor("site_energies", diagonal, "cm^-1", UNKNOWN_ZERO, labels=labels)
+        operators.append(Snapshot(k, float(k), assemble(energy, interaction)))
+    runs = [propagate(operators, start, config["dt"], "fs").populations for start in np.eye(8)]
+    return Result("propagation", "converged", {"populations": np.stack(runs, axis=2)})
+
+
+def block_means(config, needs, run):
+    CALLS.append("statistics")
+    blocks = run["populations"].reshape(-1, config["block"], 8, 8)
+    return Result("statistics", "converged", {"mean": blocks.mean(axis=1)})
+
+
+FUNCTIONS = {
+    "electrons": electrons,
+    "coupling": dipole_coupling,
+    "propagation": evolution,
+    "statistics": block_means,
+}
+
+
+def workflow(
+    moved=None, order=1, method="dipole", version="1", quantity="dipole", dt=5.0, block=10, **other
+):
+    """Return the statistics. Only the first frame has an effect on the coupling."""
+    functions = FUNCTIONS | other
+    arrays = read_sample("A.npz")
+    fixed = {"dipole": arrays["dipole"], "density": arrays["J"]}
+    # The values stand for the geometry: a real calculation would find them.
+    frames = [
+        Task(
+            "electrons",
+            "given",
+            "1",
+            {"frame": k, "found": {"energy": energy, **fixed}},
+            functions["electrons"],
+        )
+        for k, energy in enumerate(site_energies(moved))
+    ]
+    coupling = Task(
+        "coupling", method, version, {}, functions["coupling"], ((frames[0], (quantity,)),)
+    )
+    reads = ((coupling, ("J",)), *((frame, ("energy",)) for frame in frames[::order]))
+    run = Task("propagation", "exact", "1", {"dt": dt}, functions["propagation"], reads)
+    return Task(
+        "statistics",
+        "mean",
+        "1",
+        {"block": block},
+        functions["statistics"],
+        ((run, ("populations",)),),
+    )
+
+
+def first_frame(target):
+    return target.reads[0][0].reads[1][0]
+
+
+def expected_populations(moved=None, order=1, coupling="dipole", dt=5.0, wrong=None):
+    energies = site_energies(moved)[::order]
+    if wrong is not None:
+        energies[wrong] = 0
+    arrays = read_sample("A.npz")
+    matrix = {"dipole": arrays["dipole"], "doubled": 2 * arrays["dipole"], "density": arrays["J"]}
+    frames = [np.diag(energy) + matrix[coupling] for energy in energies]
+    return propagated(frames, np.eye(8), dt / 1000)
+
+
+def save_all_quantities(store):
+    """An earlier calculation also asked for the transition density of the first frame."""
+    store.run(first_frame(workflow()), ("energy", "dipole", "density"))
+
+
+def lose_energy(store):
+    """The store has only a result without the energy, for example from an old file."""
+    task = workflow().reads[0][0].reads[6][0]
+    assert task.config["frame"] == 5
+    store._results[task.id] = [Result("old", "converged", {"dipole": np.eye(8)})]
+
+
+DENSITY = {"method": "density", "quantity": "density", "coupling": density_coupling}
+ANY = {"method": "any", "coupling": any_coupling}
+AFTER_COUPLING = ["propagation", "statistics"]
+AFTER_ELECTRONS = ["coupling", *AFTER_COUPLING]
+# First workflow, second workflow, what the second one calculates, how it calculates the electrons,
+# input of the reference, largest change of the populations and an earlier use of the store.
+REPLACED = {
+    "density stored": (
+        {},
+        DENSITY,
+        AFTER_ELECTRONS,
+        "compute",
+        {"coupling": "density"},
+        0.638,
+        save_all_quantities,
+    ),
+    "density missing": (
+        {},
+        DENSITY,
+        [0, *AFTER_ELECTRONS],
+        "backfill",
+        {"coupling": "density"},
+        0.638,
+        None,
+    ),
+    "blocks": ({}, {"block": 20}, ["statistics"], "compute", {}, 0, None),
+    "frame 41": ({}, {"moved": 40}, [40, *AFTER_COUPLING], "compute", {"moved": 40}, 0.0935, None),
+    "frame 1": ({}, {"moved": 0}, [0, *AFTER_ELECTRONS], "compute", {"moved": 0}, 0.00863, None),
+    "time step": ({}, {"dt": 4.0}, AFTER_COUPLING, "compute", {"dt": 4.0}, 0.709, None),
+    "version": (
+        {},
+        {"version": "2", "coupling": doubled_dipole_coupling},
+        AFTER_ELECTRONS,
+        "compute",
+        {"coupling": "doubled"},
+        0.809,
+        None,
+    ),
+    "lost energy": ({}, {"block": 20}, ["statistics"], "compute", {}, 0, lose_energy),
+    "quantity": (
+        ANY,
+        ANY | {"quantity": "density"},
+        [0, *AFTER_ELECTRONS],
+        "backfill",
+        {"coupling": "density"},
+        0.638,
+        None,
+    ),
+    "reversed": ({}, {"order": -1}, AFTER_COUPLING, "compute", {"order": -1}, 0.537, None),
+}
+
+
+@pytest.mark.parametrize("name", REPLACED)
+def test_replacement_repeats_only_what_changed(calls, name):
+    first, second, repeated, electronic_action, content, change, earlier = REPLACED[name]
+    old, new = expected_populations(), expected_populations(**content)
+    # Without a change of the populations, the test cannot find an old result.
+    assert abs(new - old).max() == pytest.approx(change, rel=1e-2, abs=1e-12)
+    store = TaskStore()
+
+    def check(changes, populations):
+        target = workflow(**changes)
+        found = store.run(target, ("mean",))["mean"]
+        done = list(calls)
+        values = store.run(target.reads[0][0], ("populations",))["populations"]
+        assert calls == done
+        assert values.shape == (80, 8, 8)
+        np.testing.assert_allclose(values, populations, rtol=0, atol=1e-10)
+        blocks = populations.reshape(-1, changes.get("block", 10), 8, 8)
+        np.testing.assert_allclose(found, blocks.mean(axis=1), rtol=0, atol=1e-10)
+
+    check(first, old)
+    assert calls == [0, "coupling", *range(1, 80), *AFTER_COUPLING]
+    if earlier:
+        earlier(store)
+    calls.clear()
+    before = store.computed.copy()
+
+    lines = store.plan(workflow(**second), ("mean",))
+    assert calls == [] and store.computed == before
+    assert len(lines) == 83
+    listed = [
+        (
+            (line.task.config["frame"], line.action)
+            if line.task.kind == "electrons"
+            else (line.task.kind, line.action)
+        )
+        for line in lines
+        if line.action != "reuse"
+    ]
+    assert listed == [
+        (item, electronic_action if isinstance(item, int) else "compute") for item in repeated
+    ]
+
+    check(second, new)
+    assert calls == repeated
+    kinds = ["electrons" if isinstance(item, int) else item for item in repeated]
+    assert store.computed - before == Counter(kinds)
+
+    check(first, old)  # the store keeps the results of the first workflow
+    assert calls == repeated
+
+
+def scaled_coupling(scale):
+    def coupling(config, needs, frame, factor=scale):
+        CALLS.append("coupling")
+        return Result("coupling", "converged", {"J": factor * frame["dipole"]})
+
+    return coupling
+
+
+def scaled_coupling_by_keyword(scale):
+    def coupling(config, needs, frame, *, factor=scale):
+        CALLS.append("coupling")
+        return Result("coupling", "converged", {"J": factor * frame["dipole"]})
+
+    return coupling
+
+
+def refusal(store, target):
+    """Return the reason. ``plan`` and ``run`` agree and calculate nothing."""
+    before = list(CALLS)
+    planned, run = (
+        rejection(method, target, ("mean",)).reason for method in (store.plan, store.run)
+    )
+    assert planned == run and before == CALLS
+    return planned
+
+
+def test_function_defined_again_gives_the_old_result(calls):
+    first, again = scaled_coupling(1.0), scaled_coupling(1.0)
+    assert first is not again
+    store = TaskStore()
+    old = store.run(workflow(coupling=first), ("mean",))["mean"]
+    calls.clear()
+    assert np.array_equal(store.run(workflow(coupling=again), ("mean",))["mean"], old)
+    assert calls == []
+
+
+def another_function(config, needs, *inputs):
+    return Result("other", "converged", {})
+
+
+CHANGED = {
+    **{kind: ({}, {kind: another_function}) for kind in FUNCTIONS},
+    "default": ({"coupling": scaled_coupling(1.0)}, {"coupling": scaled_coupling(2.0)}),
+    "keyword default": (
+        {"coupling": scaled_coupling_by_keyword(1.0)},
+        {"coupling": scaled_coupling_by_keyword(2.0)},
+    ),
+}
+
+
+@pytest.mark.parametrize("name", CHANGED)
+def test_changed_function_needs_a_new_version(calls, name):
+    """The program cannot know which of the two functions the user wants."""
+    first, second = CHANGED[name]
+    store = TaskStore()
+    store.run(workflow(**first), ("mean",))
+    assert refusal(store, workflow(**second)) == "method_conflict"
+    calls.clear()
+    store.run(workflow(**first), ("mean",))
+    assert calls == []
+
+
+def coupling_change(config, needs, first, second):
+    CALLS.append("change")
+    return Result("change", "converged", {"mean": second["J"] - first["J"]})
+
+
+def test_two_functions_in_one_workflow(calls):
+    frame = first_frame(workflow())
+    couplings_of_frame = [
+        (Task("coupling", "dipole", "1", {"i": i}, function, ((frame, ("dipole",)),)), ("J",))
+        for i, function in enumerate([dipole_coupling, doubled_dipole_coupling])
+    ]
+    target = Task("change", "exact", "1", {}, coupling_change, tuple(couplings_of_frame))
+    assert refusal(TaskStore(), target) == "method_conflict"
+    assert calls == []
+
+
+def test_partial_function_is_rejected():
+    """Its arguments have no place in the declaration."""
+    with pytest.raises(TypeError, match="plain Python function"):
+        workflow(propagation=partial(evolution, needs=("populations",)))
+
+
+def test_coupling_cannot_read_an_undeclared_quantity(calls):
+    store = TaskStore()
+    store.run(workflow(), ("mean",))
+    save_all_quantities(store)
+    calls.clear()
+    target = workflow(**DENSITY | {"quantity": "dipole"})
+    assert rejection(store.run, target, ("mean",)).reason == "missing_field"
+    assert calls == ["coupling"]
+
+
+@pytest.mark.parametrize("last", [0, 5, 79])
+def test_unconverged_frame_stops_the_run(calls, last):
+    change = expected_populations(wrong=last) - expected_populations()
+    assert abs(change).max() > 1e-3  # a program that uses the energy gives wrong populations
+
+    def electrons_that_stop(config, needs):
+        found = electrons(config, needs)
+        if config["frame"] != last:
+            return found
+        return Result("electrons", "max_steps", {**found.values, "energy": np.zeros(8)})
+
+    store, target = TaskStore(), workflow(electrons=electrons_that_stop)
+    assert rejection(store.run, target, ("mean",)).reason == "not_converged"
+    order = [0, "coupling", *range(1, 80)]
+    assert calls == order[: order.index(last) + 1]
+    calls.clear()
+    assert rejection(store.run, target, ("mean",)).reason == "not_converged"
+    assert calls == [last]
+
+
+def test_program_without_the_electronic_function(calls):
+    """Such a program can use the stored quantities. It cannot calculate another one."""
+    store = TaskStore()
+    store.run(workflow(), ("mean",))
+    calls.clear()
+    assert refusal(store, workflow(**DENSITY, electrons=None)) == "missing_field"
+    target = workflow(dt=4.0, electrons=None)
+    store.run(target, ("mean",))
+    assert calls == AFTER_COUPLING
+    found = store.run(target.reads[0][0], ("populations",))["populations"]
+    np.testing.assert_allclose(found, expected_populations(dt=4.0), rtol=0, atol=1e-10)
+
+
+# A program of a user. pytest does not rewrite its functions. The recipe of the execution does not
+# show the functions, so only the store can find that one changed.
+PROGRAM = """
+import json
+import sys
+
+import numpy as np
+
+from q2m3 import tcsir
+from q2m3.exciton import propagate, site_axes
+from q2m3.tcsir import Execution, Reduction, Result, Snapshot, Task, TaskStore, TcsirError, Tensor
+
+
+class States:
+    version = "states.v1"
+
+    def __init__(self, limit):
+        self.limit, self.count = limit, 0
+
+    def encode(self, output):
+        if self.count == self.limit:
+            raise InterruptedError
+        self.count += 1
+        return None, {"state": output}
+
+    def decode(self, meta, arrays):
+        return arrays["state"]
+
+
+def coupling(config, needs):
+    return Result("coupling", "converged", {"J": COUPLING_SCALE * config["J"]})
+
+
+def propagation(config, needs, coupling):
+    zero = tcsir.EnergyZero("unknown", "random numbers")
+    unchecked = Reduction("unknown", "no full model")
+    axes = site_axes("abc")
+    operators = []
+    for k, row in enumerate(config["energies"]):
+        matrix = np.diag(row) + coupling["J"]
+        tensor = Tensor("h", matrix, axes, "cm^-1", "test", zero=zero, reduction=unchecked)
+        operators.append(Snapshot(k, float(k), tensor))
+    place = tcsir.checkpoint_directory()
+    run = Execution.open(place, problem=config, request=needs, codec=codec, software={})
+    try:
+        start = np.array([1.0, 0, 0])
+        found = propagate(operators, start, TIME_SCALE * config["dt"], "fs", run)
+        run.finish("converged")
+    finally:
+        run.close()
+    return Result(run.id, "converged", {"populations": found.populations})
+
+
+J = np.array([[0, 90.0, -20], [90, 0, 60], [-20, 60, 0]])
+ENERGIES = np.array([[0, 100.0, 300], [50, 80, 200], [90, 20, 250], [10, 10, 400]])
+first = Task("coupling", "given", "1", {"J": J}, coupling)
+config = {"energies": ENERGIES, "dt": 5.0}
+target = Task("propagation", "exact", "1", config, propagation, ((first, ("J",)),))
+found = []
+for root, limit in json.loads(sys.argv[1]):
+    store, codec, outcome = TaskStore(root), States(limit), {}
+    try:
+        outcome["plan"] = [line.action for line in store.plan(target, ("populations",))]
+    except TcsirError as error:
+        outcome["plan"] = error.reason
+    try:
+        outcome["run"] = store.run(target, ("populations",))["populations"].tolist()
+    except TcsirError as error:
+        outcome["run"] = error.reason
+    except InterruptedError:
+        outcome["run"] = "interrupted"
+    found.append(outcome | {"steps": codec.count, "calls": store.computed.total()})
+print(json.dumps({"source": tcsir.__file__, "found": found}))
+"""
+
+
+def run_program(folder, jobs, seed, coupling="1", time="1"):
+    """Run the program in a new process. Each job is a directory and a limit of the steps."""
+    path = folder / f"program_{coupling}_{time}.py"
+    path.write_text(PROGRAM.replace("COUPLING_SCALE", coupling).replace("TIME_SCALE", time))
+    done = subprocess.run(
+        [sys.executable, str(path), json.dumps([[str(root), limit] for root, limit in jobs])],
+        env=os.environ | {"PYTHONHASHSEED": seed},
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert done.returncode == 0, done.stderr
+    output = json.loads(done.stdout.splitlines()[-1])
+    assert output["source"] == tcsir.__file__
+    return output["found"]
+
+
+def files_below(*roots):
+    return {path: path.read_bytes() for root in roots for path in root.rglob("*") if path.is_file()}
+
+
+def test_changed_program_does_not_use_old_steps(tmp_path):
+    complete, partly = tmp_path / "complete", tmp_path / "partly"
+    first, stopped = run_program(tmp_path, [(complete, None), (partly, 2)], "1")
+    assert first["plan"] == stopped["plan"] == ["compute", "compute"]
+    assert (first["steps"], stopped["steps"]) == (4, 2)
+    assert np.shape(first["run"]) == (4, 3) and stopped["run"] == "interrupted"
+    before = files_below(complete, partly)
+    assert before
+
+    refused = {"plan": "method_conflict", "run": "method_conflict", "steps": 0, "calls": 0}
+    for i, change in enumerate([{"coupling": "2"}, {"time": "2"}]):
+        jobs = [(complete, None), (partly, None), (tmp_path / f"new {i}", None)]
+        *others, right = run_program(tmp_path, jobs, "7", **change)
+        assert others == [refused, refused]
+        assert right["steps"] == 4
+        assert abs(np.subtract(right["run"], first["run"])).max() > 0.01  # old steps are wrong
+    assert files_below(complete, partly) == before
+
+    again, continued = run_program(tmp_path, [(complete, None), (partly, None)], "7")
+    assert (again["steps"], continued["steps"]) == (0, 2)
+    assert again["run"] == continued["run"] == first["run"]
+
+
+# --- Full model of the 3ENI sample ------------------------------------------------------------
+
+# Bit m of the index of a state tells whether site m is excited.
+ONE_SITE = 2 ** np.arange(8)
+OTHER_STATES = np.setdiff1d(np.arange(256), ONE_SITE)
+OCCUPIED = np.arange(256)[:, None] >> np.arange(8) & 1
+LEAK = np.ix_(OTHER_STATES, ONE_SITE)
+TURN = np.linalg.qr(np.random.default_rng(8).normal(size=(8, 8)))[0]
+STEP = 0.005  # ps
+
+
+def exponential(matrix, step):
+    """Return the evolution for ``step`` ps. The mean energy does not change a population."""
+    phase = 2 * np.pi * 2.99792458e-2 * step  # exact speed of light in cm/ps
+    return expm(-1j * phase * (matrix - np.trace(matrix) / len(matrix) * np.eye(len(matrix))))
+
+
+def observed(evolutions, states):
+    """Return the populations of the full model for each time, selected state and start state.
+
+    The columns of ``states`` are the selected states at each step.
+    """
+    vectors, found = states[0].astype(complex), []
+    for evolution, columns in zip(evolutions, states, strict=True):
+        vectors = evolution @ vectors
+        found.append(np.abs(columns.conj().T @ vectors) ** 2)
+    return np.array(found)
+
+
+def test_full_reference_does_not_use_the_package():
+    found = targets(Path(__file__).read_text(), __package__)
+    package = {target.rpartition(".")[2] for target in found if target.startswith("q2m3.")}
+    assert "expm" in exponential.__code__.co_names
+    for function in (exponential, observed):
+        assert set(function.__code__.co_names) & package == set()
+
+
+def evolved(tensors, step, full_model=None):
+    """Propagate one tensor for each step. Return the populations as ``observed`` and a run."""
+    frames = [Snapshot(k, float(k), tensor) for k, tensor in enumerate(tensors)]
+    runs = [propagate(frames, start, step, "ps", full_model=full_model) for start in np.eye(8)]
+    return np.stack([run.populations for run in runs], axis=-1), runs[0]
+
+
+def largest(difference):
+    return np.abs(difference).max()
+
+
+def with_leak(full, block):
+    """Replace the elements between the sites and all other states of a real operator."""
+    data = full.data.copy()
+    data[LEAK] = data.T[LEAK] = block
+    return replace(full, data=data)
+
+
+def eight_states(matrix, labels):
+    zero = sources.FMO_3ENI_ZERO
+    return site_tensor("effective_hamiltonian", matrix, "cm^-1", zero, labels=labels)
+
+
+@pytest.fixture(scope="module")
+def operators(sample):
+    """Return the full operator, a control without leakage, the projection and the site matrix."""
+    _, given = sample
+    full = given["full"]
+    hamiltonian = eight_states(given["matrix"], given["labels"])
+    return full, with_leak(full, 0), given["basis"], hamiltonian
+
+
+def test_leakage_is_the_coupling_to_the_other_states(sample, operators):
+    name, _ = sample
+    full, _, basis, hamiltonian = operators
+    # Neither the projected elements nor the other populations show the leakage.
+    assert largest(full.data[np.ix_(ONE_SITE, ONE_SITE)] - hamiltonian.data) <= 1e-9
+    inside = observed([exponential(full.data, 0.01)] * 500, [basis.data] * 500).sum(axis=1)
+    assert 1e-4 < largest(1 - inside) < 1e-3
+
+    found = check_closure(full, basis, hamiltonian, 1e-6)
+    assert found.reduction.kind == "leaky"
+    leakage = np.linalg.svd(full.data[LEAK], compute_uv=False)[0]
+    assert leakage == pytest.approx({"A": 414.0, "image": 442.5}[name], abs=0.05)
+    assert found.reduction == Reduction(
+        "leaky",
+        leakage=found.reduction.leakage,
+        tolerance=1e-6,
+        unit="cm^-1",
+        model=tensor_id(full),
+        projection=tensor_id(basis),
+        matrix=tensor_id(hamiltonian),
+    )
+    assert abs(found.reduction.leakage - leakage) <= 1e-6
+    assert np.array_equal(found.data, hamiltonian.data)
+
+
+@pytest.mark.parametrize("turn", [np.eye(8), TURN], ids=["sites", "rotated"])
+def test_closed_control_matches_the_full_model(operators, turn):
+    _, control, basis, hamiltonian = operators
+    states = replace(basis, data=basis.data @ turn)
+    rotated = replace(hamiltonian, data=turn.T @ hamiltonian.data @ turn)
+    closed = check_closure(control, states, rotated, 1e-6)
+    assert closed.reduction.kind == "closed"
+    model = tensor_id(control)
+    found, run = evolved([closed] * 500, 0.01, model)
+    assert (run.reduction.kind, run.reduction.model) == ("closed", model)
+    expected = observed([exponential(control.data, 0.01)] * 500, [states.data] * 500)
+    assert largest(found - expected) <= 1e-9
+    assert largest(evolved([closed], 0.0, model)[0] - np.eye(8)) <= 1e-9
+
+
+@pytest.fixture(scope="module")
+def trajectory(operators):
+    """Return the full matrix, its evolution and the checked site matrix for 80 frames.
+
+    The energies of the sites change by different amounts. An equal change of all sites would not
+    change a population.
+    """
+    _, control, basis, hamiltonian = operators
+    matrices, evolutions, tensors = [], [], []
+    for k in range(80):
+        shift = 90 * np.cos(0.3 * k + 2.1 * np.arange(8))
+        full = replace(control, data=control.data + np.diag(OCCUPIED @ shift))
+        small = replace(hamiltonian, data=hamiltonian.data + np.diag(shift))
+        matrices.append(full.data)
+        evolutions.append(exponential(full.data, STEP))
+        tensors.append(check_closure(full, basis, small, 1e-6))
+    return matrices, evolutions, tensors
+
+
+def named_models(tensors):
+    return {k: tensor.reduction.model for k, tensor in enumerate(tensors)}
+
+
+def test_closed_trajectory_matches_the_full_model(operators, trajectory):
+    basis = operators[2]
+    _, evolutions, tensors = trajectory
+    parts = [tensor.reduction for tensor in tensors]
+    assert {part.kind for part in parts} == {"closed"}
+    assert len({part.model for part in parts}) == 80
+    found, run = evolved(tensors, STEP, named_models(tensors))
+    assert largest(found - observed(evolutions, [basis.data] * 80)) <= 1e-9
+    assert largest(found - evolved(tensors[:1] * 80, STEP)[0]) > 0.1
+    assert run.reduction == replace(
+        parts[0],
+        leakage=max(part.leakage for part in parts),
+        model=run.reduction.model,
+        matrix=None,
+    )
+    assert run.reduction.model not in {part.model for part in parts}
+
+
+def limits(name, size, operators):
+    """Return the operators of a closure check with an error of ``size``."""
+    full, control, basis, hamiltonian = operators
+    if name == "leakage":
+        # The 2-norm of this block is ``size``. Its Frobenius norm is twice as large.
+        block = full.data[LEAK]
+        return with_leak(control, size * block / np.linalg.norm(block, 2)), basis, hamiltonian
+    states, q = basis.data.copy(), control.data.copy()
+    if name == "isometry":
+        states[:, 3] *= np.sqrt(1 + size)
+    elif name == "Hermitian":
+        q[OTHER_STATES[5], OTHER_STATES[9]] += size
+    small = states.T @ control.data @ states
+    if name == "element":
+        small[1, 2] += size
+    return (
+        replace(control, data=q),
+        replace(basis, data=states),
+        replace(hamiltonian, data=small),
+    )
+
+
+@pytest.mark.parametrize(
+    "name, size, expected",
+    [
+        ("leakage", 0.99e-6, "closed"),
+        ("leakage", 1.01e-6, "leaky"),
+        ("element", 0.99e-6, "closed"),
+        ("element", 1.01e-6, "source_mismatch"),
+        ("element", 5.0, "source_mismatch"),
+        # The energies are 2.5e4 cm^-1, so this error of the basis is a leakage of 2.5e-6 cm^-1.
+        ("isometry", 0.99e-10, "leaky"),
+        ("isometry", 1.01e-10, "invalid_projection"),
+        ("isometry", 1.001**2 - 1, "invalid_projection"),
+        ("Hermitian", 0.99e-6, "closed"),
+        ("Hermitian", 1.01e-6, "invalid_projection"),
+    ],
+)
+def test_closure_limits_of_the_sample(operators, name, size, expected):
+    given = *limits(name, size, operators), 1e-6
+    if expected in ("closed", "leaky"):
+        assert check_closure(*given).reduction.kind == expected
+    else:
+        assert rejection(check_closure, *given).reason == expected
+
+
+def test_declaration_decides_about_a_full_model(operators):
+    """The operator is the same. Without a request, each declaration allows a propagation."""
+    full, control, basis, hamiltonian = operators
+    closed = check_closure(control, basis, hamiltonian, 1e-6)
+    leaky = check_closure(full, basis, hamiltonian, 1e-6)
+    unknown = replace(hamiltonian, reduction=UNCHECKED)
+    expected, _ = evolved([closed], 1.0, tensor_id(control))
+    for tensor, model in ((leaky, tensor_id(full)), (unknown, tensor_id(full))):
+        assert rejection(evolved, [tensor], 1.0, model).reason == "not_closed"
+    for tensor, kind in ((closed, "closed"), (leaky, "leaky"), (unknown, "unknown")):
+        found, run = evolved([tensor], 1.0)
+        assert np.array_equal(found, expected)
+        assert run.reduction.kind == kind
+        if kind == "unknown":
+            assert UNCHECKED.reason in run.reduction.reason
+        else:
+            assert run.reduction == replace(tensor.reduction, matrix=None)
+
+
+def test_request_names_another_full_model(operators):
+    """The two full models have the same site matrix, but not the same populations."""
+    full, control, basis, hamiltonian = operators
+    closed = check_closure(control, basis, hamiltonian, 1e-6)
+    sites = np.ix_(ONE_SITE, ONE_SITE)
+    assert np.array_equal(full.data[sites], control.data[sites])
+    states = [basis.data] * 500
+    pair = [observed([exponential(q.data, 0.01)] * 500, states) for q in (full, control)]
+    assert largest(pair[0] - pair[1]) > 0.1
+    assert rejection(evolved, [closed], 1.0, tensor_id(full)).reason == "source_mismatch"
+
+
+def test_large_tolerance_does_not_make_a_full_model(sample, operators):
+    name, _ = sample
+    full, _, basis, hamiltonian = operators
+    loose = check_closure(full, basis, hamiltonian, 500.0)
+    assert loose.reduction.kind == "closed"
+    error = rejection(evolved, [loose], 0.01, tensor_id(full))
+    assert error.reason == "not_closed" and "500.0 cm^-1" in str(error)
+    found, _ = evolved([loose] * 500, 0.01)
+    expected = observed([exponential(full.data, 0.01)] * 500, [basis.data] * 500)
+    wrong = {"A": 0.184, "image": 0.209}[name]
+    assert largest(found - expected) == pytest.approx(wrong, abs=1e-3)
+
+
+BY_HAND = {
+    "leaky renamed": (
+        lambda: replace(checked(12.5).reduction, kind="closed"),
+        "missing_evidence",
+    ),
+    "closed": (lambda: Reduction("closed"), "missing_evidence"),
+    "leaky": (lambda: Reduction("leaky"), "missing_evidence"),
+    "unknown": (lambda: Reduction("unknown"), "missing_reason"),
+    "blank reason": (lambda: Reduction("unknown", " "), "missing_reason"),
+    "none": (
+        lambda: propagate(sequence(replace(checked(), reduction=None)), START, 1.0, "fs"),
+        "missing_reduction",
+    ),
+}
+
+
+@pytest.mark.parametrize("make, reason", BY_HAND.values(), ids=BY_HAND)
+def test_declaration_needs_a_check(make, reason):
+    assert rejection(make).reason == reason
+
+
+@pytest.mark.parametrize("change", ["energies", "couplings", "assembled again"])
+def test_changed_operator_loses_its_declaration(operators, change):
+    _, control, basis, hamiltonian = operators
+    closed = check_closure(control, basis, hamiltonian, 1e-6)
+    labels, zero = hamiltonian.axes[0].labels, sources.COUPLING_ZERO
+    if change == "energies":
+        new = shift_sites(closed, 5.0 * np.arange(8))
+    else:
+        size = 5.0 if change == "couplings" else 0.0
+        extra = size * (np.eye(8, k=1) + np.eye(8, k=-1))
+        new = assemble(closed, site_tensor("site_couplings", extra, "cm^-1", zero, labels=labels))
+    assert new.reduction.kind == "unknown" and new.reduction.reason
+    assert closed.reduction.kind == "closed"
+    found, run = evolved([new] * 100, 0.05)
+    assert run.reduction.kind == "unknown"
+    difference = largest(found - evolved([closed] * 100, 0.05)[0])
+    assert difference <= 1e-9 if change == "assembled again" else difference > 0.1
+    assert rejection(evolved, [new], 1.0, tensor_id(control)).reason == "not_closed"
+
+
+def evolution_of_sites(config, needs):
+    tensor = replace(eight_states(config["matrix"], config["labels"]), reduction=UNCHECKED)
+    found = propagate([Snapshot(0, 0.0, tensor)], np.eye(8)[0], config["dt"], "ps")
+    values = {"populations": found.populations, "operators": found.operators}
+    return Result("propagation", "converged", values)
+
+
+def test_stored_populations_get_the_current_declaration(sample, operators):
+    _, given = sample
+    full, control, basis, hamiltonian = operators
+    nothing = {"full": None, "basis": None, "reason": "not checked yet"}
+    record = replace(given["record"], reduction=("unknown", None, None, None, None))
+    unknown = import_site_matrix(**given | nothing | {"record": record})
+    leaky = import_site_matrix(**given)
+    closed = check_closure(control, basis, hamiltonian, 1e-6)
+
+    store = TaskStore()
+    config = {"matrix": given["matrix"], "labels": list(given["labels"]), "dt": 1.0}
+    expected = observed([exponential(control.data, 1.0)], [basis.data])[:, :, 0]
+    for tensor, kind in ((unknown, "unknown"), (leaky, "leaky"), (closed, "closed")):
+        task = Task("propagation", "exact", "1", config, evolution_of_sites)
+        stored = store.run(task, ("populations", "operators"))
+        given = stored["populations"], stored["operators"]
+        assert store.computed == {"propagation": 1}
+        # The caller propagated the same operator before with the declaration of that time.
+        found = declare(*given, [Snapshot(0, 0.0, tensor)])
+        assert found.reduction.kind == kind
+        assert found.populations is stored["populations"]
+        assert largest(found.populations - expected) <= 1e-9
+    frames = [Snapshot(0, 0.0, closed)]
+    assert declare(*given, frames, tensor_id(control)).reduction.kind == "closed"
+    error = rejection(declare, *given, [Snapshot(0, 0.0, leaky)], tensor_id(full))
+    assert error.reason == "not_closed"
+    shifted = replace(shift_sites(closed, np.arange(8)), reduction=UNCHECKED)
+    for other in (Snapshot(0, 0.0, shifted), Snapshot(0, 1.0, closed)):
+        assert rejection(declare, *given, [other]).reason == "source_mismatch"
+
+
+@pytest.mark.parametrize("at", [0, 40, 79])
+def test_one_leaky_frame_is_found(operators, trajectory, at):
+    full, _, basis, _ = operators
+    matrices, _, tensors = trajectory
+    leaking = with_leak(replace(full, data=matrices[at]), full.data[LEAK])
+    frames = list(tensors)
+    frames[at] = check_closure(leaking, basis, tensors[at], 1e-6)
+    assert frames[at].reduction.kind == "leaky"
+    error = rejection(evolved, frames, STEP, named_models(frames))
+    assert error.reason == "not_closed" and f"Snapshot {at} is leaky" in str(error)
+    assert evolved(frames, STEP)[1].reduction.kind == "leaky"
+
+
+def another_axis(**change):
+    """Declare another full basis for the same numbers. The states do not change."""
+
+    def make(matrix, states):
+        return matrix, states, states, change
+
+    return make
+
+
+def other_states(function):
+    def make(matrix, states):
+        states = function(matrix, states)
+        return matrix, states, states, {}
+
+    return make
+
+
+def turned_full_basis(matrix, states):
+    """Turn the basis of the full model. The projection has the same numbers as before."""
+    turn = np.eye(256)
+    turn[np.ix_(ONE_SITE, ONE_SITE)] = TURN
+    return turn @ matrix @ turn.T, states, turn.T @ states, {"basis": "turned"}
+
+
+def invariant_states(matrix, states):
+    found = np.zeros((256, 8))
+    block = matrix[np.ix_(OTHER_STATES, OTHER_STATES)]
+    found[OTHER_STATES] = eigh(block, subset_by_index=[100, 107])[1]
+    return found
+
+
+# Each function returns the full matrix and the projection in the declared basis, the same states
+# in the basis of the other frames, and the change of the declared axes.
+PROJECTIONS = {
+    "sign": other_states(lambda _, states: states * [1, 1, -1, 1, 1, 1, 1, 1]),
+    "exchange": other_states(lambda _, states: states[:, exchanged(range(8), 3, 4)]),
+    "rotation": other_states(lambda _, states: states @ TURN),
+    "other subspace": other_states(invariant_states),
+    "full basis": turned_full_basis,
+    "sector": another_axis(sector="singlet"),
+    "labels": another_axis(labels=tuple(f"{state:08b}" for state in range(256))),
+}
+
+
+@pytest.mark.parametrize("at", [0, 40, 79])
+@pytest.mark.parametrize("kind", PROJECTIONS)
+def test_one_frame_with_another_projection(operators, trajectory, kind, at):
+    """Each frame is closed, but the amplitudes of one frame belong to other states."""
+    _, control, basis, hamiltonian = operators
+    matrices, evolutions, tensors = trajectory
+    matrix, columns, states, change = PROJECTIONS[kind](matrices[at], basis.data)
+    axes = tuple(replace(axis, **change) for axis in control.axes)
+    full = replace(control, data=(matrix + matrix.T) / 2, axes=axes)
+    projection = replace(basis, data=columns, axes=(axes[1], basis.axes[1]))
+    small = replace(hamiltonian, data=columns.T @ matrix @ columns)
+    frames = list(tensors)
+    frames[at] = check_closure(full, projection, small, 1e-6)
+    assert {tensor.reduction.kind for tensor in frames} == {"closed"}
+    refused = rejection(evolved, frames, STEP, named_models(frames))
+    assert refused.reason == "not_closed" and "projection bases" in str(refused)
+
+    found, run = evolved(frames, STEP)
+    assert run.reduction.kind == "unknown" and "projection bases" in run.reduction.reason
+    all_states = [basis.data] * 80
+    all_states[at] = states
+    error = largest(found - observed(evolutions, all_states))
+    assert error <= 1e-9 if kind in ("sector", "labels") else error > 0.01
+
+
+def test_equal_projections_in_another_memory_layout(operators, trajectory):
+    _, control, basis, _ = operators
+    matrices, evolutions, tensors = trajectory
+    data = np.where(basis.data == 0, -0.0, basis.data)
+    projection = replace(basis, data=np.array(data, order="C"))
+    assert np.array_equal(projection.data, basis.data)
+    assert projection.data.tobytes() != basis.data.tobytes()  # negative zeros
+    assert projection.data.flags.c_contiguous and basis.data.flags.f_contiguous
+    frames = list(tensors)
+    full = replace(control, data=matrices[40])
+    frames[40] = check_closure(full, projection, tensors[40], 1e-6)
+    found, run = evolved(frames, STEP, named_models(frames))
+    assert run.reduction.kind == "closed"
+    assert largest(found - observed(evolutions, [basis.data] * 80)) <= 1e-9
+
+
+def test_bra_and_ket_of_the_sample_have_the_same_order(operators):
+    _, control, basis, hamiltonian = operators
+    labels = tuple(f"{state:08b}" for state in range(256))
+    bra, ket = (replace(axis, labels=labels) for axis in control.axes)
+    basis = replace(basis, axes=(ket, basis.axes[1]))
+    full = replace(control, axes=(bra, ket))
+    assert check_closure(full, basis, hamiltonian, 1e-6).reduction.kind == "closed"
+    wrong_full = replace(full, axes=(replace(bra, labels=labels[::-1]), ket))
+    assert rejection(check_closure, wrong_full, basis, hamiltonian, 1e-6).reason == "axis_labels"
+    bra, ket = hamiltonian.axes
+    wrong = replace(hamiltonian, axes=(replace(bra, labels=bra.labels[::-1]), ket))
+    assert rejection(check_closure, full, basis, wrong, 1e-6).reason == "axis_labels"
+
+
+OTHER_FIELDS = {
+    "quantity": "tunnel_matrix",
+    "data": SITES + 5 * np.eye(3),
+    "axes": site_axes(LABELS[::-1]),
+    "unit": "hartree",
+    "convention": "ket bra",
+    "zero": EnergyZero("unknown", "another source"),
+}
+
+
+def test_declaration_does_not_fit_another_tensor():
+    closed = checked()
+    # A new field of Tensor must be added here or to the fields that the declaration ignores.
+    assert OTHER_FIELDS.keys() == {field.name for field in fields(Tensor)} - {"source", "reduction"}
+    for name, value in OTHER_FIELDS.items():
+        assert rejection(replace, closed, **{name: value}).reason == "missing_evidence", name
+    assert replace(closed, source="another file").reduction == closed.reduction
+
+
+def writeable(tensor):
+    tensor.data.flags.writeable = True
+    return tensor
+
+
+IN_PLACE = {
+    "as given": lambda tensor: tensor,
+    "flag": writeable,
+    "pickle": lambda tensor: writeable(pickle.loads(pickle.dumps(tensor))),
+}
+
+
+def checked_operator(config, needs):
+    return Result("operator", "converged", {"operator": checked()})
+
+
+def careless_evolution(config, needs, upstream):
+    tensor = IN_PLACE[config["how"]](upstream["operator"])
+    tensor.data[0, 0] += config["change"]
+    model = tensor.reduction.model
+    found = propagate([Snapshot(0, 0.0, tensor)], START, 1.0, "fs", full_model=model)
+    return Result("propagation", "converged", {"kind": found.reduction.kind})
+
+
+@pytest.mark.parametrize("how", IN_PLACE)
+def test_operator_changed_in_a_stage(how):
+    def run(change):
+        source = Task("operator", "given", "1", {}, checked_operator)
+        config, reads = {"how": how, "change": change}, ((source, ("operator",)),)
+        task = Task("propagation", "exact", "1", config, careless_evolution, reads)
+        return TaskStore().run(task, ("kind",))["kind"]
+
+    if how == "as given":
+        with pytest.raises(ValueError, match="read-only"):
+            run(5.0)
+        return
+    assert run(0.0) == "closed"  # the refusal comes from the change, not from the flag
+    assert rejection(run, 5.0).reason == "missing_evidence"
+
+
+def test_limit_is_converted_from_hartree(operators):
+    """The number 1e-6 is the limit in cm^-1. In hartree it is 0.22 cm^-1."""
+    full, control, basis, hamiltonian = operators
+    block = full.data[LEAK]
+    leaking = with_leak(control, 0.2 * block / np.linalg.norm(block, 2))
+    full, small = (
+        replace(tensor, data=tensor.data / CM, unit="hartree") for tensor in (leaking, hamiltonian)
+    )
+    closed = check_closure(full, basis, small, 1e-6)
+    assert (closed.reduction.kind, closed.reduction.tolerance) == ("closed", 1e-6)
+    assert closed.reduction.leakage * CM == pytest.approx(0.2, rel=1e-6)
+    error = rejection(evolved, [closed], 1.0, tensor_id(full))
+    assert error.reason == "not_closed" and "1e-06 hartree" in str(error)
+    strict = check_closure(replace(full, data=control.data / CM), basis, small, 1e-6 / CM)
+    assert evolved([strict], 1.0, strict.reduction.model)[1].reduction.kind == "closed"
+
+
+def test_registered_declaration_without_the_leakage(operators):
+    """The last digits of the leakage depend on the computer. The tolerance does not."""
+    full, _, basis, hamiltonian = operators
+    tensor = check_closure(full, basis, hamiltonian, 1e-6)
+    record, declared = SourceRecord.of(tensor), tensor.reduction
+    other = replace(declared, leakage=np.nextafter(declared.leakage, np.inf))
+    assert other != declared
+    check_source(replace(tensor, reduction=other), record)
+    other = check_closure(full, basis, hamiltonian, 2e-6)
+    assert other.reduction.kind == "leaky"
+    error = rejection(check_source, other, record)
+    assert error.reason == "source_mismatch" and "The reduction of" in str(error)
+
+
+@pytest.mark.parametrize("tolerance", [np.nan, np.inf, -np.inf])
+def test_import_rejects_a_tolerance_without_a_limit(sample, tolerance):
+    _, given = sample
+    error = rejection(import_site_matrix, **given, tolerance=tolerance)
+    assert error.reason == "non_finite"

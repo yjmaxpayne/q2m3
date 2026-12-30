@@ -207,6 +207,24 @@ def test_canonical_omits_only_registered_fields():
     assert text(cage, omit) == f'{{"atoms": [{record}], "name": "c", "record": "Cage"}}'
 
 
+@pytest.mark.parametrize("names", ["label", "labels", ""])
+def test_canonical_rejects_a_single_string_in_omit(names):
+    """``in`` finds ``lab`` inside ``label``, and two recipes would share an identity."""
+    atoms = [make_dataclass("Site", ["lab", "label"])(number, "x") for number in (1, 2)]
+    for value in (atoms[0], atoms, {"a": (atoms[1],)}):
+        with pytest.raises(TypeError, match=f"fields of Site.* not the single string '{names}'"):
+            canonical(value, {"Site": names})
+    assert text(atoms[0], {"Site": ("label",)}) != text(atoms[1], {"Site": ("label",)})
+
+
+@pytest.mark.parametrize("kind", [tuple, list, set, frozenset, dict.fromkeys])
+def test_canonical_accepts_collections_in_omit(kind):
+    atom = make_dataclass("Site", ["lab", "label"])(1, "x")
+    assert text(atom, {"Site": kind(["label"])}) == '{"lab": 1, "record": "Site"}'
+    assert text(atom, {"Site": kind([])}) == text(atom)
+    assert text(Record(), {"Site": kind(["label"])}) == text(Record())
+
+
 @pytest.mark.parametrize("number", NON_FINITE, ids=str)
 def test_canonical_rejects_non_finite(number):
     values = (

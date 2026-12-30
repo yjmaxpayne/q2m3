@@ -56,6 +56,16 @@ def _canonical_mapping(value: Mapping, omit: Mapping[str, tuple[str, ...]]) -> d
     return {name: canonical(value[names[name]], omit) for name in sorted(names)}
 
 
+def _omitted(omit: Mapping[str, tuple[str, ...]], record: str) -> tuple[str, ...]:
+    names = omit.get(record, ())
+    # ``in`` would also find a field whose name is a part of this string.
+    if isinstance(names, str):
+        raise TypeError(
+            f"Give a collection of the omitted fields of {record}, not the single string {names!r}."
+        )
+    return names
+
+
 def canonical(value: Any, omit: Mapping[str, tuple[str, ...]] | None = None) -> Any:
     """Return the JSON value that defines equality of two recipes.
 
@@ -72,8 +82,9 @@ def canonical(value: Any, omit: Mapping[str, tuple[str, ...]] | None = None) -> 
 
     Raises:
         TcsirError: ``non_finite`` when a number is NaN or infinite.
-        TypeError: The recipe contains another type, two mapping keys are the same string, or a
-            dataclass has a field with the name ``record``.
+        TypeError: The recipe contains another type, two mapping keys are the same string, a
+            dataclass has a field with the name ``record``, or the omitted fields of a dataclass in
+            the recipe are a single string.
     """
     omit = omit or {}
     if value is None or isinstance(value, bool | str):
@@ -88,7 +99,8 @@ def canonical(value: Any, omit: Mapping[str, tuple[str, ...]] | None = None) -> 
         name = type(value).__name__
         if any(f.name == "record" for f in fields(value)):
             raise TypeError(f"{name} cannot have a field with the name 'record'.")
-        kept = (f.name for f in fields(value) if f.name not in omit.get(name, ()))
+        omitted = _omitted(omit, name)
+        kept = (f.name for f in fields(value) if f.name not in omitted)
         return _canonical_mapping({"record": name, **{n: getattr(value, n) for n in kept}}, omit)
     if isinstance(value, Mapping):
         return _canonical_mapping(value, omit)

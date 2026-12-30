@@ -500,8 +500,8 @@ class Execution:
         On disk each step is saved before ``stop`` receives it. A saved step is returned and not
         calculated. The program must then call all stages again with the same input.
 
-        ``step``, ``advance`` and ``stop`` cannot start another stage of the same execution. They
-        can use another execution.
+        ``step``, ``advance`` and ``stop`` cannot start another stage of the same execution, and
+        they cannot call its ``finish``. They can use another execution.
 
         Args:
             label: Text for the reader. On disk it must be a string, or a resume can be rejected.
@@ -599,14 +599,16 @@ class Execution:
             detail: Text about the status.
 
         Raises:
-            RuntimeError: The execution is closed or has another terminal status, or it has no step
-                and ``status`` is ``converged``.
+            RuntimeError: The execution is closed or has another terminal status, a stage of it is
+                running, or it has no step and ``status`` is ``converged``.
             TcsirError: ``state_mismatch`` when the program ended before it used all saved steps.
                 ``locked`` when this execution lost its lock before the write.
             ValueError: ``status`` has another value.
             OSError: The status cannot be written. The execution then has no status.
         """
         self._check_open()
+        if self._iterating:
+            raise RuntimeError("A function of a running stage cannot end the execution.")
         if status not in _STATUSES:
             raise ValueError(f"{status!r} is not a terminal status. Use one of {_STATUSES}.")
         if self.status not in (None, status):

@@ -904,6 +904,72 @@ def test_caught_rejection_changes_nothing(tmp_path, place, source):
             assert summary(read(tmp_path).stages) == [("outer", 3, "converged")]
 
 
+@pytest.mark.parametrize("status", STATUSES)
+@pytest.mark.parametrize("source", ["step", "advance", "stop"])
+@pytest.mark.parametrize("place", ["memory", "disk"])
+def test_finish_inside_a_stage_is_rejected(tmp_path, place, source, status):
+    """A resume could not repeat a program that ended before its last saved step."""
+    execution = new_execution(place, tmp_path)
+    with execution_factory(lambda subject: execution), pytest.raises(RuntimeError) as caught:
+        with execution_scope(None, LimitError):
+            staged(execution, source, lambda execution: execution.finish(status, "early"))
+    execution.close()
+    text = "A function of a running stage cannot end the execution."
+    kept = 1 if source == "step" else 2
+    assert str(caught.value) == text
+    # The scope still records the end, because the stage is over then.
+    assert (execution.status, execution.detail) == ("failed", f"RuntimeError: {text}")
+    assert summary(execution.stages) == [("outer", kept, "failed")]
+    if place == "disk":
+        assert recorded(tmp_path)[0] == "failed"
+        again = new_execution(place, tmp_path)
+        staged(again)
+        again.finish("converged")
+        again.close()
+        assert again.replayed == kept
+        assert summary(read(tmp_path).stages) == [("outer", 3, "converged")]
+
+
+@pytest.mark.parametrize("source", ["step", "advance", "stop"])
+@pytest.mark.parametrize("place", ["memory", "disk"])
+def test_caught_finish_changes_nothing(tmp_path, place, source):
+    """The new run and the resume of a complete run give the same answer."""
+
+    def refused(execution):
+        for status in STATUSES:
+            with pytest.raises(RuntimeError, match="running stage"):
+                execution.finish(status)
+
+    for replayed in (0, 3):
+        execution = new_execution(place, tmp_path)
+        staged(execution, source, refused)  # ``step`` does not run for a saved step
+        assert (execution.status, execution.detail) == (None, None)
+        execution.finish("converged")
+        execution.close()
+        assert summary(execution.stages) == [("outer", 3, "converged")]
+        if place == "disk":
+            assert execution.replayed == replayed
+            assert read(tmp_path).status == "converged"
+
+
+@pytest.mark.parametrize("place", ["memory", "disk"])
+def test_scope_inside_a_stage_cannot_end_the_execution(tmp_path, place):
+    """The end of the inner scope would record ``converged`` for the outer program."""
+
+    def inner(execution):
+        with execution_scope(None, LimitError):
+            pass
+
+    execution = new_execution(place, tmp_path)
+    with execution_factory(lambda subject: execution):
+        with pytest.raises(RuntimeError, match="running stage cannot end"):
+            with execution_scope(None, LimitError):
+                staged(execution, "advance", inner)
+    execution.close()
+    assert execution.status == "failed"
+    assert summary(execution.stages) == [("outer", 2, "failed")]
+
+
 STAGE_ENDS = {  # end of the first stage: its error, and the stages in the record
     "normal": (None, [("outer", 3, "converged")]),
     "error": (ArithmeticError(), [("outer", 1, "failed")]),

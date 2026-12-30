@@ -1,6 +1,8 @@
 TCSIR API
 =========
 
+.. versionadded:: 0.7.0
+
 ``q2m3.tcsir`` holds the records and the executor of resumable calculations. It
 depends only on the standard library and NumPy. It needs no optional extra. It
 needs a POSIX system, also when an execution stays in memory.

@@ -555,6 +555,8 @@ raises an exception, an existing file at the path keeps its content.
 Checkpoints and resumed runs
 ----------------------------
 
+.. versionadded:: 0.7.0
+
 ``run_sqd_embedded_checkpointed`` runs ``run_sqd_embedded`` and saves each completed
 step in a directory. A later process can continue the run. The function takes the
 directory first. The other arguments and the result are those of
@@ -719,6 +721,8 @@ Limits of checkpoints
 Reusable tasks
 --------------
 
+.. versionadded:: 0.7.0
+
 ``q2m3.tcsir`` supplies the records and the executor of these checkpoints. You can use
 it for your own calculations. A ``Task`` declares one calculation: its kind, method,
 version, input and function. ``TaskStore`` calculates only the tasks that have no
@@ -828,6 +832,8 @@ Limits of tasks and executions
 
 Reduced models and closure declarations
 ---------------------------------------
+
+.. versionadded:: 0.7.0
 
 A reduced operator can lose a part of its full model. ``q2m3.tcsir`` records this
 relation as a ``Reduction``. ``q2m3.exciton`` requires the declaration of each operator

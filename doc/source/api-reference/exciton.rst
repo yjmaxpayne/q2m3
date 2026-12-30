@@ -1,6 +1,8 @@
 Exciton API
 ===========
 
+.. versionadded:: 0.7.0
+
 ``q2m3.exciton`` applies :doc:`tcsir` to single-excitation models of site energies and
 couplings. It imports a site matrix, checks its declarations and propagates a state.
 It needs no optional extra.

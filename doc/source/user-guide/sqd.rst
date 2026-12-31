@@ -699,9 +699,10 @@ Limits of checkpoints
   threads raises ``ValueError``. HF and CASCI runs can continue with another number of
   threads. If a saved step does not repeat bit for bit, the run stops with
   ``state_mismatch``.
-- Do not call ``run_sqd_embedded_checkpointed`` and ``run_sqd_embedded`` in different
-  threads at the same time. During its call, the checkpointed function replaces
-  internal functions of ``run_sqd_embedded`` for all threads.
+- Simultaneous calls of ``run_sqd_embedded`` and ``run_sqd_embedded_checkpointed`` in
+  different threads were tested only for ``model="pe"`` with ``solver="hf"`` or
+  ``solver="casci"``. Each checkpointed call had a different directory. Simultaneous SQD
+  calls and simultaneous calls with the same directory were not tested.
 - The basis and the auxiliary basis must be names that PySCF supplies. A basis file
   raises ``ValueError``, because the record cannot show the content of the file. A name
   that PySCF finds in ``USER_BASIS_ALIAS`` or ``USER_GTH_ALIAS`` of its configuration
@@ -826,6 +827,11 @@ Limits of tasks and executions
   the process ends.
 - An execution cannot resume when the program caught an error of a middle stage and
   then ran another stage. The resume is rejected with ``state_mismatch``.
+- ``run_sqd_embedded`` also takes its executions from ``execution_factory`` when you call
+  it in such a block. One execution can run the loop of one reference frame in one call
+  only. Another call or another frame on the same execution raises ``RuntimeError``.
+  Supply a new execution for each call. With ``report_frame_loss=True``, supply a new one
+  for each of the two frames. Without a factory, the executions stay in memory.
 - ``Task.config`` cannot contain a ``MappingProxyType``. Convert it to a ``dict`` first.
 - Two versions of Python give different function digests. The store rejects a task file
   of another version with ``software_mismatch``.

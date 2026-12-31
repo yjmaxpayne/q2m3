@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-30 19:55+0800\n"
-"PO-Revision-Date: 2026-12-30 11:56+0000\n"
+"POT-Creation-Date: 2026-12-31 12:57+0800\n"
+"PO-Revision-Date: 2026-12-31 04:57+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -224,112 +224,121 @@ msgid "Run the self-consistent embedded active-space workflow."
 msgstr "运行自洽的嵌入活性空间工作流。"
 
 #: of q2m3.sqd.embedded.run_sqd_embedded:3
+msgid ""
+"The loop of each reference frame runs on one TCSIR execution. By default, the executions stay in "
+"memory. In a block of ``q2m3.tcsir.execution_factory``, the factory supplies them. Another call "
+"or another frame on the same execution raises ``RuntimeError``."
+msgstr ""
+"每个参考框架的循环在一个 TCSIR 执行中运行。默认情况下，执行保留在内存中。在 ``q2m3.tcsir.execution_factory`` "
+"的代码块中，由工厂函数提供执行。在同一个执行上再次调用或使用另一个框架时，抛出 ``RuntimeError``。"
+
+#: of q2m3.sqd.embedded.run_sqd_embedded:7
 msgid "QM region; several molecules are joined in input order."
 msgstr "QM 区域；多个分子按输入顺序合并。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:4 q2m3.sqd.embedded_contract.EmbeddedInput:15
+#: of q2m3.sqd.embedded.run_sqd_embedded:8 q2m3.sqd.embedded_contract.EmbeddedInput:15
 msgid "Active-space choice."
 msgstr "活性空间选择。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:5 q2m3.sqd.embedded_contract.EmbeddedInput:21
+#: of q2m3.sqd.embedded.run_sqd_embedded:9 q2m3.sqd.embedded_contract.EmbeddedInput:21
 msgid "MM environment, or None for ``model=None``."
 msgstr "MM 环境；``model=None`` 时为 None。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:6 q2m3.sqd.embedded_contract.EmbeddedInput:33
+#: of q2m3.sqd.embedded.run_sqd_embedded:10 q2m3.sqd.embedded_contract.EmbeddedInput:33
 msgid "``\"point_charge\"``, ``\"pe\"`` or None (vacuum)."
 msgstr "``\"point_charge\"``、``\"pe\"`` 或 None（真空）。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:7
+#: of q2m3.sqd.embedded.run_sqd_embedded:11
 msgid "Reference frame, ``\"vacuum\"`` or ``\"relaxed\"``."
 msgstr "参考框架，``\"vacuum\"`` 或 ``\"relaxed\"``。"
 
-#: of q2m3.sqd.embedded.EmbeddedSQDResult:98 q2m3.sqd.embedded.run_sqd_embedded:8
+#: of q2m3.sqd.embedded.EmbeddedSQDResult:98 q2m3.sqd.embedded.run_sqd_embedded:12
 #: q2m3.sqd.embedded_contract.EmbeddedInput:45
 msgid "``\"hf\"``, ``\"casci\"`` or ``\"sqd\"``."
 msgstr "``\"hf\"``、``\"casci\"`` 或 ``\"sqd\"``。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:9
+#: of q2m3.sqd.embedded.run_sqd_embedded:13
 msgid "Also solve the other frame and report E(vacuum) - E(relaxed)."
 msgstr "同时求解另一个框架，并报告 E(vacuum) - E(relaxed)。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:10
+#: of q2m3.sqd.embedded.run_sqd_embedded:14
 msgid "cppe options for the frame, the loop and the environment polarization."
 msgstr "用于框架、环路与环境极化的 cppe 选项。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:11
+#: of q2m3.sqd.embedded.run_sqd_embedded:15
 msgid "LUCJ configuration (SQD only)."
 msgstr "LUCJ 配置（仅 SQD）。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:12
+#: of q2m3.sqd.embedded.run_sqd_embedded:16
 msgid "Reference configuration (SQD only)."
 msgstr "参考配置（仅 SQD）。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:13
+#: of q2m3.sqd.embedded.run_sqd_embedded:17
 msgid "Sampling seed (SQD only)."
 msgstr "采样种子（仅 SQD）。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:14
+#: of q2m3.sqd.embedded.run_sqd_embedded:18
 msgid "Accept an SQD set smaller than the full CI space."
 msgstr "接受小于完整 CI 空间的 SQD 集合。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:15
+#: of q2m3.sqd.embedded.run_sqd_embedded:19
 msgid "Exact or fitted two-electron integrals, for both frames."
 msgstr "精确或拟合的双电子积分，用于两个框架。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:16
+#: of q2m3.sqd.embedded.run_sqd_embedded:20
 msgid "Unit cell. Periodic systems are not supported, so it must be None."
 msgstr "晶胞。不支持周期体系，所以必须为 None。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:18
+#: of q2m3.sqd.embedded.run_sqd_embedded:22
 msgid "The ``EmbeddedSQDResult`` of the main frame."
 msgstr "主框架的 ``EmbeddedSQDResult``。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:20
+#: of q2m3.sqd.embedded.run_sqd_embedded:24
 msgid ""
 "The arguments are not a legal combination,     ``report_frame_loss`` is True for ``model=None``, "
 "or the auxiliary basis     is unknown or does not cover every element."
 msgstr "参数组合不合法时；``model=None`` 时 ``report_frame_loss`` 为 True；或辅助基组未知，或没有覆盖每个元素。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:21
+#: of q2m3.sqd.embedded.run_sqd_embedded:25
 msgid "``cell`` is not None. Checked before any SCF."
 msgstr "``cell`` 不为 None。在任何 SCF 之前检查。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:22
+#: of q2m3.sqd.embedded.run_sqd_embedded:26
 msgid "The SQD set is not the full CI space and     ``allow_partial_subspace`` is False."
 msgstr "SQD 集合不是完整 CI 空间，且 ``allow_partial_subspace`` 为 False 时。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:23
+#: of q2m3.sqd.embedded.run_sqd_embedded:27
 msgid "The polarizable loop did not converge."
 msgstr "极化环路没有收敛时。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:24
+#: of q2m3.sqd.embedded.run_sqd_embedded:28
 msgid "The frame SCF did not converge."
 msgstr "框架 SCF 没有收敛时。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:25
+#: of q2m3.sqd.embedded.run_sqd_embedded:29
 msgid "cppe did not converge the induced dipoles."
 msgstr "cppe 没有使诱导偶极收敛时。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:26
+#: of q2m3.sqd.embedded.run_sqd_embedded:30
 msgid "``model=\"pe\"`` and the polarizable-embedding backend is missing."
 msgstr "``model=\"pe\"`` 且缺少极化嵌入后端时。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:27
+#: of q2m3.sqd.embedded.run_sqd_embedded:31
 msgid ""
 "The AO and PE site counts are outside the measured     domain of the integral method. Exact "
 "integrals: the process tree RSS     reaches 12288 MB. Density fitting: the estimated memory "
 "exceeds a limit,     or PySCF stored the fitted tensor on disk."
 msgstr "AO 数与 PE 位点数超出该积分方法的实测域。精确积分：进程树 RSS 达到 12288 MB。密度拟合：估计内存超出某个限制，或 PySCF 把拟合张量存到了磁盘。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:28
+#: of q2m3.sqd.embedded.run_sqd_embedded:32
 msgid "The SQD worker exceeds the wall budget."
 msgstr "SQD 工作进程超出墙钟预算。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:29
+#: of q2m3.sqd.embedded.run_sqd_embedded:33
 msgid "The SQD worker exceeds the memory budget."
 msgstr "SQD 工作进程超出内存预算。"
 
-#: of q2m3.sqd.embedded.run_sqd_embedded:30
+#: of q2m3.sqd.embedded.run_sqd_embedded:34
 msgid "``solver=\"sqd\"``, and ffsim already started its thread pool in     this process."
 msgstr "``solver=\"sqd\"``，且 ffsim 已在本进程中启动线程池。"
 
@@ -892,32 +901,33 @@ msgid ""
 "A resume reads the reference frames and the saved steps, and calculates only the missing steps. "
 "It needs the same arguments and the same software. The number of BLAS threads can change for HF "
 "and CASCI, but SQD needs one thread. ``timings_s`` and ``wall_s`` of the result cover only this "
-"call. The times in ``sqd_result`` belong to the call that calculated the step. Do not call "
-"``run_sqd_embedded`` in another thread at the same time."
+"call. The times in ``sqd_result`` belong to the call that calculated the step. Simultaneous calls"
+" in different threads were tested only for polarizable HF and CASCI runs, with a different "
+"directory for each checkpointed call."
 msgstr ""
 "恢复时读取参考框架与已保存的步骤，只计算缺少的步骤。恢复需要相同的参数与相同的软件。HF 与 CASCI 可以改变 BLAS 线程数，但 SQD 需要 1 个线程。结果的 "
-"``timings_s`` 与 ``wall_s`` 只覆盖本次调用。``sqd_result`` 中的时间属于计算该步骤的调用。不要同时在另一个线程中调用 "
-"``run_sqd_embedded``。"
+"``timings_s`` 与 ``wall_s`` 只覆盖本次调用。``sqd_result`` 中的时间属于计算该步骤的调用。在不同线程中同时调用，只对极化嵌入的 HF 与 CASCI "
+"运行做过测试。每个带检查点的调用使用不同的目录。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:9
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:10
 msgid ""
 "Directory of the run. It is made when it does not exist. One directory holds one run, with a "
 "subdirectory for each reference frame."
 msgstr "运行的目录。目录不存在时，程序建立它。一个目录保存一个运行，每个参考框架有一个子目录。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:11
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:12
 msgid "QM region, as in ``run_sqd_embedded``."
 msgstr "QM 区，含义同 ``run_sqd_embedded``。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:12
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:13
 msgid "Keyword arguments of ``run_sqd_embedded``."
 msgstr "``run_sqd_embedded`` 的关键字参数。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:14
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:15
 msgid "The result of ``run_sqd_embedded``."
 msgstr "``run_sqd_embedded`` 的结果。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:16
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:17
 msgid ""
 "``non_finite`` when an argument contains NaN or an infinite number.     ``request_mismatch`` when"
 " the directory holds a run with other arguments.     ``software_mismatch`` when the version of a "
@@ -930,21 +940,21 @@ msgstr ""
 "``software_mismatch``。另一个运行已打开该目录时为 ``locked``。已保存的步骤与它之前的步骤不衔接时为 ``state_mismatch``。文件不完整或不可读时为 "
 "``missing_step``、``missing_field``、``unknown_version`` 或 ``corrupt``。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:17
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:18
 msgid ""
 "The basis or the auxiliary basis names a file, or an alias for one in the     configuration of "
 "PySCF."
 msgstr "基组或辅助基组指向文件，或是 PySCF 配置中指向文件的别名。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:18
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:19
 msgid "The steps of the result are not all in the checkpoint."
 msgstr "结果的步骤没有全部保存在检查点中。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:19
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:20
 msgid "The directory cannot be read or written."
 msgstr "无法读取或写入该目录。"
 
-#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:20
+#: of q2m3.sqd.embedded_checkpoint.run_sqd_embedded_checkpointed:21
 msgid ""
 "All errors of ``run_sqd_embedded``. After its loop has started, read the     status, the detail "
 "and the steps with ``read_embedded_checkpoint``."
@@ -1642,3 +1652,19 @@ msgstr "cppe 没有使环境的诱导偶极矩收敛。"
 #~ "``software_mismatch``。另一个运行已打开该目录时为 ``locked``。已保存的步骤与它之前的步骤不衔接时为 "
 #~ "``state_mismatch``。文件不完整或不可读时为 ``missing_step``、``missing_field``、``unknown_version``"
 #~ " 或 ``corrupt``。"
+
+#~ msgid ""
+#~ "A resume reads the reference frames and the "
+#~ "saved steps, and calculates only the missing steps."
+#~ " It needs the same arguments and the same "
+#~ "software. The number of BLAS threads can change "
+#~ "for HF and CASCI, but SQD needs one thread."
+#~ " ``timings_s`` and ``wall_s`` of the result cover "
+#~ "only this call. The times in ``sqd_result`` belong"
+#~ " to the call that calculated the step. Do "
+#~ "not call ``run_sqd_embedded`` in another thread at "
+#~ "the same time."
+#~ msgstr ""
+#~ "恢复时读取参考框架与已保存的步骤，只计算缺少的步骤。恢复需要相同的参数与相同的软件。HF 与 CASCI 可以改变 BLAS "
+#~ "线程数，但 SQD 需要 1 个线程。结果的 ``timings_s`` 与 ``wall_s``"
+#~ " 只覆盖本次调用。``sqd_result`` 中的时间属于计算该步骤的调用。不要同时在另一个线程中调用 ``run_sqd_embedded``。"

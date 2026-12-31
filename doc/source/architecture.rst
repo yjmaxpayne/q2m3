@@ -195,9 +195,10 @@ The embedded entry repeats the active-space solve until the QM density and the e
 The geometry and integral entries share the SQD executor.
 With ``solver="sqd"``, the embedded entry calls the same executor.
 
-``run_sqd_embedded_checkpointed`` runs the embedded entry on TCSIR executions.
+``run_sqd_embedded`` runs the loop of each reference frame on one TCSIR execution.
+By default, the execution stays in memory, and the entry writes no checkpoint.
+``run_sqd_embedded_checkpointed`` runs the same loop on executions in a directory.
 It saves the reference frame and each step, so a later process can continue the run.
-``run_sqd_embedded`` keeps its own loop and writes no checkpoint.
 
 The executor checks frame and Hamiltonian hashes, tensor shapes, symmetries, constants, energies, and residuals.
 It applies a shared wall deadline and polls process-tree RSS.

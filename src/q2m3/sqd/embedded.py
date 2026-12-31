@@ -1151,6 +1151,10 @@ def run_sqd_embedded(
 ) -> EmbeddedSQDResult:
     """Run the self-consistent embedded active-space workflow.
 
+    The loop of each reference frame runs on one TCSIR execution. By default, the executions stay
+    in memory. In a block of ``q2m3.tcsir.execution_factory``, the factory supplies them. Another
+    call or another frame on the same execution raises ``RuntimeError``.
+
     Args:
         qm: QM region; several molecules are joined in input order.
         active: Active-space choice.

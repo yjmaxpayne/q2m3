@@ -419,8 +419,9 @@ def run_sqd_embedded_checkpointed(
     A resume reads the reference frames and the saved steps, and calculates only the missing steps.
     It needs the same arguments and the same software. The number of BLAS threads can change for HF
     and CASCI, but SQD needs one thread. ``timings_s`` and ``wall_s`` of the result cover only this
-    call. The times in ``sqd_result`` belong to the call that calculated the step. Do not call
-    ``run_sqd_embedded`` in another thread at the same time.
+    call. The times in ``sqd_result`` belong to the call that calculated the step. Simultaneous
+    calls in different threads were tested only for polarizable HF and CASCI runs, with a different
+    directory for each checkpointed call.
 
     Args:
         checkpoint: Directory of the run. It is made when it does not exist. One directory holds

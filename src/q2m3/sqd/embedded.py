@@ -25,6 +25,7 @@ from typing import Any, Literal
 
 import numpy as np
 
+from q2m3 import tcsir
 from q2m3.constants import BANNED_TERMS, HARTREE_TO_KCAL_MOL
 from q2m3.environment import MMEnvironment, PEPotential
 from q2m3.interfaces import polarizable_embedding
@@ -348,7 +349,12 @@ def build_embedded_problem(
         mf = qmmm.mm_charge(scf.RHF(mol), coords, charges, unit="Angstrom")
         delta_nuclear = float(mf.energy_nuc() - mol.energy_nuc())
     try:
-        frame_data = build_frame(mol, frame, model, environment, active, options, integrals)
+        frame_data = tcsir.prepare(
+            frame,
+            "reference_frame",
+            lambda: build_frame(mol, frame, model, environment, active, options, integrals),
+            mol,
+        )
     except TensorOnDiskError as error:
         raise ResourceModelDomainError(
             f"{error}, because too little of the {polarizable_embedding.TENSOR_BUDGET_MB:.0f} MB "
@@ -733,7 +739,7 @@ def embedded_step(
 
 
 @dataclass(frozen=True)
-class _LoopStage:
+class _StageRecord:
     """Inputs and outputs of every step of one loop stage, in call order."""
 
     d_ins: tuple[np.ndarray, ...]
@@ -783,10 +789,10 @@ class _LoopStage:
 
 
 @dataclass(frozen=True)
-class _SQDLoop(_LoopStage):
+class _SQDRecord(_StageRecord):
     """SQD loop: the stage of the main result, the sampling stage and the rerun."""
 
-    phase1: _LoopStage
+    phase1: _StageRecord
     determinants_frozen_at: int | None = None
     freeze_sensitivity_ha: float | None = None
     freeze_sensitivity_reason: str | None = None
@@ -812,7 +818,7 @@ def _reference_density(problem: EmbeddedProblem) -> np.ndarray:
     return _read_only(fd.core_density + (c_act * occ) @ c_act.T)
 
 
-def _converged(stage: _LoopStage) -> bool:
+def _stage_converged(stage: _StageRecord) -> bool:
     delta_e = stage.last_delta_e
     # NaN fails both comparisons, so a NaN energy or density never converges.
     return (
@@ -822,83 +828,104 @@ def _converged(stage: _LoopStage) -> bool:
     )
 
 
-def _iterate(
+def _stage_record(steps: tuple[tcsir.Step, ...]) -> _StageRecord:
+    return _StageRecord(
+        tuple(step.state["d_in"] for step in steps), tuple(step.output for step in steps)
+    )
+
+
+def _run_stage(
     problem: EmbeddedProblem, determinants: tuple[np.ndarray, np.ndarray] | None = None
-) -> tuple[_LoopStage, bool]:
-    """Run at most 15 steps from D0 and report whether the last step converged."""
-    d_in = _reference_density(problem)
-    d_ins: list[np.ndarray] = []
-    outputs: list[StepOutput] = []
-    for _ in range(_LOOP_MAX_ITER):
-        d_ins.append(d_in)
-        outputs.append(embedded_step(problem, d_in, determinants))
-        stage = _LoopStage(tuple(d_ins), tuple(outputs))
-        if _converged(stage):
-            return stage, True
-        d_in = outputs[-1].d_out
-    return stage, False
+) -> tuple[_StageRecord, bool]:
+    """Run one stage from D0 on the current execution and report whether it converged.
+
+    A polarizable run feeds each D_out back as the next D_in and takes at most 15 steps.
+    V does not depend on the density in other runs, so one step completes them.
+    """
+    # Orbitals without electrons do not change D0, so the state also holds the active orbitals.
+    start = {
+        "d_in": _reference_density(problem),
+        "active_coeff": problem.frame_data.active_coeff,
+    }
+    if determinants is not None:
+        start["alpha"], start["beta"] = determinants
+
+    def step(state: Mapping[str, np.ndarray]) -> StepOutput:
+        fixed_set = None if determinants is None else (state["alpha"], state["beta"])
+        return embedded_step(problem, state["d_in"], fixed_set)
+
+    def advance(state: Mapping[str, np.ndarray], output: StepOutput) -> dict[str, np.ndarray]:
+        return {**state, "d_in": output.d_out}
+
+    one_step = problem.model != "pe"
+    steps, status = tcsir.current_execution().iterate(
+        "sampled_set" if determinants is None else "fixed_set",
+        start,
+        step,
+        advance,
+        stop=lambda steps: one_step or _stage_converged(_stage_record(steps)),
+        max_steps=1 if one_step else _LOOP_MAX_ITER,
+    )
+    return _stage_record(steps), status == "converged"
 
 
-def _not_converged(name: str, stage: _LoopStage) -> PELoopConvergenceError:
+def _stage_error(name: str, stage: _StageRecord) -> PELoopConvergenceError:
     return PELoopConvergenceError(
         f"The {name} did not converge in {_LOOP_MAX_ITER} steps: "
         f"last |dE| = {abs(stage.last_delta_e):.3e} Ha, last dD = {stage.delta_d[-1]:.3e}"
     )
 
 
-def _freeze_sensitivity(
+def _rerun_sensitivity(
     problem: EmbeddedProblem, determinants: tuple[np.ndarray, np.ndarray], e_main: float
 ) -> tuple[float | None, str | None]:
     """Energy of the loop on the last sampled set minus the main energy, or the failure."""
     try:
-        stage, converged = _iterate(problem, determinants)
+        stage, converged = _run_stage(problem, determinants)
     except InducedDipoleConvergenceError as exc:
         return (
             None,
             f"The rerun on the last sampled set raised InducedDipoleConvergenceError: {exc}",
         )
     if not converged:
-        return None, str(_not_converged("rerun on the last sampled set", stage))
+        return None, str(_stage_error("rerun on the last sampled set", stage))
     return stage.outputs[-1].e_total - e_main, None
 
 
-def _run_loop(problem: EmbeddedProblem) -> _LoopStage:
-    """Run the self-consistent loop.
+def _run_program(problem: EmbeddedProblem) -> _StageRecord:
+    """Run the stages of the self-consistent loop in one TCSIR execution.
 
-    Each step reads ``embedded_step`` from this module when it runs. Point-charge
-    and vacuum runs call the step once at D0. Polarizable runs start at D0, feed
-    each D_out back as the next D_in without mixing, and stop at the first step
-    with |dE| < 1e-8 Ha and max|D_out - D_in| < 1e-6.
+    The execution calls ``embedded_step`` for every step. Point-charge and vacuum
+    runs call it once at D0. Polarizable runs start at D0, feed each D_out back as
+    the next D_in without mixing, and stop at the first step with |dE| < 1e-8 Ha
+    and max|D_out - D_in| < 1e-6.
 
-    ``solver="sqd"`` returns an ``_SQDLoop``. Phase 1 samples a new set in every
+    ``solver="sqd"`` returns an ``_SQDRecord``. Phase 1 samples a new set in every
     step. When phase 1 does not converge, phase 2 restarts at D0 on the set of
     the first phase-1 step, and a diagnostic rerun on the set of the last
     phase-1 step gives the freeze sensitivity.
 
     Raises:
         PELoopConvergenceError: 15 steps do not converge (for SQD: in phase 2).
+            The execution then ends with the status ``max_steps``.
         InducedDipoleConvergenceError: cppe did not converge the induced dipoles
             outside the diagnostic rerun.
     """
-    if problem.model != "pe":
-        d_in = _reference_density(problem)
-        stage = _LoopStage((d_in,), (embedded_step(problem, d_in),))
-        converged = True
-    else:
-        stage, converged = _iterate(problem)
-    if problem.solver != "sqd":
+    with tcsir.execution_scope(problem, PELoopConvergenceError):
+        phase1, converged = _run_stage(problem)
+        if problem.solver != "sqd":
+            if not converged:
+                raise _stage_error(f"{problem.solver!r} embedded loop", phase1)
+            return phase1
+        if converged:
+            return _SQDRecord(phase1.d_ins, phase1.outputs, phase1=phase1)
+        phase2, converged = _run_stage(problem, phase1.outputs[0].determinants)
         if not converged:
-            raise _not_converged(f"{problem.solver!r} embedded loop", stage)
-        return stage
-    if converged:
-        return _SQDLoop(stage.d_ins, stage.outputs, phase1=stage)
-    phase2, converged = _iterate(problem, stage.outputs[0].determinants)
-    if not converged:
-        raise _not_converged("SQD embedded loop on the first sampled set", phase2)
-    sensitivity, reason = _freeze_sensitivity(
-        problem, stage.outputs[-1].determinants, phase2.outputs[-1].e_total
-    )
-    return _SQDLoop(phase2.d_ins, phase2.outputs, stage, 1, sensitivity, reason)
+            raise _stage_error("SQD embedded loop on the first sampled set", phase2)
+        sensitivity, reason = _rerun_sensitivity(
+            problem, phase1.outputs[-1].determinants, phase2.outputs[-1].e_total
+        )
+        return _SQDRecord(phase2.d_ins, phase2.outputs, phase1, 1, sensitivity, reason)
 
 
 @dataclass(frozen=True)
@@ -918,7 +945,7 @@ class LoopHistory:
     set_sizes: tuple[tuple[int, int] | None, ...]
 
 
-def _history(stage: _LoopStage) -> LoopHistory:
+def _history(stage: _StageRecord) -> LoopHistory:
     return LoopHistory(
         tuple(o.e_total for o in stage.outputs), stage.delta_d, stage.seeds, stage.set_sizes
     )
@@ -1036,7 +1063,7 @@ def _lowdin_active_orbitals(mol: Any, frame_data: FrameData) -> np.ndarray:
 
 
 def _checked_subspace(
-    problem: EmbeddedProblem, loop: _LoopStage
+    problem: EmbeddedProblem, loop: _StageRecord
 ) -> tuple[tuple[int, int] | None, bool | None]:
     """Return the subspace dimensions and the full-subspace flag of an SQD loop.
 
@@ -1059,7 +1086,7 @@ def _checked_subspace(
 
 
 def _last_step_report(
-    problem: EmbeddedProblem, loop: _LoopStage, full: bool | None
+    problem: EmbeddedProblem, loop: _StageRecord, full: bool | None
 ) -> tuple[float | None, float | None, Any]:
     """Return E_T0, the residual E_SQD - E_T0 and the baseline result of an SQD loop.
 
@@ -1200,14 +1227,14 @@ def run_sqd_embedded(
     )
     with _stage_clock() as clock:
         problem = build_embedded_problem(qm, frame=frame, **kwargs)
-        loop = _run_loop(problem)
+        loop = _run_program(problem)
         dims, full = _checked_subspace(problem, loop)
         e_t0, residual, baseline = _last_step_report(problem, loop, full)
         frame_loss = None
         if report_frame_loss:
             other = "relaxed" if frame == "vacuum" else "vacuum"
             other_problem = build_embedded_problem(qm, frame=other, **kwargs)
-            other_loop = _run_loop(other_problem)
+            other_loop = _run_program(other_problem)
             _checked_subspace(other_problem, other_loop)
             energies = {frame: loop.outputs[-1].e_total, other: other_loop.outputs[-1].e_total}
             frame_loss = energies["vacuum"] - energies["relaxed"]
@@ -1219,7 +1246,7 @@ def run_sqd_embedded(
                         problem.pe_potential, problem.pe_options
                     )
                 )
-    is_sqd = isinstance(loop, _SQDLoop)
+    is_sqd = isinstance(loop, _SQDRecord)
     stages = (loop.phase1, loop) if is_sqd and loop.determinants_frozen_at else (loop,)
     last = loop.outputs[-1]
     fd = problem.frame_data

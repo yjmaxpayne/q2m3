@@ -446,8 +446,6 @@ def run_sqd_embedded_checkpointed(
         Exception: All errors of ``run_sqd_embedded``. After its loop has started, read the
             status, the detail and the steps with ``read_embedded_checkpoint``.
     """
-    from q2m3.sqd._embedded_s1 import installed_s1
-
     # The recipe and the workflow both read the region. An iterator gives its molecules only once.
     if isinstance(qm, Iterable):
         qm = list(qm)
@@ -460,7 +458,7 @@ def run_sqd_embedded_checkpointed(
         return executions[subject if isinstance(subject, str) else subject.frame]
 
     try:
-        with tcsir.execution_factory(execution_of), installed_s1():
+        with tcsir.execution_factory(execution_of):
             result = embedded.run_sqd_embedded(qm, **arguments)
         _check_use(executions, result)
         return result

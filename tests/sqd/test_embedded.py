@@ -109,7 +109,7 @@ def _fake_problem(model="pe", solver="casci"):
 
 def _run(monkeypatch, step, **kw):
     monkeypatch.setattr(embedded, "embedded_step", step)
-    return embedded._run_loop(_fake_problem(**kw))
+    return embedded._run_program(_fake_problem(**kw))
 
 
 def test_fixture_reference_density_differs_from_core_density() -> None:
@@ -232,7 +232,7 @@ def test_real_pe_loop_converges(water_env, solver) -> None:
         solver=solver,
         pe_options={"iso_pol": True},
     )
-    stage = embedded._run_loop(problem)
+    stage = embedded._run_program(problem)
     d0 = _independent_d0(problem.frame_data, problem.nelec)
     assert np.max(np.abs(stage.d_ins[0] - d0)) <= 1e-12
     assert len(stage.outputs) >= 2
@@ -312,7 +312,7 @@ def _run_sqd(monkeypatch, step, model="pe"):
     problem = SimpleNamespace(
         model=model, solver="sqd", frame_data=_frame(), nelec=NELEC, seed=SEED
     )
-    return embedded._run_loop(problem)
+    return embedded._run_program(problem)
 
 
 def _two_phase_step(first=FIRST_SET_CONVERGES, last=LAST_SET_CONVERGES, fail_at=None):
@@ -493,7 +493,7 @@ def test_real_sqd_phase1_records_entry_seed(pyridine_631gs, water_env, monkeypat
         seed=1,
     )
     threads = _thread_count()
-    loop = embedded._run_loop(problem)
+    loop = embedded._run_program(problem)
     # A rayon pool in the parent makes later forks hang: no new parent threads.
     assert _thread_count() == threads
     assert loop.determinants_frozen_at is None, "converged in phase 1 before"

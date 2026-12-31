@@ -10,11 +10,15 @@ is then a script, and an audit hook records the opened files, processes and thre
 C code raises no audit event. The record therefore misses files that only the HDF5
 library opens, and the threads of OpenMP and of the ffsim pool.
 
+Other tests show that ``q2m3`` has one self-consistent loop, that the TCSIR executor runs
+each step of it, and that simultaneous calls do not change each other.
+
 Print a new snapshot with ``python tests/sqd/test_embedded_migration.py snapshot``.
 """
 
 from __future__ import annotations
 
+import ast
 import inspect
 import json
 import multiprocessing
@@ -48,6 +52,20 @@ SNAPSHOT = FIXTURES / "embedded_s0_contract.json"
 CALLS = ("point_charge-casci", "pe-casci", "pe-sqd")
 RAISING = ("static", "pe")
 RETURNED = "returned a result"
+# The removed loop, and the end of each name of the temporary program that replaced it.
+OLD_NAMES = ("_run_loop", "_iterate", "_converged", "_not_converged", "_freeze_sensitivity")
+OLD_NAMES += ("_LoopStage", "_SQDLoop")
+OLD_NAME = re.compile(rf"(?<!\w)(?:{'|'.join(OLD_NAMES)}|\w*_s1)(?!\w)")
+# Label and status of each stage, for the forms of ``checkpoint_worker.py``.
+ONE_STAGE = [["sampled_set", "converged"]]
+STAGES = {
+    "vacuum": ONE_STAGE,
+    "point charges": ONE_STAGE,
+    "polarizable": ONE_STAGE,
+    "stages": [["sampled_set", "max_steps"], *[["fixed_set", "converged"]] * 2],
+    "frame loss": ONE_STAGE * 2,
+}
+ONE_STEP = ("vacuum", "point charges")
 
 WRITE_FLAGS = ("WRONLY", "RDWR", "CREAT", "EXCL", "TRUNC", "APPEND")
 EVENTS = {
@@ -266,8 +284,9 @@ def _call(form: str, base: dict[str, Path], out: Path) -> dict:
     left = _files(recorder, base)
     document = out.with_name("document.json")
     write_embedded_result(result, document)
-    layout = document_layout(json.loads(document.read_text(encoding="utf-8")))
-    return {"events": recorder.lines(), "left": left, "layout": layout}
+    content = json.loads(document.read_text(encoding="utf-8"))
+    record = {"events": recorder.lines(), "left": left, "layout": document_layout(content)}
+    return record | {"document": content}
 
 
 def _raised(**options) -> list[str] | str:
@@ -387,6 +406,192 @@ def _forms(base: dict[str, Path]) -> dict:
     return {"events": recorder.lines(), "left": _files(recorder, base)}
 
 
+def _loop_outside(problem, determinants=None):
+    """Loop that does not use the executor. Its step is a function called ``iterate``."""
+    from q2m3.sqd import embedded
+
+    def iterate(d_in):
+        return embedded.embedded_step(problem, d_in, determinants)
+
+    d_ins, outputs = [embedded._reference_density(problem)], []
+    while True:
+        outputs.append(iterate(d_ins[-1]))
+        record = embedded._StageRecord(tuple(d_ins), tuple(outputs))
+        if embedded._stage_converged(record):
+            return record, True
+        d_ins.append(outputs[-1].d_out)
+
+
+def _executed(form: str) -> dict:
+    """Run one form and find the executor on the stack of each step.
+
+    ``stages`` has the label, the status, the number of steps and the number of step calls for
+    each call of the executor. ``outside`` is the number of step calls that it does not make.
+    """
+    import checkpoint_worker as worker
+
+    from q2m3 import tcsir
+    from q2m3.sqd import embedded
+
+    changes = {"_run_stage": _loop_outside} if form == "loop outside" else {}
+    form = "polarizable" if changes else form
+    execute, step = tcsir.Execution.iterate, worker.scripted_step(form)
+    stages, outside = [], []
+
+    def iterate(self, label, *arguments, **options):
+        stages.append(entry := [label, None, 0, 0])
+        steps, status = execute(self, label, *arguments, **options)
+        entry[1:3] = status, len(steps)
+        return steps, status
+
+    def watched(*arguments):
+        frame = sys._getframe(1)
+        while frame and frame.f_code is not execute.__code__:
+            frame = frame.f_back
+        if frame:
+            stages[-1][3] += 1
+        else:
+            outside.append(None)
+        return step(*arguments)
+
+    options = worker.arguments_of(form)
+    with (
+        mock.patch.object(tcsir.Execution, "iterate", iterate),
+        mock.patch.multiple(embedded, embedded_step=watched, **changes),
+    ):
+        embedded.run_sqd_embedded(options.pop("qm"), **options)
+    return {"stages": stages, "outside": len(outside)}
+
+
+def _unconverged(form: str) -> dict:
+    """Make one call without and one with a checkpoint, then read the steps of the checkpoint."""
+    import checkpoint_worker as worker
+
+    from q2m3.sqd import embedded_checkpoint
+
+    step, energies = worker.real_step, []
+
+    def recorded(*arguments):
+        output = step(*arguments)
+        energies.append(output.e_total)
+        return output
+
+    plain, _ = worker.outcome(form)
+    with mock.patch.object(worker, "real_step", recorded):
+        checkpointed, _ = worker.outcome(form, Path("run"))
+    read = {
+        frame: {
+            "status": record.status,
+            "detail": record.head["detail"],
+            "stages": [
+                [s.status, [step.output.e_total for step in s.steps]] for s in record.stages
+            ],
+        }
+        for frame, record in embedded_checkpoint.read_embedded_checkpoint("run").items()
+    }
+    return {"errors": [plain, checkpointed], "energies": energies, "read": read}
+
+
+def _saved_steps(place: Path) -> dict | None:
+    """Return the number of steps of each frame, or None without a checkpoint."""
+    from q2m3.sqd.embedded_checkpoint import read_embedded_checkpoint
+
+    if not place.exists():
+        return None
+    held = read_embedded_checkpoint(place)
+    return {frame: sum(len(s.steps) for s in r.stages) for frame, r in held.items()}
+
+
+def _simultaneous() -> dict:
+    """Make three different calls in three threads. They meet in their first two steps."""
+    import checkpoint_worker as worker
+
+    from q2m3.sqd import embedded, embedded_checkpoint
+
+    calls = {
+        "default": ("casci", "relaxed", embedded.run_sqd_embedded),
+        "first": ("hf", "relaxed", embedded_checkpoint.run_sqd_embedded_checkpointed),
+        "second": ("casci", "vacuum", embedded_checkpoint.run_sqd_embedded_checkpointed),
+    }
+    step, meeting = embedded.embedded_step, threading.Barrier(len(calls), timeout=120)
+    counts, changed, found = Counter(), set(), {}
+
+    def run(name: str, function, *place):
+        options = worker.arguments_of("polarizable")
+        options |= {"solver": calls[name][0], "frame": calls[name][1]}
+        try:
+            return function(*place, options.pop("qm"), **options)
+        except Exception as error:
+            meeting.abort()
+            return f"{type(error).__name__}: {error}"
+
+    def counted(*arguments):
+        counts[threading.current_thread().name] += 1
+        return step(*arguments)
+
+    def met(*arguments):
+        if counts[threading.current_thread().name] < 2:
+            meeting.wait()
+        # Python itself adds a registry when the module shows a warning.
+        new = {n for n, v in vars(embedded).items() if names.get(n) is not v}
+        changed.update(name for name in new if not name.startswith("__"))
+        return counted(*arguments)
+
+    def run_in_thread(name: str) -> None:
+        place = () if name == "default" else (Path(name),)
+        found[name] = run(name, calls[name][2], *place)
+
+    alone = {}
+    with mock.patch.object(embedded, "embedded_step", counted):
+        for name in calls:
+            before = counts["MainThread"]
+            alone[name] = run(name, embedded.run_sqd_embedded), counts["MainThread"] - before
+    with mock.patch.object(embedded, "embedded_step", met):
+        names = dict(vars(embedded))
+        threads = [threading.Thread(target=run_in_thread, args=(n,), name=n) for n in calls]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    answer = {
+        name: {
+            "errors": [r if isinstance(r, str) else None for r in (result, found[name])],
+            "differences": worker.differences(result, found[name], worker.CALL_TIMES),
+            "steps": [steps, counts[name]],
+            "saved": _saved_steps(Path(name)),
+        }
+        for name, (result, steps) in alone.items()
+    }
+    files = sorted(path.name for path in Path().iterdir())
+    return {"calls": answer, "changed names": sorted(changed), "files": files}
+
+
+def _stopped() -> dict:
+    """Stop a checkpointed call in its second step, and then make the default call."""
+    import checkpoint_worker as worker
+
+    def default(name: str) -> list:
+        before = worker.files(Path(name))
+        result, calls = worker.outcome("polarizable")
+        error = result if isinstance(result, str) else None
+        return [error, calls, worker.files(Path(name)) == before]
+
+    answers = {"alone": default("alone")}
+    for error in (KeyboardInterrupt, SystemExit, ValueError):
+
+        def stop(error=error):
+            raise error
+
+        name = error.__name__
+        try:
+            worker.outcome("polarizable", Path(name), 1, stop)
+        except SystemExit:
+            pass
+        assert list(Path(name).rglob("*.step"))
+        answers[name] = default(name)
+    return answers
+
+
 def _main(form: str, root: Path) -> None:
     import q2m3
 
@@ -402,6 +607,13 @@ def _main(form: str, root: Path) -> None:
         record = _forms(base)
     elif form in CALLS:
         record = _call(form, base, out)
+    elif form == "simultaneous":
+        record = _simultaneous()
+    elif form == "stopped":
+        record = _stopped()
+    elif ":" in form:
+        function, form = form.split(":")
+        record = {"executed": _executed, "unconverged": _unconverged}[function](form)
     else:
         record = {"static": _raise_static, "pe": _raise_pe}[form]()
     out.write_text(json.dumps({"source": str(source), "record": record}), encoding="utf-8")
@@ -460,6 +672,35 @@ def snapshot() -> dict:
             for form, record in calls.items()
         },
     }
+
+
+def _leaves(node, path: str = "") -> dict:
+    """Map the path of each single value of a document to the value."""
+    if not isinstance(node, dict | list):
+        return {path: node}
+    items = node.items() if isinstance(node, dict) else enumerate(node)
+    return {p: v for key, item in items for p, v in _leaves(item, f"{path}/{key}").items()}
+
+
+def _agree(a, b) -> bool:
+    """Compare two values. Floats can differ by 1e-10, and NaN never agrees."""
+    if type(a) is not type(b):
+        return False
+    return abs(a - b) <= 1e-10 if type(a) is float else a == b
+
+
+def _old_names(text: str) -> set[str]:
+    """Return the old names in the text, comments included, and in each string of the syntax tree.
+
+    The tree joins the parts of a string and normalizes the letters of an identifier.
+    """
+    found = set(OLD_NAME.findall(text))
+    for node in ast.walk(ast.parse(text)):
+        for _, value in ast.iter_fields(node):
+            for item in value if isinstance(value, list) else [value]:
+                if isinstance(item, str):
+                    found.update(OLD_NAME.findall(item))
+    return found
 
 
 @pytest.fixture(scope="module")
@@ -557,6 +798,141 @@ def test_recorder_lists_every_form() -> None:
         "<tmp>/*",
         "<tmp>/*",
     ]
+
+
+def test_old_loop_names_are_absent() -> None:
+    """The package has one self-consistent loop."""
+    import q2m3
+
+    files = sorted(Path(q2m3.__file__).parent.rglob("*.py"))
+    assert len(files) > 0
+    found = {}
+    for path in files:
+        names = _old_names(path.read_text(encoding="utf-8")) | _old_names(repr(path.stem))
+        if names:
+            found[path.name] = names
+    assert found == {}
+
+
+@pytest.mark.parametrize("name", [*OLD_NAMES, "_program_s1", "_embedded_s1"])
+@pytest.mark.parametrize(
+    "form",
+    [
+        "def {}(): pass",
+        "class {}: pass",
+        "{} = 1",
+        "def f({}): pass",
+        "f({}=1)",
+        "def f():\n    global {}",
+        "embedded.{}(1)",
+        "# {}",
+        'def f():\n    """Call ``{}``."""',
+        "setattr(embedded, '{}', 1)",
+        "import q2m3.sqd.{}",
+        "from q2m3.sqd import {}",
+        "from q2m3.sqd.{} import a",
+        "from .{} import a",
+        "from q2m3.sqd import a as {}",
+        "importlib.import_module('q2m3.sqd.{}')",
+        "__import__('q2m3.sqd.{}')",
+    ],
+)
+def test_name_search_finds_each_form(form, name) -> None:
+    assert _old_names(form.format(name)) == {name}
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["setattr(embedded, '_run_' 'loop', 1)", "embedded._run_loo\N{MATHEMATICAL BOLD SMALL P}"],
+)
+def test_name_search_reads_the_syntax_tree(text) -> None:
+    """The text alone does not show these forms."""
+    assert OLD_NAME.findall(text) == []
+    assert _old_names(text) == {"_run_loop"}
+
+
+def test_name_search_accepts_other_names() -> None:
+    names = ("_run_program", "_run_stage", "is_converged", "_iterate_all", "_not_converged_yet")
+    for name in (*names, "iterate", "s1", "_s10", "_s1_state"):
+        assert _old_names(f"{name} = '{name}'  # {name}") == set()
+
+
+@pytest.mark.parametrize("form", STAGES)
+def test_every_step_runs_in_the_executor(form) -> None:
+    """Each step call is one step of the executor. A loop inside one step gives other numbers."""
+    pytest.importorskip("cppe")
+    record = record_of(f"executed:{form}")
+    assert record["outside"] == 0
+    assert [stage[:2] for stage in record["stages"]] == STAGES[form]
+    steps, calls = zip(*(stage[2:] for stage in record["stages"]), strict=True)
+    assert steps == calls
+    assert min(steps) > 0 and (max(steps) == 1) == (form in ONE_STEP)
+
+
+def test_step_outside_the_executor_is_reported() -> None:
+    """The search for the executor compares code and not names."""
+    pytest.importorskip("cppe")
+    record = record_of("executed:loop outside")
+    assert record["stages"] == []
+    assert record["outside"] > 1
+
+
+@pytest.mark.parametrize("solver, steps", [("casci", 3), ("sqd", 2)])
+def test_new_call_agrees_with_the_archived_document(solver, steps) -> None:
+    """The archive comes from the removed loop, so it also shows a changed stopping rule.
+
+    The sampling result is not compared, because it holds the memory and the times of the host.
+    """
+    pytest.importorskip("cppe")
+    archived = json.loads((FIXTURES / f"embedded_v1_{solver}.json").read_text(encoding="utf-8"))
+    kept = archived.keys() - {"wall_s", "timings_s", "versions", "sqd_result"}
+    new = record_of(f"pe-{solver}")["document"]
+    assert [len(stage["energies"]) for stage in new["history"]] == [steps]
+    expected, actual = (_leaves({key: d[key] for key in kept}) for d in (archived, new))
+    assert expected.keys() == actual.keys()
+    assert {p: (v, actual[p]) for p, v in expected.items() if not _agree(v, actual[p])} == {}
+
+
+@pytest.mark.parametrize("form, stages", [("oscillates", 1), ("stages, first set oscillates", 2)])
+def test_unconverged_call_can_be_read(form, stages) -> None:
+    """The exception ends the call, but the checkpoint holds the reason and all the steps."""
+    pytest.importorskip("cppe")
+    record = record_of(f"unconverged:{form}")
+    plain, checkpointed = record["errors"]
+    assert plain == checkpointed
+    assert plain.startswith("PELoopConvergenceError: ")
+    energies = record["energies"]
+    assert len(energies) == 15 * stages and len(set(energies)) > 1
+    assert record["read"] == {
+        "relaxed": {
+            "status": "max_steps",
+            "detail": plain,
+            "stages": [["max_steps", energies[15 * n :][:15]] for n in range(stages)],
+        }
+    }
+
+
+def test_simultaneous_calls_are_independent() -> None:
+    """A default call and two checkpointed calls run at the same time in one process."""
+    pytest.importorskip("cppe")
+    record = record_of("simultaneous")
+    for name, call in record["calls"].items():
+        assert (name, call["errors"], call["differences"]) == (name, [None, None], [])
+        alone, together = call["steps"]
+        assert (name, together) == (name, alone) and alone > 1
+        frame = {"first": "relaxed", "second": "vacuum"}.get(name)
+        assert (name, call["saved"]) == (name, {frame: alone} if frame else None)
+    assert record["files"] == ["first", "second"]
+    assert record["changed names"] == []
+
+
+def test_default_call_after_a_stopped_call_is_independent() -> None:
+    """The default call makes all its steps, and it does not touch the checkpoint."""
+    pytest.importorskip("cppe")
+    record = record_of("stopped")
+    error, calls, unchanged = alone = record.pop("alone")
+    assert (error, unchanged) == (None, True) and calls > 1
+    assert record == dict.fromkeys(("KeyboardInterrupt", "SystemExit", "ValueError"), alone)
 
 
 if __name__ == "__main__":

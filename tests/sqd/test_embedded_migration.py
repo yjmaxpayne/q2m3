@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import ast
 import gc
+import importlib
 import inspect
 import json
 import multiprocessing
@@ -30,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import tracemalloc
 import weakref
 from collections import Counter
 from contextlib import contextmanager
@@ -937,36 +939,65 @@ def test_default_call_after_a_stopped_call_is_independent() -> None:
     assert record == dict.fromkeys(("KeyboardInterrupt", "SystemExit", "ValueError"), alone)
 
 
-def pytest_generate_tests(metafunc) -> None:
-    """Give one case for each exception class of the package. An import above would run in scripts."""
-    if "project_error" in metafunc.fixturenames:
-        from q2m3.sqd import exceptions
+def _project_errors() -> list[type[Exception]]:
+    """Exception classes of the package, in an order that does not depend on earlier imports.
 
-        errors = [
-            cls
-            for cls in vars(exceptions).values()
-            if isinstance(cls, type) and cls.__module__ == exceptions.__name__
-        ]
-        assert errors, "q2m3.sqd.exceptions defines no class"
+    A module counts when the name of a base class in it ends with Error, Exception or Warning.
+    """
+    import q2m3
+
+    root = Path(q2m3.__file__).parent
+    base = re.compile(r"^class \w+\([^)]*(?:Error|Exception|Warning)\b", re.M)
+    modules = {
+        ".".join(path.relative_to(root.parent).with_suffix("").parts)
+        for path in root.rglob("*.py")
+        if base.search(path.read_text(encoding="utf-8"))
+    }
+    for name in modules:
+        importlib.import_module(name)
+    found, todo = set(), [Exception]
+    while todo:
+        new = set(todo.pop().__subclasses__()) - found
+        found |= new
+        todo += new
+    return sorted(
+        (cls for cls in found if cls.__module__ in modules),
+        key=lambda cls: (cls.__module__, cls.__qualname__),
+    )
+
+
+def pytest_generate_tests(metafunc) -> None:
+    """Give cases for each exception class. An import at the top would also run in scripts."""
+    if "project_error" in metafunc.fixturenames:
+        from q2m3.interfaces.polarizable_embedding import InducedDipoleConvergenceError
+        from q2m3.sqd import exceptions
+        from q2m3.tcsir import TcsirError
+
+        errors = _project_errors()
+        known = {cls for cls in vars(exceptions).values() if isinstance(cls, type)}
+        assert known and known | {TcsirError, InducedDipoleConvergenceError} <= set(errors)
+        errors.remove(InducedDipoleConvergenceError)
         metafunc.parametrize("project_error", errors, ids=lambda cls: cls.__name__)
 
 
-def test_rerun_raises_each_project_error(monkeypatch, project_error) -> None:
+@pytest.mark.parametrize("n_before", [18, 19, 20])
+def test_rerun_raises_each_project_error(monkeypatch, project_error, n_before) -> None:
     """Only the dipole error is a reason without a sensitivity. For example, a resource limit
-    in the diagnostic rerun must reach the caller."""
+    in any of the 3 steps of the diagnostic rerun must reach the caller."""
     from tests.sqd.test_embedded import _run_sqd, _two_phase_step
 
-    step, raised = _two_phase_step(), project_error("scripted")
+    arguments = ("locked", "scripted") if project_error.__name__ == "TcsirError" else ("scripted",)
+    step, raised = _two_phase_step(), project_error(*arguments)
 
     def failing_rerun(problem, d_in, determinants=None):
-        if len(step.d_ins) == 18:
+        if len(step.d_ins) == n_before:
             raise raised
         return step(problem, d_in, determinants)
 
     with pytest.raises(project_error) as info:
         _run_sqd(monkeypatch, failing_rerun)
     assert info.value is raised
-    assert len(step.d_ins) == 18
+    assert len(step.d_ins) == n_before
 
 
 def test_second_stage_error_has_its_own_numbers(monkeypatch) -> None:
@@ -996,6 +1027,19 @@ def test_rerun_reason_has_the_text_of_the_error(monkeypatch) -> None:
     )
 
 
+def test_reason_of_an_unconverged_rerun_has_its_numbers(monkeypatch) -> None:
+    """The earlier steps of the rerun have |dE| = 0.4 Ha, and dD = 0.02 after the first step."""
+    from tests.sqd.test_embedded import _run_sqd, _two_phase_step
+
+    energies = [-2.5, -2.9] * 7 + [-2.4]
+    shifts = [0.03, 0.01] * 7 + [0.025]
+    loop = _run_sqd(monkeypatch, _two_phase_step(last=(energies, shifts)))
+    assert loop.freeze_sensitivity_reason == (
+        "The rerun on the last sampled set did not converge in 15 steps: "
+        "last |dE| = 5.000e-01 Ha, last dD = 1.500e-02"
+    )
+
+
 @pytest.mark.parametrize("solver, n_steps", [("casci", 3), ("sqd", 21)])
 def test_call_releases_its_steps(monkeypatch, solver, n_steps) -> None:
     """The memory of a process must not grow with the number of calls."""
@@ -1021,6 +1065,45 @@ def test_call_releases_its_steps(monkeypatch, solver, n_steps) -> None:
     assert [[reference() is None for reference in pair] for pair in kept] == [
         [True, True]
     ] * n_steps
+
+
+@pytest.mark.parametrize("converges", [True, False])
+def test_repeated_calls_do_not_use_more_memory(converges) -> None:
+    """Weak references do not show a copy that stays in memory.
+
+    Without a leak, 200 calls add about 20 kB of interpreter caches. One density array for
+    each call adds more than 57 kB.
+    """
+    from q2m3.sqd.exceptions import PELoopConvergenceError
+    from tests.sqd.test_embedded import (
+        FIRST_SET_CONVERGES,
+        OSCILLATING,
+        _run_sqd,
+        _two_phase_step,
+    )
+
+    def call() -> bool:
+        step = _two_phase_step(first=FIRST_SET_CONVERGES if converges else OSCILLATING)
+        with pytest.MonkeyPatch.context() as patch:
+            try:
+                _run_sqd(patch, step)
+            except PELoopConvergenceError:
+                return False
+        return True
+
+    assert call() == converges
+    tracemalloc.start()
+    try:
+        call()
+        gc.collect()
+        before = tracemalloc.get_traced_memory()[0]
+        for _ in range(200):
+            call()
+        gc.collect()
+        growth = tracemalloc.get_traced_memory()[0] - before
+    finally:
+        tracemalloc.stop()
+    assert growth < 50_000
 
 
 if __name__ == "__main__":

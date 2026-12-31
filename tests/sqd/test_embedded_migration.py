@@ -19,6 +19,7 @@ Print a new snapshot with ``python tests/sqd/test_embedded_migration.py snapshot
 from __future__ import annotations
 
 import ast
+import gc
 import inspect
 import json
 import multiprocessing
@@ -29,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import weakref
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import fields, replace
@@ -933,6 +935,92 @@ def test_default_call_after_a_stopped_call_is_independent() -> None:
     error, calls, unchanged = alone = record.pop("alone")
     assert (error, unchanged) == (None, True) and calls > 1
     assert record == dict.fromkeys(("KeyboardInterrupt", "SystemExit", "ValueError"), alone)
+
+
+def pytest_generate_tests(metafunc) -> None:
+    """Give one case for each exception class of the package. An import above would run in scripts."""
+    if "project_error" in metafunc.fixturenames:
+        from q2m3.sqd import exceptions
+
+        errors = [
+            cls
+            for cls in vars(exceptions).values()
+            if isinstance(cls, type) and cls.__module__ == exceptions.__name__
+        ]
+        assert errors, "q2m3.sqd.exceptions defines no class"
+        metafunc.parametrize("project_error", errors, ids=lambda cls: cls.__name__)
+
+
+def test_rerun_raises_each_project_error(monkeypatch, project_error) -> None:
+    """Only the dipole error is a reason without a sensitivity. For example, a resource limit
+    in the diagnostic rerun must reach the caller."""
+    from tests.sqd.test_embedded import _run_sqd, _two_phase_step
+
+    step, raised = _two_phase_step(), project_error("scripted")
+
+    def failing_rerun(problem, d_in, determinants=None):
+        if len(step.d_ins) == 18:
+            raise raised
+        return step(problem, d_in, determinants)
+
+    with pytest.raises(project_error) as info:
+        _run_sqd(monkeypatch, failing_rerun)
+    assert info.value is raised
+    assert len(step.d_ins) == 18
+
+
+def test_second_stage_error_has_its_own_numbers(monkeypatch) -> None:
+    """The last step differs from the earlier steps of its stage and from the first stage.
+
+    The first stage ends with |dE| = 0.1 Ha and dD = 0.01.
+    """
+    from q2m3.sqd.exceptions import PELoopConvergenceError
+    from tests.sqd.test_embedded import _run_sqd, _two_phase_step
+
+    energies = [-1.0, -1.3] * 7 + [-1.5]
+    shifts = [0.01, 0.05] * 7 + [0.02]
+    with pytest.raises(PELoopConvergenceError) as info:
+        _run_sqd(monkeypatch, _two_phase_step(first=(energies, shifts)))
+    assert str(info.value) == (
+        "The SQD embedded loop on the first sampled set did not converge in 15 steps: "
+        "last |dE| = 2.000e-01 Ha, last dD = 3.000e-02"
+    )
+
+
+def test_rerun_reason_has_the_text_of_the_error(monkeypatch) -> None:
+    from tests.sqd.test_embedded import _run_sqd, _two_phase_step
+
+    loop = _run_sqd(monkeypatch, _two_phase_step(fail_at=18))
+    assert loop.freeze_sensitivity_reason == (
+        "The rerun on the last sampled set raised InducedDipoleConvergenceError: scripted"
+    )
+
+
+@pytest.mark.parametrize("solver, n_steps", [("casci", 3), ("sqd", 21)])
+def test_call_releases_its_steps(monkeypatch, solver, n_steps) -> None:
+    """The memory of a process must not grow with the number of calls."""
+    from tests.sqd.test_embedded import ScriptedStep, _run, _run_sqd, _two_phase_step
+
+    if solver == "casci":
+        run, step = _run, ScriptedStep([-1.0, -1.001, -1.001], [1e-2, 1e-3, 1e-3])
+    else:
+        run, step = _run_sqd, _two_phase_step()
+    kept = []
+
+    def watched(problem, d_in, determinants=None):
+        output = step(problem, d_in, determinants)
+        step.outputs.clear()
+        kept.append((weakref.ref(d_in), weakref.ref(output)))
+        return output
+
+    result = run(monkeypatch, watched)
+    # The result holds the first step, so the references show the objects of the loop.
+    assert [reference() is None for reference in kept[0]] == [False, False]
+    del result
+    gc.collect()
+    assert [[reference() is None for reference in pair] for pair in kept] == [
+        [True, True]
+    ] * n_steps
 
 
 if __name__ == "__main__":

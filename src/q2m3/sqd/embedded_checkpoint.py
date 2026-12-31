@@ -419,8 +419,9 @@ def run_sqd_embedded_checkpointed(
     A resume reads the reference frames and the saved steps, and calculates only the missing steps.
     It needs the same arguments and the same software. The number of BLAS threads can change for HF
     and CASCI, but SQD needs one thread. ``timings_s`` and ``wall_s`` of the result cover only this
-    call. The times in ``sqd_result`` belong to the call that calculated the step. Do not call
-    ``run_sqd_embedded`` in another thread at the same time.
+    call. The times in ``sqd_result`` belong to the call that calculated the step. Simultaneous
+    calls in different threads were tested only for polarizable HF and CASCI runs, with a different
+    directory for each checkpointed call.
 
     Args:
         checkpoint: Directory of the run. It is made when it does not exist. One directory holds
@@ -446,8 +447,6 @@ def run_sqd_embedded_checkpointed(
         Exception: All errors of ``run_sqd_embedded``. After its loop has started, read the
             status, the detail and the steps with ``read_embedded_checkpoint``.
     """
-    from q2m3.sqd._embedded_s1 import installed_s1
-
     # The recipe and the workflow both read the region. An iterator gives its molecules only once.
     if isinstance(qm, Iterable):
         qm = list(qm)
@@ -460,7 +459,7 @@ def run_sqd_embedded_checkpointed(
         return executions[subject if isinstance(subject, str) else subject.frame]
 
     try:
-        with tcsir.execution_factory(execution_of), installed_s1():
+        with tcsir.execution_factory(execution_of):
             result = embedded.run_sqd_embedded(qm, **arguments)
         _check_use(executions, result)
         return result

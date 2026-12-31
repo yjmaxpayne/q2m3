@@ -117,10 +117,10 @@ def _check_4g(log) -> None:
 
 
 def _phase2_mutant(kind):
-    """Phase-2 mutants: change only the second ``_iterate`` call, which is phase 2."""
+    """Phase-2 mutants: change only the second ``_run_stage`` call, which is phase 2."""
 
     def install(monkeypatch) -> None:
-        real = embedded._iterate
+        real = embedded._run_stage
         stages: list = []
 
         def iterate(problem, determinants=None):
@@ -145,7 +145,7 @@ def _phase2_mutant(kind):
             stages.append(out[0])
             return out
 
-        monkeypatch.setattr(embedded, "_iterate", iterate)
+        monkeypatch.setattr(embedded, "_run_stage", iterate)
 
     return install
 
@@ -427,13 +427,13 @@ def _t0_density_loop(monkeypatch) -> None:
             d_ins.append(d_in)
             out = embedded.embedded_step(problem, d_in, determinants)
             outputs.append(dataclasses.replace(out, d_out=step(problem, d_in, FULL).d_out))
-            stage = embedded._LoopStage(tuple(d_ins), tuple(outputs))
-            if embedded._converged(stage):
+            stage = embedded._StageRecord(tuple(d_ins), tuple(outputs))
+            if embedded._stage_converged(stage):
                 return stage, True
             d_in = outputs[-1].d_out
         return stage, False
 
-    monkeypatch.setattr(embedded, "_iterate", iterate)
+    monkeypatch.setattr(embedded, "_run_stage", iterate)
 
 
 def test_w8_t0_density_fed_back(pyridine_631gs, water_env, monkeypatch) -> None:
@@ -448,7 +448,7 @@ def _stale_convergence(kind):
         def converged(stage) -> bool:
             if len(stage.outputs) < 3:
                 return False
-            prev = embedded._LoopStage(stage.d_ins[:-1], stage.outputs[:-1])
+            prev = embedded._StageRecord(stage.d_ins[:-1], stage.outputs[:-1])
             energy = prev if kind in ("energy", "both") else stage
             density = prev if kind in ("density", "both") else stage
             return (
@@ -456,7 +456,7 @@ def _stale_convergence(kind):
                 and density.delta_d[-1] < embedded._LOOP_TOL_DENSITY
             )
 
-        monkeypatch.setattr(embedded, "_converged", converged)
+        monkeypatch.setattr(embedded, "_stage_converged", converged)
 
     return install
 
@@ -496,7 +496,7 @@ def test_w10c_phase2_count_not_reset(pyridine_631gs, water_env, monkeypatch) -> 
 
 def _single_step(monkeypatch) -> None:
     """Every stage counts as converged, so the PE loop returns after one step."""
-    monkeypatch.setattr(embedded, "_converged", lambda stage: True)
+    monkeypatch.setattr(embedded, "_stage_converged", lambda stage: True)
 
 
 def _assert_rounds(calls) -> None:
@@ -515,7 +515,7 @@ def _t0_self_consistent_residual(monkeypatch) -> None:
 
     def mutant(problem, loop, full):
         e_t0, _, baseline = report(problem, loop, full)
-        own = embedded._iterate(problem, FULL)[0].outputs[-1].e_solver
+        own = embedded._run_stage(problem, FULL)[0].outputs[-1].e_solver
         assert abs(own - e_t0) > 1e-8, "the two T0 energies are equal"
         return e_t0, loop.outputs[-1].e_solver - own, baseline
 
@@ -585,7 +585,7 @@ def test_w18_single_shot(pyridine_631gs, water_env, kind, monkeypatch) -> None:
 def _sqd_result_last_round(monkeypatch) -> None:
     """The embedded SQDResult is the one of the last phase-1 step."""
     last = property(lambda self: self.phase1.outputs[-1].sqd_result)
-    monkeypatch.setattr(embedded._SQDLoop, "sampled_result", last)
+    monkeypatch.setattr(embedded._SQDRecord, "sampled_result", last)
 
 
 def test_w19_sqd_result_other_round(pyridine_631gs, water_env, monkeypatch) -> None:
@@ -621,7 +621,7 @@ def _main_from(stage_index, step_index):
     """The main-result fields of the public result all come from another step."""
 
     def install(monkeypatch) -> None:
-        real = embedded._iterate
+        real = embedded._run_stage
         stages: list = []
 
         def iterate(problem, determinants=None):
@@ -642,7 +642,7 @@ def _main_from(stage_index, step_index):
                 determinants=o.determinants,
             )
 
-        monkeypatch.setattr(embedded, "_iterate", iterate)
+        monkeypatch.setattr(embedded, "_run_stage", iterate)
         _patch_result(monkeypatch, change)
 
     return install
@@ -673,8 +673,8 @@ def test_w22_single_step_density_in_is_out(pyridine_631gs, water_env, model, mon
 
 def _always_converged(monkeypatch) -> None:
     """A loop that does not converge in 15 steps returns its 15th step."""
-    real = embedded._iterate
-    monkeypatch.setattr(embedded, "_iterate", lambda p, d=None: (real(p, d)[0], True))
+    real = embedded._run_stage
+    monkeypatch.setattr(embedded, "_run_stage", lambda p, d=None: (real(p, d)[0], True))
 
 
 @pytest.mark.parametrize("solver", ["casci", "hf"])
@@ -693,12 +693,12 @@ def _rerun_failure(kind):
     """A failed rerun raises, or still gives the energy difference."""
 
     def sensitivity(problem, determinants, e_main):
-        stage, converged = embedded._iterate(problem, determinants)
+        stage, converged = embedded._run_stage(problem, determinants)
         if kind == "raise" and not converged:
-            raise embedded._not_converged("rerun on the last sampled set", stage)
+            raise embedded._stage_error("rerun on the last sampled set", stage)
         return stage.outputs[-1].e_total - e_main, None
 
-    return lambda monkeypatch: monkeypatch.setattr(embedded, "_freeze_sensitivity", sensitivity)
+    return lambda monkeypatch: monkeypatch.setattr(embedded, "_rerun_sensitivity", sensitivity)
 
 
 @pytest.mark.parametrize(
@@ -719,7 +719,7 @@ def test_w24_rerun_failure(pyridine_631gs, water_env, kind, failure, monkeypatch
 def _sampled_last_round(monkeypatch) -> None:
     """The sampled step, and so the embedded SQDResult, is the last phase-1 step."""
     last = property(lambda self: len(self.phase1.outputs))
-    monkeypatch.setattr(embedded._SQDLoop, "sampled_iteration", last)
+    monkeypatch.setattr(embedded._SQDRecord, "sampled_iteration", last)
 
 
 def test_w25_sampled_round_other(pyridine_631gs, water_env, monkeypatch) -> None:
@@ -850,7 +850,7 @@ def _swallow_dipole_error(monkeypatch) -> None:
 
 def _convert_dipole_error(monkeypatch) -> None:
     """The loop raises PELoopConvergenceError instead of the cppe failure."""
-    real = embedded._run_loop
+    real = embedded._run_program
 
     def run_loop(problem):
         try:
@@ -858,7 +858,7 @@ def _convert_dipole_error(monkeypatch) -> None:
         except embedded.InducedDipoleConvergenceError as exc:
             raise PELoopConvergenceError("the induced dipoles did not converge") from exc
 
-    monkeypatch.setattr(embedded, "_run_loop", run_loop)
+    monkeypatch.setattr(embedded, "_run_program", run_loop)
 
 
 @pytest.mark.parametrize("form", ["swallow", "convert"])
@@ -881,7 +881,7 @@ def test_w34_dipole_error_swallowed(pyridine_631gs, water_env, form, monkeypatch
 
 def _d_out_edited_in_place(monkeypatch) -> None:
     """The loop adds 1e-9 to D_out[0, 0] in place before it feeds D_out back."""
-    step, converged = embedded.embedded_step, embedded._converged
+    step, converged = embedded.embedded_step, embedded._stage_converged
 
     def writable(problem, d_in, determinants=None):
         out = step(problem, d_in, determinants)
@@ -894,7 +894,7 @@ def _d_out_edited_in_place(monkeypatch) -> None:
         return done
 
     monkeypatch.setattr(embedded, "embedded_step", writable)
-    monkeypatch.setattr(embedded, "_converged", edit)
+    monkeypatch.setattr(embedded, "_stage_converged", edit)
 
 
 def test_w36_loop_edits_d_out_in_place(pyridine_631gs, water_env, monkeypatch) -> None:
@@ -914,13 +914,13 @@ def test_w39_fixed_solver_sampled_iteration(pyridine_631gs, water_env, solver, m
 
 def _two_convergent_steps(monkeypatch) -> None:
     """The loop stops only when two steps in a row meet the criteria."""
-    converged = embedded._converged
+    converged = embedded._stage_converged
 
     def late(stage) -> bool:
-        prev = embedded._LoopStage(stage.d_ins[:-1], stage.outputs[:-1])
+        prev = embedded._StageRecord(stage.d_ins[:-1], stage.outputs[:-1])
         return len(stage.outputs) >= 3 and converged(prev) and converged(stage)
 
-    monkeypatch.setattr(embedded, "_converged", late)
+    monkeypatch.setattr(embedded, "_stage_converged", late)
 
 
 def test_w40_runs_past_first_convergence(pyridine_631gs, water_env, monkeypatch) -> None:
@@ -985,7 +985,7 @@ def _relaxed_rerun(tol):
     """The rerun on the last sampled set uses an energy tolerance of ``tol``."""
 
     def install(monkeypatch) -> None:
-        real = embedded._freeze_sensitivity
+        real = embedded._rerun_sensitivity
 
         def sensitivity(problem, determinants, e_main):
             saved = embedded._LOOP_TOL_HA
@@ -995,7 +995,7 @@ def _relaxed_rerun(tol):
             finally:
                 embedded._LOOP_TOL_HA = saved
 
-        monkeypatch.setattr(embedded, "_freeze_sensitivity", sensitivity)
+        monkeypatch.setattr(embedded, "_rerun_sensitivity", sensitivity)
 
     return install
 
@@ -1011,7 +1011,7 @@ def test_w31_rerun_relaxed_tolerance(pyridine_631gs, water_env, tol, monkeypatch
 
 def _phase1_ignores_energy(monkeypatch) -> None:
     """Phase 1 (the sampling stage) stops on the density criterion alone."""
-    real_iterate, real_converged = embedded._iterate, embedded._converged
+    real_iterate, real_converged = embedded._run_stage, embedded._stage_converged
 
     def density_only(stage) -> bool:
         return stage.last_delta_e is not None and stage.delta_d[-1] < embedded._LOOP_TOL_DENSITY
@@ -1019,13 +1019,13 @@ def _phase1_ignores_energy(monkeypatch) -> None:
     def iterate(problem, determinants=None):
         if determinants is not None:
             return real_iterate(problem, determinants)
-        embedded._converged = density_only
+        embedded._stage_converged = density_only
         try:
             return real_iterate(problem, determinants)
         finally:
-            embedded._converged = real_converged
+            embedded._stage_converged = real_converged
 
-    monkeypatch.setattr(embedded, "_iterate", iterate)
+    monkeypatch.setattr(embedded, "_run_stage", iterate)
 
 
 def test_w32_phase1_ignores_energy(pyridine_631gs, water_env, monkeypatch) -> None:

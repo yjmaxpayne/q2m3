@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: q2m3 0.6.3.dev3+g81b5dc3ac\n"
 "Report-Msgid-Bugs-To: yjmaxpayne@hotmail.com\n"
-"POT-Creation-Date: 2026-12-30 08:43+0800\n"
-"PO-Revision-Date: 2026-12-30 00:43+0000\n"
+"POT-Creation-Date: 2026-12-31 12:57+0800\n"
+"PO-Revision-Date: 2026-12-31 04:57+0000\n"
 "Last-Translator: Ye Jun <yjmaxpayne@hotmail.com>\n"
 "Language: zh_CN\n"
 "Language-Team: Simplified Chinese\n"
@@ -36,7 +36,7 @@ msgstr "q2m3 为 QPE、溶剂化、SQD 和片段相互作用能提供独立的�
 msgid "Package"
 msgstr "软件包"
 
-#: ../../source/architecture.rst:56 ../../source/architecture.rst:231
+#: ../../source/architecture.rst:56 ../../source/architecture.rst:232
 msgid "Responsibility"
 msgstr "职责"
 
@@ -321,14 +321,16 @@ msgstr ""
 
 #: ../../source/architecture.rst:198
 msgid ""
-"``run_sqd_embedded_checkpointed`` runs the embedded entry on TCSIR executions. It saves the "
-"reference frame and each step, so a later process can continue the run. ``run_sqd_embedded`` "
-"keeps its own loop and writes no checkpoint."
+"``run_sqd_embedded`` runs the loop of each reference frame on one TCSIR execution. By default, "
+"the execution stays in memory, and the entry writes no checkpoint. "
+"``run_sqd_embedded_checkpointed`` runs the same loop on executions in a directory. It saves the "
+"reference frame and each step, so a later process can continue the run."
 msgstr ""
-"``run_sqd_embedded_checkpointed`` 用 TCSIR "
-"执行来运行嵌入入口。它保存参考框架与每个步骤，所以之后的进程可以继续该运行。``run_sqd_embedded`` 保留自己的循环，不写检查点。"
+"``run_sqd_embedded`` 把每个参考框架的循环放在一个 TCSIR "
+"执行中运行。默认情况下，该执行保留在内存中，该入口不写检查点。``run_sqd_embedded_checkpointed`` "
+"用目录中的执行运行同一个循环。它保存参考框架与每个步骤，所以之后的进程可以继续该运行。"
 
-#: ../../source/architecture.rst:202
+#: ../../source/architecture.rst:203
 msgid ""
 "The executor checks frame and Hamiltonian hashes, tensor shapes, symmetries, constants, energies,"
 " and residuals. It applies a shared wall deadline and polls process-tree RSS. Preprocessing "
@@ -338,136 +340,136 @@ msgstr ""
 "执行器检查框架和哈密顿量哈希、张量形状、对称性、常数、能量和残差。它使用共享墙钟截止时间，轮询进程树 RSS。调用 ``run_sqd_from_integrals`` "
 "前的预处理不在该调用的资源测量范围内。平台与校准限制见 :doc:`user-guide/sqd`。"
 
-#: ../../source/architecture.rst:208
+#: ../../source/architecture.rst:209
 msgid "TCSIR core"
 msgstr "TCSIR 核心"
 
-#: ../../source/architecture.rst:210
+#: ../../source/architecture.rst:211
 msgid ""
 "``q2m3.tcsir`` depends only on the standard library and NumPy. It starts no thread or process. It"
 " has three layers:"
 msgstr "``q2m3.tcsir`` 只依赖标准库与 NumPy。它不启动线程或进程。它有三层："
 
-#: ../../source/architecture.rst:213
+#: ../../source/architecture.rst:214
 msgid "An ``Execution`` runs the steps of one iteration and saves each of them."
 msgstr "``Execution`` 运行一次迭代的各个步骤，并保存每个步骤。"
 
-#: ../../source/architecture.rst:214
+#: ../../source/architecture.rst:215
 msgid ""
 "A ``Task`` declares one calculation. ``TaskStore`` reuses a result when the task identity is the "
 "same. The function of a task can keep its executions in ``checkpoint_directory()``."
 msgstr "``Task`` 声明一项计算。任务标识相同时，``TaskStore`` 复用结果。任务的函数可以把它的执行保存在 ``checkpoint_directory()`` 中。"
 
-#: ../../source/architecture.rst:216
+#: ../../source/architecture.rst:217
 msgid ""
 "A ``Tensor`` declares axes, unit, convention, energy zero, and source. Its ``Reduction`` states "
 "the relation to a full model."
 msgstr "``Tensor`` 声明轴、单位、约定、能量零点与来源。它的 ``Reduction`` 说明它与全模型的关系。"
 
-#: ../../source/architecture.rst:219
+#: ../../source/architecture.rst:220
 msgid ""
 "The task identity comes from the declared input. File digests find damaged files only. A "
 "rejection raises ``TcsirError`` with a stable reason code. See :doc:`user-guide/sqd` for examples"
 " and limits."
 msgstr "任务标识来自声明的输入。文件摘要只用于发现损坏的文件。拒绝时抛出 ``TcsirError``，它带有稳定的原因代码。示例与限制见 :doc:`user-guide/sqd`。"
 
-#: ../../source/architecture.rst:224
+#: ../../source/architecture.rst:225
 msgid "Source map"
 msgstr "源码位置"
 
-#: ../../source/architecture.rst:226
+#: ../../source/architecture.rst:227
 msgid "Paths below are relative to ``src/q2m3``."
 msgstr "以下路径相对于 ``src/q2m3``。"
 
-#: ../../source/architecture.rst:232
+#: ../../source/architecture.rst:233
 msgid "Source"
 msgstr "源码"
 
-#: ../../source/architecture.rst:233
+#: ../../source/architecture.rst:234
 msgid "Public fragment entry and orchestration"
 msgstr "片段公开入口与编排"
 
-#: ../../source/architecture.rst:234
+#: ../../source/architecture.rst:235
 msgid "``__init__.py``, ``fragments/workflow.py``"
 msgstr "``__init__.py``, ``fragments/workflow.py``"
 
-#: ../../source/architecture.rst:235
+#: ../../source/architecture.rst:236
 msgid "Geometry, counterpoise, and AVAS checks"
 msgstr "几何、counterpoise 和 AVAS 检查"
 
-#: ../../source/architecture.rst:236
+#: ../../source/architecture.rst:237
 msgid "``fragments/molecule.py``, ``fragments/counterpoise.py``, ``fragments/active_space.py``"
 msgstr "``fragments/molecule.py``, ``fragments/counterpoise.py``, ``fragments/active_space.py``"
 
-#: ../../source/architecture.rst:237
+#: ../../source/architecture.rst:238
 msgid "Integral assembly and classical references"
 msgstr "积分组装与经典参考"
 
-#: ../../source/architecture.rst:238
+#: ../../source/architecture.rst:239
 msgid "``fragments/integrals.py``, ``fragments/references.py``"
 msgstr "``fragments/integrals.py``, ``fragments/references.py``"
 
-#: ../../source/architecture.rst:239
+#: ../../source/architecture.rst:240
 msgid "SQD child process and transport"
 msgstr "SQD 子进程与数据传递"
 
-#: ../../source/architecture.rst:240
+#: ../../source/architecture.rst:241
 msgid "``fragments/sqd_stage.py``, ``fragments/_sqd_child.py``, ``sqd/transport.py``"
 msgstr "``fragments/sqd_stage.py``, ``fragments/_sqd_child.py``, ``sqd/transport.py``"
 
-#: ../../source/architecture.rst:241
+#: ../../source/architecture.rst:242
 msgid "Embedded SQD workflow, frames, and result documents"
 msgstr "嵌入 SQD 工作流、框架与结果文档"
 
-#: ../../source/architecture.rst:242
+#: ../../source/architecture.rst:243
 msgid "``sqd/embedded.py``, ``interfaces/embedded_frame.py``, ``sqd/embedded_contract.py``"
 msgstr "``sqd/embedded.py``, ``interfaces/embedded_frame.py``, ``sqd/embedded_contract.py``"
 
-#: ../../source/architecture.rst:243
+#: ../../source/architecture.rst:244
 msgid "Checkpointed embedded runs"
 msgstr "带检查点的嵌入运行"
 
-#: ../../source/architecture.rst:244
+#: ../../source/architecture.rst:245
 msgid "``sqd/embedded_checkpoint.py``"
 msgstr "``sqd/embedded_checkpoint.py``"
 
-#: ../../source/architecture.rst:245
+#: ../../source/architecture.rst:246
 msgid "Executions, tasks, tensors, and closure checks"
 msgstr "执行、任务、张量与封闭性检查"
 
-#: ../../source/architecture.rst:246
+#: ../../source/architecture.rst:247
 msgid "``tcsir/execution.py``, ``tcsir/tasks.py``, ``tcsir/tensors.py``, ``tcsir/reductions.py``"
 msgstr "``tcsir/execution.py``、``tcsir/tasks.py``、``tcsir/tensors.py``、``tcsir/reductions.py``"
 
-#: ../../source/architecture.rst:247
+#: ../../source/architecture.rst:248
 msgid "Exciton site models"
 msgstr "激子位点模型"
 
-#: ../../source/architecture.rst:248
+#: ../../source/architecture.rst:249
 msgid "``exciton.py``"
 msgstr "``exciton.py``"
 
-#: ../../source/architecture.rst:249
+#: ../../source/architecture.rst:250
 msgid "Results, imported references, and reports"
 msgstr "结果、导入参考与报告"
 
-#: ../../source/architecture.rst:250
+#: ../../source/architecture.rst:251
 msgid "``fragments/result.py``, ``fragments/importers.py``, ``fragments/report.py``"
 msgstr "``fragments/result.py``, ``fragments/importers.py``, ``fragments/report.py``"
 
-#: ../../source/architecture.rst:251
+#: ../../source/architecture.rst:252
 msgid "Resource estimates"
 msgstr "资源估算"
 
-#: ../../source/architecture.rst:252
+#: ../../source/architecture.rst:253
 msgid "``fragments/resources.py``, ``core/resource_estimation.py``, ``sqd/resources.py``"
 msgstr "``fragments/resources.py``, ``core/resource_estimation.py``, ``sqd/resources.py``"
 
-#: ../../source/architecture.rst:253
+#: ../../source/architecture.rst:254
 msgid "QPE and solvation entry points"
 msgstr "QPE 与溶剂化入口"
 
-#: ../../source/architecture.rst:254
+#: ../../source/architecture.rst:255
 msgid "``core/quantum_qmmm.py``, ``solvation/orchestrator.py``"
 msgstr "``core/quantum_qmmm.py``, ``solvation/orchestrator.py``"
 
@@ -520,3 +522,13 @@ msgstr "``core/quantum_qmmm.py``, ``solvation/orchestrator.py``"
 #~ " SQD, and fragment interaction energies. The diagram"
 #~ " shows their main computational dependencies."
 #~ msgstr "q2m3 为 QPE、溶剂化、SQD 和片段相互作用能提供独立入口。图中展示主要计算依赖。"
+
+#~ msgid ""
+#~ "``run_sqd_embedded_checkpointed`` runs the embedded entry on "
+#~ "TCSIR executions. It saves the reference frame and"
+#~ " each step, so a later process can continue "
+#~ "the run. ``run_sqd_embedded`` keeps its own loop and"
+#~ " writes no checkpoint."
+#~ msgstr ""
+#~ "``run_sqd_embedded_checkpointed`` 用 TCSIR "
+#~ "执行来运行嵌入入口。它保存参考框架与每个步骤，所以之后的进程可以继续该运行。``run_sqd_embedded`` 保留自己的循环，不写检查点。"
